@@ -1,26 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cream: #f2eee4;
+  --cream-2: #fcf8ed;
+  --forest: #243c35;
+  --forest-deep: #1a2b26;
+  --sage: #adc482;
+  --sage-deep: #6c7b51;
+  --tan: #bf9b69;
+  --tan-soft: #c6a16d;
+  --mint: #dde4d7;
+  --charcoal: #2a2f2c;
+  --mute: #5f6b64;
+  --background: var(--cream);
+  --foreground: var(--forest);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-cream: var(--cream);
+  --color-cream-2: var(--cream-2);
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-sage: var(--sage);
+  --color-sage-deep: var(--sage-deep);
+  --color-tan: var(--tan);
+  --color-tan-soft: var(--tan-soft);
+  --color-mint: var(--mint);
+  --color-charcoal: var(--charcoal);
+  --color-mute: var(--mute);
+  --font-sans: var(--font-space-grotesk);
+  --font-mono: var(--font-ibm-plex-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--cream);
+  color: var(--forest);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.mono-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
 }
