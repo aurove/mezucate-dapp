@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useAuth } from "@/lib/auth/provider";
 
 function shortWallet(address: string) {
@@ -13,6 +12,8 @@ const linkClass =
 
 /**
  * Header auth control: Log in → Matchbox, or wallet chip + Log out when signed in.
+ * Uses plain <a> so /api/auth/* does a full navigation (Next <Link> fetch hits CORS
+ * on the Matchbox authorize redirect).
  */
 export function AuthButton() {
   const { user, authenticated, configured, loading, loginHref, logoutHref } =
@@ -35,36 +36,36 @@ export function AuthButton() {
         >
           {shortWallet(user.walletAddress)}
         </span>
-        <Link href={logoutHref("/")} className={linkClass}>
+        <a href={logoutHref("/")} className={linkClass}>
           Log out
-        </Link>
+        </a>
       </div>
     );
   }
 
   if (authenticated && user) {
     return (
-      <Link href={logoutHref("/")} className={linkClass}>
+      <a href={logoutHref("/")} className={linkClass}>
         Log out
-      </Link>
+      </a>
     );
   }
 
   if (!configured) {
     return (
-      <Link
+      <a
         href={loginHref("/")}
         className={linkClass}
         title="Add MATCHBOX_CLIENT_ID to enable Sign in with Matchbox"
       >
         Log in
-      </Link>
+      </a>
     );
   }
 
   return (
-    <Link href={loginHref("/")} className={linkClass}>
+    <a href={loginHref("/")} className={linkClass}>
       Log in
-    </Link>
+    </a>
   );
 }
