@@ -30,7 +30,7 @@ export function JsonLd() {
         description: siteConfig.description,
         isPartOf: { "@id": `${siteConfig.url}/#website` },
         about: { "@id": `${siteConfig.url}/#organization` },
-        primaryImageOfPage: `${siteConfig.url}/opengraph-image`,
+        primaryImageOfPage: `${siteConfig.url}/opengraph-image.png`,
         inLanguage: "en",
       },
       {
