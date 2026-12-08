@@ -13,9 +13,13 @@ import {
 import { matchboxCredentials } from "@/lib/auth/credentials";
 import { claimsToUser, persistSession } from "@/lib/auth/session";
 
-function home(auth?: string) {
+function home(auth?: string, detail?: { error?: string; description?: string }) {
   const dest = new URL("/", getMatchboxConfig().appUrl);
   if (auth) dest.searchParams.set("auth", auth);
+  if (detail?.error) dest.searchParams.set("auth_error", detail.error);
+  if (detail?.description) {
+    dest.searchParams.set("auth_error_description", detail.description);
+  }
   return dest;
 }
 
@@ -32,8 +36,12 @@ export async function GET(request: Request) {
   if (error) {
     console.error("[auth/callback] provider error", error, errorDescription);
     await clearOAuthCookies();
+    const auth = error === "access_denied" ? "denied" : "error";
     return NextResponse.redirect(
-      home(error === "access_denied" ? "denied" : "error"),
+      home(auth, {
+        error,
+        description: errorDescription ?? undefined,
+      }),
     );
   }
 

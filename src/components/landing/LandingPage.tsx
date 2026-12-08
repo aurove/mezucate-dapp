@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AuthCta } from "@/components/auth/AuthCta";
+import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
 import { Button } from "./Button";
 import { HeroConstellation } from "./HeroConstellation";
 import { SiteHeader } from "./SiteHeader";
@@ -93,6 +94,7 @@ export function LandingPage() {
   return (
     <div className="w-full">
       <SiteHeader />
+      <AuthStatusBanner />
 
       <main id="main">
       {/* Hero — Epic Social structure */}

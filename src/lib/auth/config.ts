@@ -1,7 +1,12 @@
 import { siteConfig } from "@/lib/site";
 import type { OidcScope } from "@matchbox-dev/sdk/oidc";
 
-const DEFAULT_SCOPES: OidcScope[] = ["openid", "wallet", "discord:id"];
+/**
+ * openid + wallet work immediately. Do not request discord:* until Matchbox
+ * has approved those scopes for the client — unapproved scopes return
+ * `invalid_scope` and abort the whole authorize (not stripped server-side).
+ */
+const DEFAULT_SCOPES: OidcScope[] = ["openid", "wallet"];
 
 function trim(value: string | undefined) {
   const v = value?.trim();

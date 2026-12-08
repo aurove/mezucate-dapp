@@ -74,14 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  // Clear ?auth= query noise after a successful/failed callback without a full remount.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("auth")) return;
-    url.searchParams.delete("auth");
-    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-  }, []);
+  // Query clearing for ?auth= is handled by AuthStatusBanner (keeps the message visible).
 
   const value = useMemo<AuthContextValue>(
     () => ({

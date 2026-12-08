@@ -26,7 +26,7 @@ The `/` route is the marketing landing (Epic Social–inspired hero constellatio
 
 ## Auth (Matchbox ID)
 
-Users sign in with [Matchbox ID](https://id.matchbox.markets) (OIDC authorization code + PKCE S256). Identity key is `wallet_address` (pairwise `sub` differs per app/environment). Discord (`discord:id`) is requested as optional.
+Users sign in with [Matchbox ID](https://id.matchbox.markets) (OIDC authorization code + PKCE S256). Identity key is `wallet_address` (pairwise `sub` differs per app/environment). Default scopes are `openid` and `wallet`. Add `discord:id` via `MATCHBOX_SCOPES` only after Matchbox approves it for the client (unapproved scopes return `invalid_scope` and abort authorize).
 
 Scaffold follows aurove root `docs/id.matchbox.md` and `@matchbox-dev/sdk/oidc` `1.0.0-beta.3`.
 
@@ -46,7 +46,7 @@ Scaffold follows aurove root `docs/id.matchbox.md` and `@matchbox-dev/sdk/oidc` 
    - `http://127.0.0.1:3002/api/auth/callback`
    - `https://mezucate.vercel.app/api/auth/callback`
 4. Client secrets tab: create a secret **or** switch to **Public · PKCE**.
-5. Scopes: `openid`, `wallet`, `discord:id` (Optional on). Save → Submit for review. `openid`/`wallet` work before Discord approval.
+5. Scopes on the Matchbox OAuth tab: enable `openid` and `wallet` first. For Discord, mark `discord:id` Optional, Save, Submit for review — keep Mezucate on `openid,wallet` until approval, then set `MATCHBOX_SCOPES=openid,wallet,discord:id`.
 6. Copy `.env.example` → `.env.local` and set:
 
 ```bash
