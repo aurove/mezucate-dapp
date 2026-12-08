@@ -93,12 +93,16 @@ export function LandingPage() {
     <div className="w-full">
       <SiteHeader />
 
+      <main id="main">
       {/* Hero — Epic Social structure */}
-      <section className="relative overflow-hidden px-5 pb-0 pt-8 text-center md:px-10 lg:px-14 md:pt-14 bg-[radial-gradient(ellipse_55%_40%_at_50%_18%,rgba(173,196,130,0.18),transparent_70%),radial-gradient(ellipse_40%_30%_at_15%_70%,rgba(191,155,105,0.12),transparent_60%),var(--cream)]">
+      <section className="relative overflow-hidden px-5 pb-0 pt-8 text-center md:px-10 lg:px-14 md:pt-14 bg-[radial-gradient(ellipse_55%_40%_at_50%_18%,rgba(173,196,130,0.18),transparent_70%),radial-gradient(ellipse_40%_30%_at_15%_70%,rgba(191,155,105,0.12),transparent_60%),var(--cream)]" aria-labelledby="hero-heading">
         <p className="mono-label text-tan mb-4 md:mb-5">
           Mezo · yield-funded marketing
         </p>
-        <h1 className="mx-auto max-w-[14ch] text-[40px] md:text-6xl lg:text-[72px] font-bold leading-[1.05] tracking-[-0.045em]">
+        <h1
+          id="hero-heading"
+          className="mx-auto max-w-[14ch] text-[40px] md:text-6xl lg:text-[72px] font-bold leading-[1.05] tracking-[-0.045em]"
+        >
           Turn yield into <em className="not-italic text-sage-deep">attention</em>
         </h1>
         <p className="mx-auto mt-4 md:mt-5 max-w-[42ch] text-sm md:text-[17px] font-medium leading-relaxed text-mute">
@@ -315,11 +319,13 @@ export function LandingPage() {
         </div>
       </section>
 
+      </main>
+
       <footer className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-forest/8 px-5 md:px-14 py-7 md:pb-12 text-[12px] md:text-[13px] text-mute">
         <div className="flex items-center gap-3.5">
           <Image
             src="/brand/logo-mono.png"
-            alt=""
+            alt="Mezucate"
             width={28}
             height={17}
             className="h-7 w-auto"
