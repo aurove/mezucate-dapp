@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   ok: "Signed in with Matchbox.",
   denied: "Sign-in was cancelled.",
   unconfigured: "Matchbox auth is not configured on this deployment.",
-  state: "Sign-in could not be verified (state mismatch). Try again.",
+  state: "Sign-in could not be verified.",
   error: "Sign-in failed.",
 };
 

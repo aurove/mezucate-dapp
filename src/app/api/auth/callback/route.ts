@@ -3,24 +3,27 @@ import {
   exchangeCode,
   verifyIdToken,
 } from "@matchbox-dev/sdk/oidc";
-import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getMatchboxConfig, requireMatchboxConfig } from "@/lib/auth/config";
-import {
-  clearOAuthCookies,
-  readAndClearReturnToCookie,
-  readOAuthCookies,
-} from "@/lib/auth/cookies";
+import { AUTH_COOKIE } from "@/lib/auth/cookies";
 import { matchboxCredentials } from "@/lib/auth/credentials";
-import { claimsToUser, persistSession } from "@/lib/auth/session";
+import {
+  clearOAuthCookieNames,
+  homeRedirect,
+  redirectWithCookies,
+} from "@/lib/auth/redirect";
+import { claimsToUser, sealSession } from "@/lib/auth/session";
 
-function home(auth?: string, detail?: { error?: string; description?: string }) {
-  const dest = new URL("/", getMatchboxConfig().appUrl);
-  if (auth) dest.searchParams.set("auth", auth);
-  if (detail?.error) dest.searchParams.set("auth_error", detail.error);
-  if (detail?.description) {
-    dest.searchParams.set("auth_error_description", detail.description);
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+
+function hintForOidcError(error: string, description: string | null) {
+  if (error === "invalid_client" || /client/i.test(description ?? "")) {
+    return `${description ?? error}. Matchbox apps start as confidential clients — either create a client secret and set MATCHBOX_CLIENT_SECRET on Vercel, or switch the app to Public · PKCE in Matchbox (Client secrets tab).`;
   }
-  return dest;
+  if (error === "invalid_grant") {
+    return `${description ?? error}. Code may be expired or reused; try Log in again.`;
+  }
+  return description ?? error;
 }
 
 /**
@@ -32,30 +35,65 @@ export async function GET(request: Request) {
   const errorDescription = url.searchParams.get("error_description");
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
+  const clearOauth = [...clearOAuthCookieNames()];
 
   if (error) {
     console.error("[auth/callback] provider error", error, errorDescription);
-    await clearOAuthCookies();
     const auth = error === "access_denied" ? "denied" : "error";
-    return NextResponse.redirect(
-      home(auth, {
+    return redirectWithCookies(
+      homeRedirect(auth, {
         error,
-        description: errorDescription ?? undefined,
+        description: hintForOidcError(error, errorDescription),
       }),
+      [],
+      clearOauth,
     );
   }
 
   try {
     const config = requireMatchboxConfig();
-    const oauth = await readOAuthCookies();
+    const jar = await cookies();
+    const oauth = {
+      state: jar.get(AUTH_COOKIE.state)?.value ?? null,
+      nonce: jar.get(AUTH_COOKIE.nonce)?.value ?? null,
+      codeVerifier: jar.get(AUTH_COOKIE.verifier)?.value ?? null,
+      returnTo: jar.get(AUTH_COOKIE.returnTo)?.value ?? "/",
+    };
 
-    if (!code || !state || !oauth.state || state !== oauth.state) {
-      await clearOAuthCookies();
-      return NextResponse.redirect(home("state"));
+    if (!code || !state) {
+      return redirectWithCookies(
+        homeRedirect("state", {
+          error: "missing_code_or_state",
+          description: "Callback missing code or state query params.",
+        }),
+        [],
+        clearOauth,
+      );
+    }
+    if (!oauth.state || state !== oauth.state) {
+      console.error("[auth/callback] state mismatch", {
+        hasCookie: Boolean(oauth.state),
+        queryState: Boolean(state),
+      });
+      return redirectWithCookies(
+        homeRedirect("state", {
+          error: "state_mismatch",
+          description:
+            "OAuth state cookie missing or mismatched after Matchbox return. Try Log in again (full page).",
+        }),
+        [],
+        clearOauth,
+      );
     }
     if (!oauth.nonce || !oauth.codeVerifier) {
-      await clearOAuthCookies();
-      return NextResponse.redirect(home("state"));
+      return redirectWithCookies(
+        homeRedirect("state", {
+          error: "missing_pkce",
+          description: "PKCE verifier or nonce cookie missing. Try Log in again.",
+        }),
+        [],
+        clearOauth,
+      );
     }
 
     const tokens = await exchangeCode({
@@ -66,8 +104,14 @@ export async function GET(request: Request) {
     });
 
     if (!tokens.idToken) {
-      await clearOAuthCookies();
-      return NextResponse.redirect(home("error"));
+      return redirectWithCookies(
+        homeRedirect("error", {
+          error: "missing_id_token",
+          description: "Token response had no id_token.",
+        }),
+        [],
+        clearOauth,
+      );
     }
 
     const claims = await verifyIdToken(tokens.idToken, {
@@ -76,25 +120,30 @@ export async function GET(request: Request) {
     });
 
     const user = claimsToUser(claims);
-    // Prefer wallet_address as the durable identity key (docs/id.matchbox.md).
     if (!user.walletAddress) {
       console.warn("[auth/callback] ID token missing wallet_address");
     }
 
-    await persistSession({
+    const sealed = await sealSession({
       user,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       accessTokenExpiresAt: Date.now() + tokens.expiresIn * 1000,
     });
 
-    const returnTo = await readAndClearReturnToCookie();
-    await clearOAuthCookies();
+    const returnTo =
+      oauth.returnTo.startsWith("/") && !oauth.returnTo.startsWith("//")
+        ? oauth.returnTo
+        : "/";
     const dest = new URL(returnTo, config.appUrl);
     dest.searchParams.set("auth", "ok");
-    return NextResponse.redirect(dest);
+
+    return redirectWithCookies(
+      dest,
+      [{ name: AUTH_COOKIE.session, value: sealed, session: true, maxAge: SESSION_TTL_SECONDS }],
+      clearOauth,
+    );
   } catch (err) {
-    await clearOAuthCookies();
     if (err instanceof OidcError) {
       console.error(
         "[auth/callback] OIDC",
@@ -102,9 +151,24 @@ export async function GET(request: Request) {
         err.error,
         err.errorDescription,
       );
-    } else {
-      console.error("[auth/callback]", err);
+      return redirectWithCookies(
+        homeRedirect("error", {
+          error: err.error,
+          description: hintForOidcError(err.error, err.errorDescription),
+        }),
+        [],
+        clearOauth,
+      );
     }
-    return NextResponse.redirect(home("error"));
+    console.error("[auth/callback]", err);
+    const message = err instanceof Error ? err.message : "unknown_error";
+    return redirectWithCookies(
+      homeRedirect("error", {
+        error: "callback_failed",
+        description: message,
+      }),
+      [],
+      clearOauth,
+    );
   }
 }

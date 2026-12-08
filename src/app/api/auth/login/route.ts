@@ -4,34 +4,29 @@ import {
   createPkcePair,
   createState,
 } from "@matchbox-dev/sdk/oidc";
-import { NextResponse } from "next/server";
 import { getMatchboxConfig, requireMatchboxConfig } from "@/lib/auth/config";
-import { setOAuthCookies, setReturnToCookie } from "@/lib/auth/cookies";
-
-function appOrigin() {
-  return getMatchboxConfig().appUrl;
-}
+import { AUTH_COOKIE } from "@/lib/auth/cookies";
+import {
+  clearOAuthCookieNames,
+  homeRedirect,
+  redirectWithCookies,
+} from "@/lib/auth/redirect";
 
 /**
  * Start Sign in with Matchbox (authorization code + PKCE S256).
- * Redirects to Matchbox authorize, or home with ?auth=unconfigured if unset.
+ * Full-page redirect; cookies are set on this response.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const returnTo = url.searchParams.get("returnTo") || "/";
+  const safeReturn =
+    returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
 
   try {
     const config = requireMatchboxConfig();
     const pkce = await createPkcePair();
     const state = createState();
     const nonce = createNonce();
-
-    await setOAuthCookies({
-      state,
-      nonce,
-      codeVerifier: pkce.codeVerifier,
-    });
-    await setReturnToCookie(returnTo);
 
     const authorizeUrl = buildAuthorizeUrl({
       clientId: config.clientId,
@@ -42,13 +37,23 @@ export async function GET(request: Request) {
       codeChallenge: pkce.codeChallenge,
     });
 
-    return NextResponse.redirect(authorizeUrl);
+    return redirectWithCookies(authorizeUrl, [
+      { name: AUTH_COOKIE.state, value: state },
+      { name: AUTH_COOKIE.nonce, value: nonce },
+      { name: AUTH_COOKIE.verifier, value: pkce.codeVerifier },
+      { name: AUTH_COOKIE.returnTo, value: safeReturn },
+    ]);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Matchbox auth is not configured";
     console.error("[auth/login]", message);
-    const dest = new URL("/", appOrigin());
-    dest.searchParams.set("auth", "unconfigured");
-    return NextResponse.redirect(dest);
+    return redirectWithCookies(
+      homeRedirect("unconfigured", {
+        error: "unconfigured",
+        description: message,
+      }),
+      [],
+      [...clearOAuthCookieNames()],
+    );
   }
 }
