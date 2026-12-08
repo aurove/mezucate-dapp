@@ -12,9 +12,11 @@ Nested under [`aurove/mezucate`](https://github.com/aurove/mezucate) as the `dap
 ## Develop
 
 ```bash
-pnpm install
+pnpm install --ignore-workspace
 pnpm dev
 ```
+
+Use `--ignore-workspace` when this repo is nested under the aurove monorepo so pnpm does not treat it as the root `dapp` workspace package.
 
 App: [http://127.0.0.1:3002](http://127.0.0.1:3002)
 
