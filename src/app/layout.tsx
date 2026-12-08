@@ -18,9 +18,6 @@ export const metadata: Metadata = {
   title: "Mezucate — Turn yield into attention",
   description:
     "A community-powered marketing platform where Mezo dApps get people talking, funded by yield from BTC and MEZO Earn positions.",
-  icons: {
-    icon: "/brand/fav.png",
-  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
