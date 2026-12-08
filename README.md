@@ -24,6 +24,20 @@ App: [http://127.0.0.1:3002](http://127.0.0.1:3002)
 
 The `/` route is the marketing landing (Epic Social–inspired hero constellation + manifesto sections). Copy source: `docs/landing_copy.md`. Brand assets: `public/brand/`.
 
+## Deploy (Vercel)
+
+- Team: **eldra** (`eldra-efc19f6f`)
+- Project: **mezucate**
+- Production: [https://mezucate.vercel.app](https://mezucate.vercel.app)
+
+CLI deploy from this directory (linked via `.vercel/`):
+
+```bash
+vercel deploy --prod --yes --scope eldra-efc19f6f
+```
+
+Git auto-deploys need the Vercel GitHub App on org `aurove` to include `mezucate-dapp` (installation is “selected repos” only). An org owner must add the repo at GitHub → Organization settings → GitHub Apps → Vercel → Repository access.
+
 ## Submodule workflow
 
 1. Commit and push in this repo (`mezucate-dapp`).
