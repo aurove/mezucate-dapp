@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@matchbox-dev/sdk':
+        specifier: 1.0.0-beta.3
+        version: 1.0.0-beta.3
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       next:
         specifier: 16.5.1
         version: 16.5.1(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -354,6 +360,10 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@matchbox-dev/sdk@1.0.0-beta.3':
+    resolution: {integrity: sha512-ev8ZC8CkmOvBjaN+Kkbl80olCQLzoQoHD7ogbeaUJq6/bHP0I5rLdhoRHzIImebFeLYeBnouXDXI8TpFLJSf+Q==}
+    engines: {node: '>=18'}
 
   '@next/env@16.5.1':
     resolution: {integrity: sha512-D1m3eyvnEKz7i2HtYrcghprEvR5WGLI1AfVaWRmJzdWy2glqibp9r03UGhdqyR5XVKmLVvn7eABIvDDe622CgA==}
@@ -1405,6 +1415,9 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -2278,6 +2291,10 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@matchbox-dev/sdk@1.0.0-beta.3':
+    dependencies:
+      jose: 6.3.1
 
   '@next/env@16.5.1': {}
 
@@ -3455,6 +3472,8 @@ snapshots:
       set-function-name: 2.0.2
 
   jiti@2.7.0: {}
+
+  jose@6.3.1: {}
 
   js-tokens@4.0.0: {}
 

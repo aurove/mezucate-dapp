@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AuthCta } from "@/components/auth/AuthCta";
 import { Button } from "./Button";
 import { HeroConstellation } from "./HeroConstellation";
 import { SiteHeader } from "./SiteHeader";
@@ -313,9 +314,7 @@ export function LandingPage() {
         </h2>
         <div className="mt-8 md:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <Button href="#ideas">Explore campaigns</Button>
-          <Button href="#how" variant="sage">
-            Get started
-          </Button>
+          <AuthCta variant="sage" />
         </div>
       </section>
 
@@ -332,7 +331,12 @@ export function LandingPage() {
           />
           <span>Mezucate · yield → attention</span>
         </div>
-        <span>Built for Mezo · powered by Aurove Earn</span>
+        <div className="flex items-center gap-4">
+          <Link href="/privacy" className="hover:text-forest transition-colors">
+            Privacy
+          </Link>
+          <span>Built for Mezo · powered by Aurove Earn</span>
+        </div>
       </footer>
     </div>
   );

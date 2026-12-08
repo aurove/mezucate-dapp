@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Button } from "./Button";
+import { AuthButton } from "@/components/auth/AuthButton";
+import { AuthCta } from "@/components/auth/AuthCta";
 
 const links = [
   { href: "#ideas", label: "Ideas" },
@@ -39,13 +40,8 @@ export function SiteHeader() {
       </nav>
 
       <div className="justify-self-end flex items-center gap-3">
-        <Link
-          href="#how"
-          className="hidden sm:inline text-sm font-medium text-mute hover:text-forest"
-        >
-          Log in
-        </Link>
-        <Button href="#how">Get started</Button>
+        <AuthButton />
+        <AuthCta />
       </div>
     </header>
   );

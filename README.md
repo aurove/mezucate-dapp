@@ -24,6 +24,42 @@ App: [http://127.0.0.1:3002](http://127.0.0.1:3002)
 
 The `/` route is the marketing landing (Epic Social–inspired hero constellation + manifesto sections). Copy source: `docs/landing_copy.md`. Brand assets: `public/brand/`.
 
+## Auth (Matchbox ID)
+
+Users sign in with [Matchbox ID](https://id.matchbox.markets) (OIDC authorization code + PKCE S256). Identity key is `wallet_address` (pairwise `sub` differs per app/environment). Discord (`discord:id`) is requested as optional.
+
+Scaffold follows aurove root `docs/id.matchbox.md` and `@matchbox-dev/sdk/oidc` `1.0.0-beta.3`.
+
+| Route | Role |
+| --- | --- |
+| `GET /api/auth/login` | Start authorize redirect |
+| `GET /api/auth/callback` | Code exchange, verify ID token, seal session |
+| `GET /api/auth/logout` | Revoke refresh token + clear cookie |
+| `GET /api/auth/session` | Public `{ authenticated, user, configured }` |
+| `/privacy` | Privacy policy URL for Matchbox app Settings |
+
+### Setup
+
+1. Create an app at [developer.matchbox.markets](https://developer.matchbox.markets) (test = Matsnet, live = mainnet).
+2. Settings → privacy policy URL: `https://mezucate.vercel.app/privacy` (and local if needed).
+3. OAuth tab → redirect URIs (exact):
+   - `http://127.0.0.1:3002/api/auth/callback`
+   - `https://mezucate.vercel.app/api/auth/callback`
+4. Client secrets tab: create a secret **or** switch to **Public · PKCE**.
+5. Scopes: `openid`, `wallet`, `discord:id` (Optional on). Save → Submit for review. `openid`/`wallet` work before Discord approval.
+6. Copy `.env.example` → `.env.local` and set:
+
+```bash
+MATCHBOX_CLIENT_ID=mbx_…
+MATCHBOX_CLIENT_SECRET=…   # omit for Public · PKCE
+AUTH_SESSION_SECRET=$(openssl rand -base64 32)
+NEXT_PUBLIC_APP_URL=http://127.0.0.1:3002
+```
+
+7. On Vercel (eldra / mezucate), set the same vars for Production (and Preview if you use preview redirects). Use the live environment client id when pointing at mainnet users.
+
+Header **Log in** / **Get started** call `/api/auth/login`. After callback, the sealed `mz_session` cookie drives `AuthProvider`.
+
 ## Deploy (Vercel)
 
 - Team: **eldra** (`eldra-efc19f6f`)

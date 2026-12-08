@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { AuthProvider } from "@/lib/auth/provider";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
@@ -83,8 +84,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cream text-forest">
-        <JsonLd />
-        {children}
+        <AuthProvider>
+          <JsonLd />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );
