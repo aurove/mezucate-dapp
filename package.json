@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 3002",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec"
   },
   "dependencies": {
     "@matchbox-dev/sdk": "1.0.0-beta.3",
