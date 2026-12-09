@@ -58,7 +58,18 @@ NEXT_PUBLIC_APP_URL=http://127.0.0.1:3002
 
 7. On Vercel (eldra / mezucate), set the same vars for Production (and Preview if you use preview redirects). Use the live environment client id when pointing at mainnet users.
 
-Header **Log in** / **Get started** call `/api/auth/login`. After callback, the sealed `mz_session` cookie drives `AuthProvider`.
+Header **Log in** / **Get started** call `/api/auth/login`. After callback, the sealed `mz_session` cookie drives `AuthProvider`. Authenticated **Get started** goes to `/app/campaigns`.
+
+## App shell (`/app`)
+
+Responsive product shell (Doop IA: Campaigns · Discover · Claims · Settings):
+
+- Desktop: collapsible left sidebar + topbar user chip
+- Mobile: bottom tab bar + topbar user chip
+- Right **User drawer** (account chip): Matchbox ID session (sign in / log out) + wagmi wallet connect / disconnect / network switch / personal_sign verify
+- Routes: `/app` → `/app/campaigns`, plus `/app/discover`, `/app/claims`, `/app/settings` (placeholder bodies for now)
+
+Wallet deps: `wagmi` + `viem` + `@tanstack/react-query`. Optional `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` enables WalletConnect QR; injected browser wallet works without it. Chain via `NEXT_PUBLIC_MEZO_ENV=mainnet|testnet` (default mainnet).
 
 ## Deploy (Vercel)
 

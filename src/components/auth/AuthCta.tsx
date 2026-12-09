@@ -20,8 +20,13 @@ export function AuthCta({
 
   if (authenticated) {
     return (
-      <Button href="#ideas" variant={variant} className={className} block={block}>
-        Explore campaigns
+      <Button
+        href="/app/campaigns"
+        variant={variant}
+        className={className}
+        block={block}
+      >
+        Open app
       </Button>
     );
   }
@@ -29,7 +34,7 @@ export function AuthCta({
   // Hits /api/auth/login — Matchbox when configured, else ?auth=unconfigured.
   return (
     <Button
-      href={loginHref("/")}
+      href={loginHref("/app/campaigns")}
       variant={variant}
       className={className}
       block={block}

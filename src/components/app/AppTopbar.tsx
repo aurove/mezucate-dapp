@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { navItemForPath } from "./nav";
+import { UserChip } from "./UserChip";
+
+type AppTopbarProps = {
+  actionHref?: string;
+  actionLabel?: string;
+};
+
+export function AppTopbar({
+  actionHref = "/app/campaigns",
+  actionLabel = "New campaign",
+}: AppTopbarProps) {
+  const pathname = usePathname();
+  const item = navItemForPath(pathname);
+
+  return (
+    <header className="flex items-center justify-between gap-4 min-h-[72px] px-4 sm:px-6 py-4">
+      <div className="min-w-0">
+        <p className="mono-label text-tan m-0 mb-1">{item.eyebrow}</p>
+        <h1 className="m-0 text-2xl font-bold tracking-tight text-forest truncate">
+          {item.title}
+        </h1>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {item.key === "campaigns" || item.key === "discover" ? (
+          <Link
+            href={actionHref}
+            className="hidden sm:inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep"
+          >
+            {actionLabel}
+          </Link>
+        ) : null}
+        <UserChip />
+      </div>
+    </header>
+  );
+}

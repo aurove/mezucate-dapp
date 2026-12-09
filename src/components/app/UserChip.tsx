@@ -1,0 +1,74 @@
+"use client";
+
+import { useAuth } from "@/lib/auth/provider";
+import { shortAddress } from "@/lib/web3/format";
+import { useAccount } from "wagmi";
+import { useUserDrawer } from "./UserDrawerContext";
+
+export function UserChip() {
+  const { user, authenticated, loading } = useAuth();
+  const { address, isConnected } = useAccount();
+  const { open, openDrawer, toggleDrawer } = useUserDrawer();
+
+  const matchboxWallet = user?.walletAddress ?? null;
+  const displayAddress = isConnected && address ? address : matchboxWallet;
+  const networkLabel =
+    user?.walletNetwork === "mezo-testnet"
+      ? "Mezo testnet"
+      : user?.walletNetwork === "mezo"
+        ? "Mezo"
+        : isConnected
+          ? "Wallet"
+          : "Guest";
+
+  const initials = displayAddress
+    ? displayAddress.slice(2, 4).toUpperCase()
+    : authenticated
+      ? "ID"
+      : "?";
+
+  if (loading) {
+    return (
+      <div
+        className="inline-flex items-center gap-2.5 min-h-11 pl-1.5 pr-2.5 rounded-full border border-forest/10 bg-white opacity-60"
+        aria-hidden
+      >
+        <span className="size-8 rounded-full bg-sage/40" />
+        <span className="hidden sm:block w-16 h-3 rounded bg-forest/10" />
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls="user-drawer"
+      onClick={() => (open ? toggleDrawer() : openDrawer())}
+      className="inline-flex items-center gap-2.5 min-h-11 pl-1.5 pr-2.5 rounded-full border border-forest/12 bg-white text-forest shadow-[0_1px_0_rgba(36,60,53,0.04)] hover:border-forest/25 transition-colors"
+    >
+      <span
+        className="grid place-items-center size-8 rounded-full bg-sage/55 text-forest-deep font-mono text-[11px] font-medium"
+        aria-hidden
+      >
+        {initials}
+      </span>
+      <span className="hidden sm:flex flex-col items-start gap-px text-left min-w-0">
+        <span className="font-mono text-xs font-medium tracking-wide text-forest truncate max-w-[9rem]">
+          {displayAddress ? shortAddress(displayAddress) : "Account"}
+        </span>
+        <span className="text-[11px] font-semibold text-mute">
+          {authenticated
+            ? isConnected
+              ? networkLabel
+              : "Matchbox · connect wallet"
+            : "Sign in"}
+        </span>
+      </span>
+      <span className="text-mute text-[11px]" aria-hidden>
+        ▾
+      </span>
+    </button>
+  );
+}
