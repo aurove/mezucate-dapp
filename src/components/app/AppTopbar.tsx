@@ -12,22 +12,28 @@ type AppTopbarProps = {
 };
 
 export function AppTopbar({
-  actionHref = "/app/discover",
+  actionHref = "/app/campaigns/new",
   actionLabel = "New campaign",
 }: AppTopbarProps) {
   const pathname = usePathname();
   const item = navItemForPath(pathname);
 
+  const isNewCampaign = pathname === "/app/campaigns/new";
   const detailMatch = pathname.match(/^\/app\/campaigns\/([^/]+)$/);
   const detailCampaign = detailMatch
     ? MOCK_CAMPAIGNS.find((c) => c.id === detailMatch[1])
     : null;
 
-  const eyebrow = detailCampaign
-    ? `Campaigns · ${detailCampaign.status}`
-    : item.eyebrow;
-  const title = detailCampaign?.title ?? item.title;
+  const eyebrow = isNewCampaign
+    ? "Campaigns · Create"
+    : detailCampaign
+      ? `Campaigns · ${detailCampaign.status}`
+      : item.eyebrow;
+  const title = isNewCampaign
+    ? "New campaign"
+    : (detailCampaign?.title ?? item.title);
   const showNew =
+    !isNewCampaign &&
     !detailCampaign &&
     (item.key === "campaigns" || item.key === "discover");
 

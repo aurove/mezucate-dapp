@@ -1,15 +1,36 @@
 "use client";
 
+import { burner } from "burner-connector";
 import { http, createConfig, createStorage, cookieStorage } from "wagmi";
 import { injected, walletConnect } from "wagmi/connectors";
-import { supportedChains } from "./chains";
+import {
+  getAppChain,
+  mezoMainnetChain,
+  mezoTestnetChain,
+  resolveAppChainEnv,
+  supportedChains,
+} from "./chains";
 
 const walletConnectProjectId =
   process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() || "";
 
 export const hasWalletConnect = Boolean(walletConnectProjectId);
 
+const appEnv = resolveAppChainEnv();
+const appChain = getAppChain(appEnv);
+const showBurner = appEnv === "testnet";
+
 const connectors = [
+  ...(showBurner
+    ? [
+        burner({
+          rpcUrls: {
+            [mezoTestnetChain.id]: mezoTestnetChain.rpcUrls.default.http[0],
+            [mezoMainnetChain.id]: mezoMainnetChain.rpcUrls.default.http[0],
+          },
+        }),
+      ]
+    : []),
   injected({
     shimDisconnect: true,
     unstable_shimAsyncInject: 2_000,
@@ -32,14 +53,18 @@ const connectors = [
     : []),
 ];
 
+// Prefer the configured app chain first so connectors default there.
+const orderedChains =
+  appChain.id === mezoTestnetChain.id
+    ? ([mezoTestnetChain, mezoMainnetChain] as const)
+    : supportedChains;
+
 export const wagmiConfig = createConfig({
-  chains: supportedChains,
-  // Mixed connector factories disagree on StorageItemMap keys under strict TS;
-  // runtime shape is correct for wagmi 2.19.
+  chains: orderedChains,
   connectors: connectors as Parameters<typeof createConfig>[0]["connectors"],
   transports: {
-    [supportedChains[0].id]: http(supportedChains[0].rpcUrls.default.http[0]),
-    [supportedChains[1].id]: http(supportedChains[1].rpcUrls.default.http[0]),
+    [mezoMainnetChain.id]: http(mezoMainnetChain.rpcUrls.default.http[0]),
+    [mezoTestnetChain.id]: http(mezoTestnetChain.rpcUrls.default.http[0]),
   },
   multiInjectedProviderDiscovery: true,
   ssr: true,

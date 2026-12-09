@@ -20,6 +20,7 @@ import { useUserDrawer } from "./UserDrawerContext";
 function connectorLabel(id: string, name: string) {
   if (id === "injected") return "Browser wallet";
   if (id === "walletConnect") return "WalletConnect";
+  if (id === "burnerWallet") return "Burner wallet";
   return name;
 }
 
@@ -49,6 +50,7 @@ export function UserDrawer() {
   } = useSignMessage();
 
   const appChain = getAppChain();
+  const [mounted, setMounted] = useState(false);
   const [signStatus, setSignStatus] = useState<
     "idle" | "ok" | "mismatch" | "error"
   >("idle");
@@ -60,7 +62,13 @@ export function UserDrawer() {
 
   const returnTo = pathname.startsWith("/app") ? pathname : "/app/campaigns";
 
+  // Connectors (esp. burner + injected discovery) differ between SSR and client.
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const uniqueConnectors = useMemo(() => {
+    if (!mounted) return [];
     const seen = new Set<string>();
     return connectors.filter((c) => {
       if (seen.has(c.id)) return false;
@@ -68,7 +76,7 @@ export function UserDrawer() {
       seen.add(c.id);
       return true;
     });
-  }, [connectors]);
+  }, [connectors, mounted]);
 
   useEffect(() => {
     if (!open) {
@@ -313,20 +321,26 @@ export function UserDrawer() {
                   actions.
                 </p>
                 <div className="flex flex-col gap-2">
-                  {uniqueConnectors.map((c) => (
-                    <button
-                      key={c.uid}
-                      type="button"
-                      disabled={isConnecting}
-                      onClick={() => connect({ connector: c, chainId: appChain.id })}
-                      className="inline-flex items-center justify-between min-h-11 px-4 rounded-full border border-forest/12 bg-cream text-sm font-semibold text-forest hover:border-forest/30 hover:bg-white disabled:opacity-60"
-                    >
-                      <span>{connectorLabel(c.id, c.name)}</span>
-                      <span className="text-mute text-xs font-medium">
-                        {isConnecting ? "…" : "Connect"}
-                      </span>
-                    </button>
-                  ))}
+                  {!mounted ? (
+                    <p className="m-0 text-xs text-mute">Loading wallets…</p>
+                  ) : (
+                    uniqueConnectors.map((c) => (
+                      <button
+                        key={c.uid}
+                        type="button"
+                        disabled={isConnecting}
+                        onClick={() =>
+                          connect({ connector: c, chainId: appChain.id })
+                        }
+                        className="inline-flex items-center justify-between min-h-11 px-4 rounded-full border border-forest/12 bg-cream text-sm font-semibold text-forest hover:border-forest/30 hover:bg-white disabled:opacity-60"
+                      >
+                        <span>{connectorLabel(c.id, c.name)}</span>
+                        <span className="text-mute text-xs font-medium">
+                          {isConnecting ? "…" : "Connect"}
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
                 {!hasWalletConnect ? (
                   <p className="m-0 text-[11px] text-mute">
