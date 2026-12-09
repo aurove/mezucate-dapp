@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MOCK_CAMPAIGNS } from "@/lib/app/mock-data";
+import { isAddress } from "viem";
+import { shortAddress } from "@/lib/web3/format";
 import { navItemForPath } from "./nav";
 import { UserChip } from "./UserChip";
 
@@ -20,21 +21,22 @@ export function AppTopbar({
 
   const isNewCampaign = pathname === "/app/campaigns/new";
   const detailMatch = pathname.match(/^\/app\/campaigns\/([^/]+)$/);
-  const detailCampaign = detailMatch
-    ? MOCK_CAMPAIGNS.find((c) => c.id === detailMatch[1])
-    : null;
+  const detailId = detailMatch?.[1] ?? null;
+  const isCampaignDetail = Boolean(detailId && isAddress(detailId));
 
   const eyebrow = isNewCampaign
     ? "Campaigns · Create"
-    : detailCampaign
-      ? `Campaigns · ${detailCampaign.status}`
+    : isCampaignDetail
+      ? "Campaigns · Detail"
       : item.eyebrow;
   const title = isNewCampaign
     ? "New campaign"
-    : (detailCampaign?.title ?? item.title);
+    : isCampaignDetail && detailId
+      ? shortAddress(detailId)
+      : item.title;
   const showNew =
     !isNewCampaign &&
-    !detailCampaign &&
+    !isCampaignDetail &&
     (item.key === "campaigns" || item.key === "discover");
 
   return (

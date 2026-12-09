@@ -1,31 +1,49 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useChainId, usePublicClient } from "wagmi";
+import { EmptyState } from "@/components/app/ui/EmptyState";
 import {
-  DISCOVER_FILTERS,
-  MOCK_CAMPAIGNS,
-  type Campaign,
-} from "@/lib/app/mock-data";
+  campaignDisplayName,
+  campaignStatusFromFunds,
+  fetchCampaignSummaries,
+  formatId20Amount,
+  type CampaignSummary,
+} from "@/lib/campaigns";
+import { DISCOVER_FILTERS } from "@/lib/app/mock-data";
 import { CampaignCard } from "./CampaignCard";
 
 function filterCampaigns(
-  campaigns: Campaign[],
+  campaigns: CampaignSummary[],
   query: string,
   chip: string,
-): Campaign[] {
+): CampaignSummary[] {
   const q = query.trim().toLowerCase();
   return campaigns.filter((c) => {
+    const title = campaignDisplayName({
+      address: c.address,
+      metaName: c.meta?.name,
+    }).toLowerCase();
+    const body = (
+      c.meta?.description ??
+      c.marketLabel ??
+      ""
+    ).toLowerCase();
     const matchesQuery =
       !q ||
-      c.title.toLowerCase().includes(q) ||
-      c.body.toLowerCase().includes(q);
+      title.includes(q) ||
+      body.includes(q) ||
+      c.address.toLowerCase().includes(q) ||
+      c.creator.toLowerCase().includes(q);
     if (!matchesQuery) return false;
-    if (chip === "Live") return c.status !== "Closed";
-    if (chip === "Ending soon") return c.status === "Ending";
-    if (chip === "New") return c.status === "New";
+
+    const status = campaignStatusFromFunds(c.totalPrincipal);
+    if (chip === "All") return true;
+    if (chip === "Live") return status === "Live";
+    if (chip === "New") return status === "New";
     if (chip === "High pool") {
-      const n = Number.parseFloat(c.yieldLabel);
-      return Number.isFinite(n) && n >= 20;
+      return c.unallocatedYield + c.totalPrincipal > BigInt(0);
     }
     return true;
   });
@@ -34,10 +52,22 @@ function filterCampaigns(
 export function DiscoverFilters() {
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<string>(DISCOVER_FILTERS[0]);
+  const chainId = useChainId();
+  const publicClient = usePublicClient();
+
+  const listQuery = useQuery({
+    queryKey: ["campaigns-discover", chainId],
+    enabled: Boolean(publicClient),
+    queryFn: async () => {
+      if (!publicClient) return [];
+      return fetchCampaignSummaries(publicClient, chainId);
+    },
+    staleTime: 15_000,
+  });
 
   const results = useMemo(
-    () => filterCampaigns(MOCK_CAMPAIGNS, query, chip),
-    [query, chip],
+    () => filterCampaigns(listQuery.data ?? [], query, chip),
+    [listQuery.data, query, chip],
   );
 
   return (
@@ -47,7 +77,7 @@ export function DiscoverFilters() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search campaigns or dApps"
+          placeholder="Search name, address, or creator"
           className="flex-1 min-w-[180px] min-h-11 px-4 rounded-full border border-forest/12 bg-white text-sm text-forest placeholder:text-mute outline-none focus:border-forest/30"
         />
         {DISCOVER_FILTERS.map((label) => {
@@ -71,15 +101,46 @@ export function DiscoverFilters() {
         })}
       </div>
 
-      {results.length === 0 ? (
-        <p className="m-0 text-sm text-mute">No campaigns match that filter.</p>
+      {listQuery.isLoading ? (
+        <p className="m-0 text-sm text-mute">Loading campaigns from chain…</p>
+      ) : listQuery.isError ? (
+        <EmptyState
+          eyebrow="Discover"
+          title="Could not load campaigns"
+          body={
+            listQuery.error instanceof Error
+              ? listQuery.error.message
+              : "RPC getLogs failed."
+          }
+        />
+      ) : results.length === 0 ? (
+        <EmptyState
+          eyebrow="Discover"
+          title="No campaigns match"
+          body="Try another filter, or deploy a campaign to get started."
+          actionHref="/app/campaigns/new"
+          actionLabel="New campaign"
+        />
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {results.map((campaign) => (
-            <CampaignCard key={campaign.id} campaign={campaign} />
+            <CampaignCard key={campaign.address} campaign={campaign} />
           ))}
         </section>
       )}
+
+      {listQuery.data && listQuery.data.length > 0 ? (
+        <p className="m-0 font-mono text-[11px] text-mute">
+          Showing {results.length} of {listQuery.data.length} · pools{" "}
+          {formatId20Amount(
+            listQuery.data.reduce(
+              (s, c) => s + c.totalPrincipal,
+              BigInt(0),
+            ),
+          )}{" "}
+          principal
+        </p>
+      ) : null}
     </div>
   );
 }
