@@ -15,7 +15,7 @@ export const APP_NAV: AppNavItem[] = [
     href: "/app/campaigns",
     label: "Campaigns",
     icon: "◎",
-    eyebrow: "App",
+    eyebrow: "App · Epoch 12",
     title: "Campaigns",
   },
   {
@@ -23,7 +23,7 @@ export const APP_NAV: AppNavItem[] = [
     href: "/app/discover",
     label: "Discover",
     icon: "✧",
-    eyebrow: "App",
+    eyebrow: "App · Browse",
     title: "Discover",
   },
   {
@@ -31,7 +31,7 @@ export const APP_NAV: AppNavItem[] = [
     href: "/app/claims",
     label: "Claims",
     icon: "↓",
-    eyebrow: "App",
+    eyebrow: "App · Rewards",
     title: "Claims",
   },
   {
@@ -39,7 +39,7 @@ export const APP_NAV: AppNavItem[] = [
     href: "/app/settings",
     label: "Settings",
     icon: "⚙",
-    eyebrow: "App",
+    eyebrow: "App · Account",
     title: "Settings",
   },
 ];
