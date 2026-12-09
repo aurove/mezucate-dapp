@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { isAddress } from "viem";
+import { CampaignDetailLive } from "@/components/app/campaigns/CampaignDetailLive";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { StatusPill } from "@/components/app/ui/StatusPill";
 import { MOCK_CAMPAIGNS } from "@/lib/app/mock-data";
@@ -17,12 +20,20 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
+  if (isAddress(id)) {
+    return { title: `Campaign ${id.slice(0, 6)}…${id.slice(-4)}` };
+  }
   const campaign = MOCK_CAMPAIGNS.find((c) => c.id === id);
   return { title: campaign?.title ?? "Campaign" };
 }
 
-export default async function CampaignDetailPage({ params }: PageProps) {
+async function CampaignDetailBody({ params }: PageProps) {
   const { id } = await params;
+
+  if (isAddress(id)) {
+    return <CampaignDetailLive id={id} />;
+  }
+
   const campaign = MOCK_CAMPAIGNS.find((c) => c.id === id);
   if (!campaign) notFound();
 
@@ -81,59 +92,18 @@ export default async function CampaignDetailPage({ params }: PageProps) {
           meta="Sponsors can withdraw anytime"
         />
       </section>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-5 items-start">
-        <section className="rounded-2xl border border-forest/10 bg-white overflow-hidden">
-          <div className="px-5 py-4 border-b border-forest/10">
-            <h2 className="m-0 text-lg font-bold text-forest">
-              Recent allocations
-            </h2>
-          </div>
-          <div className="hidden sm:grid grid-cols-[1.2fr_1fr_0.7fr_0.7fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
-            <span>Recipient</span>
-            <span>Amount</span>
-            <span>Status</span>
-            <span />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_0.7fr_0.7fr] gap-3 sm:gap-4 items-center px-5 py-4 border-b border-forest/10">
-            <span className="font-mono text-xs text-mute">0x91c4…aa12</span>
-            <span className="font-mono text-xs text-mute">6.00 mUSD</span>
-            <StatusPill status="Claimable" />
-            <Link
-              href="/app/claims"
-              className="text-sm font-semibold text-forest hover:underline underline-offset-2"
-            >
-              Claim →
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_0.7fr_0.7fr] gap-3 sm:gap-4 items-center px-5 py-4">
-            <span className="font-mono text-xs text-mute">0x33f0…81bc</span>
-            <span className="font-mono text-xs text-mute">4.50 mUSD</span>
-            <StatusPill status="Claimed" />
-            <span className="font-mono text-xs text-mute">—</span>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-forest/10 bg-white p-5">
-          <h2 className="m-0 mb-3 text-lg font-bold text-forest">How it works</h2>
-          <ul className="m-0 p-0 list-none">
-            {[
-              ["Sponsors deposit via Earn / Id20", "01"],
-              ["Yield accrues as unallocated", "02"],
-              ["Creator allocates amounts", "03"],
-              ["Anyone can claim for recipient", "04"],
-            ].map(([label, step]) => (
-              <li
-                key={step}
-                className="flex justify-between gap-3 py-3 border-b border-forest/10 last:border-b-0 text-sm"
-              >
-                <span className="text-forest">{label}</span>
-                <span className="font-mono text-xs text-mute">{step}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
     </div>
+  );
+}
+
+export default function CampaignDetailPage({ params }: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <p className="m-0 text-sm text-mute">Loading campaign…</p>
+      }
+    >
+      <CampaignDetailBody params={params} />
+    </Suspense>
   );
 }

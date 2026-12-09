@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { decodeEventLog, type Address, type Log } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { getContractAbi, getContractAddress } from "@/contracts";
+import { writeCampaignLocalMeta } from "@/lib/campaigns";
 import { notify } from "@/lib/notifications";
 import { getExplorerAddressUrl, shortHash } from "@/lib/notifications/urls";
 import { getId20Markets, type Id20Market } from "@/lib/markets/id20";
@@ -105,21 +106,13 @@ export function NewCampaignForm() {
         dismissAfterMs: 12_000,
       });
       // Local metadata only (on-chain create has no name field yet).
-      try {
-        const key = `mz:campaign-meta:${campaign.toLowerCase()}`;
-        window.localStorage.setItem(
-          key,
-          JSON.stringify({
-            name: name.trim(),
-            description: description.trim(),
-            market: market.key,
-            createdAt: Date.now(),
-            txHash: create?.hash ?? null,
-          }),
-        );
-      } catch {
-        /* ignore */
-      }
+      writeCampaignLocalMeta(campaign, {
+        name: name.trim(),
+        description: description.trim(),
+        market: market.key,
+        createdAt: Date.now(),
+        txHash: create?.hash ?? null,
+      });
       window.setTimeout(() => {
         router.push("/app/campaigns");
       }, 1200);
