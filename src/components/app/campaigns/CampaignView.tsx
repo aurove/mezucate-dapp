@@ -31,8 +31,10 @@ import {
   makeAddressWriteStep,
   type TxStep,
 } from "@/lib/tx-flow";
+import { fetchCampaignMeta } from "@/lib/storage/client";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
+import { ContributionPanel } from "./ContributionPanel";
 
 type Props = {
   address: Address | string;
@@ -541,8 +543,20 @@ export function CampaignView({
     refetchOnWindowFocus: true,
   });
 
+  const metaQuery = useQuery({
+    queryKey: ["campaign-meta", chainId, campaignAddress],
+    enabled: Boolean(campaignAddress),
+    queryFn: async () => {
+      if (!campaignAddress) return null;
+      return fetchCampaignMeta(campaignAddress, chainId);
+    },
+    staleTime: 15_000,
+  });
+
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["campaign-view"] });
+    void queryClient.invalidateQueries({ queryKey: ["campaign-meta"] });
+    void queryClient.invalidateQueries({ queryKey: ["campaign-proofs"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-created-by"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-discover"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-claims"] });
@@ -583,10 +597,15 @@ export function CampaignView({
   }
 
   const detail = query.data;
+  const storedMeta = metaQuery.data?.campaign;
   const title = campaignDisplayName({
     address: detail.address,
-    metaName: detail.meta?.name,
+    metaName: storedMeta?.name ?? detail.meta?.name,
   });
+  const description =
+    storedMeta?.description?.trim() ||
+    detail.meta?.description?.trim() ||
+    `Sponsors deposit ${detail.id20Symbol}; creator allocates unallocated yield; contributors claim their share and submit weekly proofs.`;
   const status = campaignStatusFromFunds(detail.totalPrincipal);
   const explorer = getExplorerAddressUrl(chainId, detail.address);
   const isCreator = addressesMatch(viewer, detail.creator);
@@ -609,8 +628,7 @@ export function CampaignView({
           {title}
         </h2>
         <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute">
-          {detail.meta?.description?.trim() ||
-            `Sponsors deposit ${detail.id20Symbol}; creator allocates unallocated yield; contributors claim their share.`}
+          {description}
         </p>
         <dl className="m-0 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-mute">
           <div>
@@ -697,6 +715,8 @@ export function CampaignView({
       </div>
 
       <ContributorPanel detail={detail} onDone={refresh} />
+
+      <ContributionPanel campaign={detail.address} />
 
       <Panel title="Recent allocations">
         {detail.recentAllocations.length === 0 ? (

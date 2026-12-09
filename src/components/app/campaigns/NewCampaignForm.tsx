@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { decodeEventLog, type Address, type Log } from "viem";
-import { useAccount, useChainId } from "wagmi";
+import { useAccount, useChainId, useWalletClient } from "wagmi";
 import { getContractAbi, getContractAddress } from "@/contracts";
 import { writeCampaignLocalMeta } from "@/lib/campaigns";
 import { notify } from "@/lib/notifications";
 import { getExplorerAddressUrl, shortHash } from "@/lib/notifications/urls";
 import { getId20Markets, type Id20Market } from "@/lib/markets/id20";
+import { saveCampaignMeta } from "@/lib/storage/client";
 import {
   TransactionFlowButton,
   makeContractWriteStep,
@@ -48,6 +49,7 @@ export function NewCampaignForm() {
   const router = useRouter();
   const { address } = useAccount();
   const chainId = useChainId();
+  const { data: walletClient } = useWalletClient();
   const appChain = getAppChain();
   const markets = useMemo(() => getId20Markets(), []);
 
@@ -87,42 +89,72 @@ export function NewCampaignForm() {
   );
 
   const onComplete = (results: TxStepResult[]) => {
-    const create = results.find((r) => r.key === "create-campaign" && !r.skipped);
-    const campaign = create?.receipt
-      ? parseCampaignCreated(create.receipt.logs as Log[], chainId)
-      : null;
+    void (async () => {
+      const create = results.find(
+        (r) => r.key === "create-campaign" && !r.skipped,
+      );
+      const campaign = create?.receipt
+        ? parseCampaignCreated(create.receipt.logs as Log[], chainId)
+        : null;
 
-    if (campaign) {
-      setCreatedAddress(campaign);
-      const explorer = getExplorerAddressUrl(chainId, campaign);
-      notify.success("Campaign deployed", shortAddress(campaign));
-      notify.push({
-        type: "success",
-        title: "Campaign ready",
-        message: `${name.trim()} is live at ${shortAddress(campaign)}.`,
-        action: explorer
-          ? { label: "View on explorer", href: explorer, external: true }
-          : { label: "Back to campaigns", href: "/app/campaigns" },
-        dismissAfterMs: 12_000,
-      });
-      // Local metadata only (on-chain create has no name field yet).
-      writeCampaignLocalMeta(campaign, {
-        name: name.trim(),
-        description: description.trim(),
-        market: market.key,
-        createdAt: Date.now(),
-        txHash: create?.hash ?? null,
-      });
-      window.setTimeout(() => {
-        router.push("/app/campaigns");
-      }, 1200);
-      return;
-    }
+      if (campaign) {
+        setCreatedAddress(campaign);
+        const explorer = getExplorerAddressUrl(chainId, campaign);
+        notify.success("Campaign deployed", shortAddress(campaign));
+        notify.push({
+          type: "success",
+          title: "Campaign ready",
+          message: `${name.trim()} is live at ${shortAddress(campaign)}.`,
+          action: explorer
+            ? { label: "View on explorer", href: explorer, external: true }
+            : { label: "Back to campaigns", href: "/app/campaigns" },
+          dismissAfterMs: 12_000,
+        });
 
-    notify.success(
-      "Campaign transaction confirmed",
-      create?.hash ? `Tx ${shortHash(create.hash)}` : undefined,
-    );
+        // Always keep a local cache; persist to Postgres when DATABASE_URL is set.
+        writeCampaignLocalMeta(campaign, {
+          name: name.trim(),
+          description: description.trim(),
+          market: market.key,
+          createdAt: Date.now(),
+          txHash: create?.hash ?? null,
+        });
+
+        if (walletClient && address) {
+          try {
+            await saveCampaignMeta({
+              walletClient,
+              account: address,
+              chainId,
+              campaign,
+              name: name.trim(),
+              description: description.trim(),
+              marketKey: market.key,
+              id20: market.id20,
+              gauge: market.gauge,
+              createdTxHash: create?.hash ?? null,
+            });
+          } catch (error) {
+            notify.info(
+              "Metadata saved locally",
+              error instanceof Error
+                ? error.message
+                : "Could not reach campaign storage API",
+            );
+          }
+        }
+
+        window.setTimeout(() => {
+          router.push("/app/campaigns");
+        }, 1200);
+        return;
+      }
+
+      notify.success(
+        "Campaign transaction confirmed",
+        create?.hash ? `Tx ${shortHash(create.hash)}` : undefined,
+      );
+    })();
   };
 
   return (

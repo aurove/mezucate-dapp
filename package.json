@@ -8,15 +8,21 @@
     "start": "next start --hostname 127.0.0.1 --port 3002",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec"
+    "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec",
+    "db:generate": "drizzle-kit generate --config drizzle.config.ts --prefix timestamp --name app_schema",
+    "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
+    "db:studio": "drizzle-kit studio --config drizzle.config.ts"
   },
   "dependencies": {
     "@matchbox-dev/sdk": "1.0.0-beta.3",
     "@tanstack/react-query": "5.99.2",
+    "drizzle-orm": "0.45.2",
     "jose": "^6.3.1",
     "next": "16.5.1",
+    "postgres": "3.4.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "viem": "2.48.1",
     "wagmi": "2.19.5",
     "zustand": "5.0.12"
@@ -27,6 +33,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "burner-connector": "0.0.21",
+    "drizzle-kit": "0.31.10",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "playwright": "^1.65.2",

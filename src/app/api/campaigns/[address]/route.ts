@@ -1,0 +1,150 @@
+import { NextResponse } from "next/server";
+import { createPublicClient, http, isAddress } from "viem";
+import { campaignAbi } from "@/lib/campaigns/abi";
+import { isDatabaseConfigured } from "@/lib/db";
+import { getAppChain } from "@/lib/web3/chains";
+import {
+  getCampaignMeta,
+  upsertCampaignMeta,
+} from "@/lib/storage/campaigns";
+import { addressesEqual, normalizeAddress } from "@/lib/storage/addresses";
+import {
+  assertSignerMatches,
+  buildCampaignMetaMessage,
+  verifyWalletSignature,
+} from "@/lib/storage/wallet-auth";
+
+type Ctx = { params: Promise<{ address: string }> };
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status });
+}
+
+function parseChainId(raw: string | null): number {
+  if (!raw) return getAppChain().id;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new Error("Invalid chainId");
+  }
+  return n;
+}
+
+async function readOnChainCreator(
+  chainId: number,
+  campaign: `0x${string}`,
+): Promise<`0x${string}`> {
+  const chain = getAppChain();
+  const rpc =
+    chainId === 31611
+      ? process.env.NEXT_PUBLIC_MEZO_TESTNET_RPC_HTTP?.trim() ||
+        "https://rpc.test.mezo.org"
+      : process.env.NEXT_PUBLIC_MEZO_MAINNET_RPC_HTTP?.trim() ||
+        "https://rpc-internal.mezo.org";
+
+  const client = createPublicClient({
+    transport: http(rpc),
+  });
+
+  const creator = await client.readContract({
+    address: campaign,
+    abi: campaignAbi,
+    functionName: "creator",
+  });
+  return normalizeAddress(creator as string);
+}
+
+export async function GET(request: Request, ctx: Ctx) {
+  try {
+    if (!isDatabaseConfigured()) {
+      return NextResponse.json({ configured: false, campaign: null });
+    }
+    const { address } = await ctx.params;
+    if (!isAddress(address)) return jsonError("Invalid campaign address", 400);
+    const chainId = parseChainId(new URL(request.url).searchParams.get("chainId"));
+    const campaign = await getCampaignMeta(chainId, address);
+    return NextResponse.json({ configured: true, campaign });
+  } catch (error) {
+    return jsonError(
+      error instanceof Error ? error.message : "Failed to load campaign meta",
+      500,
+    );
+  }
+}
+
+export async function PUT(request: Request, ctx: Ctx) {
+  try {
+    if (!isDatabaseConfigured()) {
+      return jsonError("DATABASE_URL is not configured", 503);
+    }
+    const { address } = await ctx.params;
+    if (!isAddress(address)) return jsonError("Invalid campaign address", 400);
+
+    const body = (await request.json()) as {
+      chainId?: number;
+      name?: string;
+      description?: string;
+      marketKey?: string | null;
+      id20?: string | null;
+      gauge?: string | null;
+      createdTxHash?: string | null;
+      at?: string;
+      address?: string;
+      signature?: `0x${string}`;
+      message?: string;
+    };
+
+    const chainId = body.chainId ?? getAppChain().id;
+    const name = body.name?.trim() ?? "";
+    const description = body.description?.trim() ?? "";
+    if (!name) return jsonError("name is required", 400);
+    if (!body.address || !body.signature || !body.message || !body.at) {
+      return jsonError("Wallet signature is required", 400);
+    }
+
+    const expectedMessage = buildCampaignMetaMessage({
+      chainId,
+      campaign: address,
+      name,
+      description,
+      at: body.at,
+    });
+    if (body.message !== expectedMessage) {
+      return jsonError("Signed message does not match payload", 400);
+    }
+
+    const signer = await verifyWalletSignature({
+      address: body.address,
+      signature: body.signature,
+      message: body.message,
+    });
+
+    const campaignAddr = normalizeAddress(address);
+    const onChainCreator = await readOnChainCreator(chainId, campaignAddr);
+    assertSignerMatches(signer, onChainCreator, "Campaign metadata");
+
+    const existing = await getCampaignMeta(chainId, campaignAddr);
+    if (existing && !addressesEqual(existing.creator, onChainCreator)) {
+      return jsonError("Stored creator mismatch", 409);
+    }
+
+    const campaign = await upsertCampaignMeta({
+      chainId,
+      address: campaignAddr,
+      creator: onChainCreator,
+      name,
+      description,
+      marketKey: body.marketKey ?? null,
+      id20: body.id20 ?? null,
+      gauge: body.gauge ?? null,
+      createdTxHash: body.createdTxHash ?? null,
+    });
+
+    return NextResponse.json({ campaign });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to save campaign meta";
+    const status =
+      /signature|must be signed|Invalid/i.test(message) ? 401 : 500;
+    return jsonError(message, status);
+  }
+}

@@ -1,0 +1,49 @@
+# Mezucate campaign storage
+
+Off-chain Postgres storage for campaign metadata and weekly contribution proofs.
+Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
+
+## Stack
+
+| Piece | Location |
+|-------|----------|
+| Schema | `src/lib/db/schema.ts` |
+| Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
+| Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
+| SQL migration | `supabase/migrations/20260326120000_campaign_storage.sql` |
+| APIs | `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
+
+## Tables
+
+### `campaigns`
+
+Primary key `(chain_id, address)`. Stores name/description (not on-chain), creator, market/id20/gauge hints, create tx hash.
+
+### `contribution_proofs`
+
+Unique `(chain_id, campaign, contributor, epoch)`. Contributors may submit **one proof per epoch**.
+
+Epoch matches Id20 `RewardsBook`:
+
+```text
+epoch = floor(unix_timestamp / 604800)   # 1 week
+```
+
+## Auth
+
+Writes require a wallet `personal_sign` over a canonical message (`src/lib/storage/wallet-auth.ts`).
+
+- Metadata PUT: signer must be the on-chain campaign `creator`
+- Proof POST: signer is the contributor; only current epoch accepted
+
+## Local setup
+
+1. From aurove root: `pnpm supabase:start` (Docker required)
+2. Copy Postgres URL into `mezucate/dapp/.env.local` as `DATABASE_URL`
+3. Apply migration:
+
+```bash
+psql "$DATABASE_URL" -f supabase/migrations/20260326120000_campaign_storage.sql
+```
+
+Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline.

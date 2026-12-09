@@ -1,0 +1,191 @@
+"use client";
+
+import type { Address, Hex, WalletClient } from "viem";
+import {
+  buildCampaignMetaMessage,
+  buildContributionProofMessage,
+} from "./wallet-auth";
+
+export type CampaignMetaDto = {
+  chainId: number;
+  address: string;
+  creator: string;
+  name: string;
+  description: string;
+  marketKey: string | null;
+  id20: string | null;
+  gauge: string | null;
+  createdTxHash: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ContributionProofDto = {
+  id: string;
+  chainId: number;
+  campaign: string;
+  contributor: string;
+  epoch: number;
+  title: string;
+  summary: string;
+  proofUrl: string | null;
+  proofText: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+async function signAndPutMeta(input: {
+  walletClient: WalletClient;
+  account: Address;
+  chainId: number;
+  campaign: Address;
+  name: string;
+  description: string;
+  marketKey?: string | null;
+  id20?: string | null;
+  gauge?: string | null;
+  createdTxHash?: string | null;
+}) {
+  const at = new Date().toISOString();
+  const message = buildCampaignMetaMessage({
+    chainId: input.chainId,
+    campaign: input.campaign,
+    name: input.name,
+    description: input.description,
+    at,
+  });
+  const signature = (await input.walletClient.signMessage({
+    account: input.account,
+    message,
+  })) as Hex;
+
+  const res = await fetch(`/api/campaigns/${input.campaign}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      chainId: input.chainId,
+      name: input.name,
+      description: input.description,
+      marketKey: input.marketKey ?? null,
+      id20: input.id20 ?? null,
+      gauge: input.gauge ?? null,
+      createdTxHash: input.createdTxHash ?? null,
+      at,
+      address: input.account,
+      signature,
+      message,
+    }),
+  });
+  const data = (await res.json()) as {
+    campaign?: CampaignMetaDto;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to save metadata (${res.status})`);
+  }
+  return data.campaign!;
+}
+
+export async function fetchCampaignMeta(
+  campaign: string,
+  chainId: number,
+): Promise<{ configured: boolean; campaign: CampaignMetaDto | null }> {
+  const res = await fetch(
+    `/api/campaigns/${campaign}?chainId=${chainId}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to load campaign meta (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function saveCampaignMeta(input: {
+  walletClient: WalletClient;
+  account: Address;
+  chainId: number;
+  campaign: Address;
+  name: string;
+  description: string;
+  marketKey?: string | null;
+  id20?: string | null;
+  gauge?: string | null;
+  createdTxHash?: string | null;
+}) {
+  return signAndPutMeta(input);
+}
+
+export async function fetchContributionProofs(
+  campaign: string,
+  chainId: number,
+  epoch?: number,
+): Promise<{
+  configured: boolean;
+  epoch: number;
+  proofs: ContributionProofDto[];
+}> {
+  const qs = new URLSearchParams({ chainId: String(chainId) });
+  if (epoch != null) qs.set("epoch", String(epoch));
+  const res = await fetch(`/api/campaigns/${campaign}/proofs?${qs}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load proofs (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function submitContributionProof(input: {
+  walletClient: WalletClient;
+  account: Address;
+  chainId: number;
+  campaign: Address;
+  epoch: number;
+  title: string;
+  summary: string;
+  proofUrl?: string;
+  proofText?: string;
+}) {
+  const at = new Date().toISOString();
+  const proofUrl = input.proofUrl?.trim() ?? "";
+  const proofText = input.proofText?.trim() ?? "";
+  const message = buildContributionProofMessage({
+    chainId: input.chainId,
+    campaign: input.campaign,
+    epoch: input.epoch,
+    title: input.title,
+    summary: input.summary,
+    proofUrl,
+    proofText,
+    at,
+  });
+  const signature = (await input.walletClient.signMessage({
+    account: input.account,
+    message,
+  })) as Hex;
+
+  const res = await fetch(`/api/campaigns/${input.campaign}/proofs`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      chainId: input.chainId,
+      epoch: input.epoch,
+      title: input.title,
+      summary: input.summary,
+      proofUrl: proofUrl || null,
+      proofText: proofText || null,
+      at,
+      address: input.account,
+      signature,
+      message,
+    }),
+  });
+  const data = (await res.json()) as {
+    proof?: ContributionProofDto;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to submit proof (${res.status})`);
+  }
+  return data.proof!;
+}
