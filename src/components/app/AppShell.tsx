@@ -1,13 +1,25 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppSidebar } from "./AppSidebar";
 import { AppTabBar } from "./AppTabBar";
 import { AppTopbar } from "./AppTopbar";
 import { UserDrawer } from "./UserDrawer";
 import { UserDrawerProvider } from "./UserDrawerContext";
 
-export function AppShell({ children }: { children: ReactNode }) {
+function ShellFallback() {
+  return (
+    <div className="flex min-h-dvh bg-cream text-forest" aria-hidden>
+      <div className="hidden md:block w-[248px] border-r border-forest/10 bg-cream-2" />
+      <div className="flex-1 px-6 py-6">
+        <div className="h-8 w-40 rounded bg-forest/10 mb-6" />
+        <div className="h-40 rounded-2xl border border-dashed border-forest/15" />
+      </div>
+    </div>
+  );
+}
+
+function AppShellFrame({ children }: { children: ReactNode }) {
   return (
     <UserDrawerProvider>
       <div className="flex min-h-dvh bg-cream text-forest">
@@ -22,5 +34,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <UserDrawer />
       </div>
     </UserDrawerProvider>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<ShellFallback />}>
+      <AppShellFrame>{children}</AppShellFrame>
+    </Suspense>
   );
 }

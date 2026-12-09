@@ -9,6 +9,10 @@ type PageProps = {
   params: Promise<{ id: string }>;
 };
 
+export function generateStaticParams() {
+  return MOCK_CAMPAIGNS.map((c) => ({ id: c.id }));
+}
+
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
