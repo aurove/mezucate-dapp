@@ -9,13 +9,19 @@ import {
 export type CampaignMetaDto = {
   chainId: number;
   address: string;
-  creator: string;
   name: string;
   description: string;
   marketKey: string | null;
+  createTxHash: string | null;
+  createLogIndex: number | null;
+  /** Populated from idx_campaign_created when the create-event FK is linked. */
+  creator: string | null;
   id20: string | null;
   gauge: string | null;
+  maxRecipients: number | null;
+  createBlockNumber: number | null;
   createdTxHash: string | null;
+  linked: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -42,9 +48,6 @@ async function signAndPutMeta(input: {
   name: string;
   description: string;
   marketKey?: string | null;
-  id20?: string | null;
-  gauge?: string | null;
-  createdTxHash?: string | null;
 }) {
   const at = new Date().toISOString();
   const message = buildCampaignMetaMessage({
@@ -67,9 +70,6 @@ async function signAndPutMeta(input: {
       name: input.name,
       description: input.description,
       marketKey: input.marketKey ?? null,
-      id20: input.id20 ?? null,
-      gauge: input.gauge ?? null,
-      createdTxHash: input.createdTxHash ?? null,
       at,
       address: input.account,
       signature,
@@ -108,9 +108,6 @@ export async function saveCampaignMeta(input: {
   name: string;
   description: string;
   marketKey?: string | null;
-  id20?: string | null;
-  gauge?: string | null;
-  createdTxHash?: string | null;
 }) {
   return signAndPutMeta(input);
 }

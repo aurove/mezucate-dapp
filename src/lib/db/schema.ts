@@ -14,21 +14,22 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Off-chain campaign metadata (name/description are not stored on Campaign clones).
- * Primary key is (chain_id, address) so the same factory deploy can exist per network.
+ * Off-chain campaign metadata (name/description are not on-chain).
+ * On-chain create facts live in `idx_campaign_created`; this row optionally
+ * links via (create_tx_hash, create_log_index) — nullable until indexed,
+ * immutable once set (DB trigger).
  */
 export const campaigns = pgTable(
   "campaigns",
   {
     chainId: integer("chain_id").notNull(),
     address: text("address").notNull(),
-    creator: text("creator").notNull(),
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
+    /** Optional UI hint; prefer deriving from linked create.id20 when present. */
     marketKey: text("market_key"),
-    id20: text("id20"),
-    gauge: text("gauge"),
-    createdTxHash: text("created_tx_hash"),
+    createTxHash: text("create_tx_hash"),
+    createLogIndex: integer("create_log_index"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .default(sql`now()`),
@@ -38,14 +39,16 @@ export const campaigns = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.address] }),
-    index("campaigns_creator_idx").on(table.creator),
     check(
       "campaigns_address_lowercase",
       sql`${table.address} = lower(${table.address})`,
     ),
     check(
-      "campaigns_creator_lowercase",
-      sql`${table.creator} = lower(${table.creator})`,
+      "campaigns_create_link_null_pair",
+      sql`(
+        (${table.createTxHash} is null and ${table.createLogIndex} is null)
+        or (${table.createTxHash} is not null and ${table.createLogIndex} is not null)
+      )`,
     ),
   ],
 );
@@ -152,6 +155,10 @@ export const idxCampaignCreated = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    uniqueIndex("idx_campaign_created_campaign_uidx").on(
+      table.chainId,
+      table.campaign,
+    ),
     index("idx_campaign_created_creator_idx").on(table.chainId, table.creator),
     index("idx_campaign_created_id20_idx").on(table.chainId, table.id20),
     index("idx_campaign_created_block_idx").on(table.chainId, table.blockNumber),

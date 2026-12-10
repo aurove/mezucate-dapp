@@ -17,7 +17,9 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 
 ### `campaigns`
 
-Primary key `(chain_id, address)`. Stores name/description (not on-chain), creator, market/id20/gauge hints, create tx hash.
+Primary key `(chain_id, address)`. Stores **off-chain** name/description (and optional `market_key`).
+
+On-chain create facts (`creator`, `id20`, `gauge`, create tx) live in `idx_campaign_created` only. This table links via nullable FK `(create_tx_hash, create_log_index)` → `idx_campaign_created`; the link is **immutable once set** (DB trigger). Reads join meta ∪ create event.
 
 ### `contribution_proofs`
 

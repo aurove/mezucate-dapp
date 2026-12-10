@@ -102,6 +102,18 @@ Example:
 }
 ```
 
+## Hooking other tables (no duplicated on-chain columns)
+
+Pattern used by `campaigns` ↔ `idx_campaign_created`:
+
+1. Keep off-chain-only columns on the app table (`name`, `description`, …).
+2. Add a nullable FK to the event row PK (`create_tx_hash`, `create_log_index`).
+3. Enforce **immutable when set** (trigger + `COALESCE` on upsert).
+4. Resolve reads with a left join; expose `creator` / `id20` / … from the event table.
+5. On ingest, backfill unlinked rows (`linkCampaignMetaToCreateEvent`).
+
+See migration `20260327130000_campaigns_link_create_event.sql` and `src/lib/storage/campaigns.ts`.
+
 ## How to add an event
 
 1. Add a wide table in `src/lib/db/schema.ts` + SQL migration under `supabase/migrations/`.
@@ -109,5 +121,6 @@ Example:
 3. Add an upsert branch in `src/lib/index/ingest.ts`.
 4. Expose filters in `src/lib/index/query.ts` / events route if the UI needs them.
 5. Optionally wire a fetch helper to prefer the index (RPC fallback remains).
+6. If another table needs those facts, FK to the event row — do not copy columns.
 
 No change to the cursor/ingest protocol is required.

@@ -130,9 +130,6 @@ export function NewCampaignForm() {
               name: name.trim(),
               description: description.trim(),
               marketKey: market.key,
-              id20: market.id20,
-              gauge: market.gauge,
-              createdTxHash: create?.hash ?? null,
             });
           } catch (error) {
             notify.info(

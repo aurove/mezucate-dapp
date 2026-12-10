@@ -33,7 +33,6 @@ async function readOnChainCreator(
   chainId: number,
   campaign: `0x${string}`,
 ): Promise<`0x${string}`> {
-  const chain = getAppChain();
   const rpc =
     chainId === 31611
       ? process.env.NEXT_PUBLIC_MEZO_TESTNET_RPC_HTTP?.trim() ||
@@ -53,6 +52,16 @@ async function readOnChainCreator(
   return normalizeAddress(creator as string);
 }
 
+function serializeCampaign(
+  campaign: NonNullable<Awaited<ReturnType<typeof getCampaignMeta>>>,
+) {
+  return {
+    ...campaign,
+    createdAt: campaign.createdAt.toISOString(),
+    updatedAt: campaign.updatedAt.toISOString(),
+  };
+}
+
 export async function GET(request: Request, ctx: Ctx) {
   try {
     if (!isDatabaseConfigured()) {
@@ -60,9 +69,14 @@ export async function GET(request: Request, ctx: Ctx) {
     }
     const { address } = await ctx.params;
     if (!isAddress(address)) return jsonError("Invalid campaign address", 400);
-    const chainId = parseChainId(new URL(request.url).searchParams.get("chainId"));
+    const chainId = parseChainId(
+      new URL(request.url).searchParams.get("chainId"),
+    );
     const campaign = await getCampaignMeta(chainId, address);
-    return NextResponse.json({ configured: true, campaign });
+    return NextResponse.json({
+      configured: true,
+      campaign: campaign ? serializeCampaign(campaign) : null,
+    });
   } catch (error) {
     return jsonError(
       error instanceof Error ? error.message : "Failed to load campaign meta",
@@ -84,9 +98,6 @@ export async function PUT(request: Request, ctx: Ctx) {
       name?: string;
       description?: string;
       marketKey?: string | null;
-      id20?: string | null;
-      gauge?: string | null;
-      createdTxHash?: string | null;
       at?: string;
       address?: string;
       signature?: `0x${string}`;
@@ -123,28 +134,29 @@ export async function PUT(request: Request, ctx: Ctx) {
     assertSignerMatches(signer, onChainCreator, "Campaign metadata");
 
     const existing = await getCampaignMeta(chainId, campaignAddr);
-    if (existing && !addressesEqual(existing.creator, onChainCreator)) {
-      return jsonError("Stored creator mismatch", 409);
+    if (
+      existing?.creator &&
+      !addressesEqual(existing.creator, onChainCreator)
+    ) {
+      return jsonError("Linked create-event creator mismatch", 409);
     }
 
+    // Off-chain fields only; creator/id20/gauge come from idx_campaign_created.
     const campaign = await upsertCampaignMeta({
       chainId,
       address: campaignAddr,
-      creator: onChainCreator,
       name,
       description,
       marketKey: body.marketKey ?? null,
-      id20: body.id20 ?? null,
-      gauge: body.gauge ?? null,
-      createdTxHash: body.createdTxHash ?? null,
     });
 
-    return NextResponse.json({ campaign });
+    return NextResponse.json({ campaign: serializeCampaign(campaign) });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to save campaign meta";
-    const status =
-      /signature|must be signed|Invalid/i.test(message) ? 401 : 500;
+    const status = /signature|must be signed|Invalid/i.test(message)
+      ? 401
+      : 500;
     return jsonError(message, status);
   }
 }

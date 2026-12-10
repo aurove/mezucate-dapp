@@ -1,13 +1,15 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   campaigns,
   contributionProofs,
   db,
+  idxCampaignCreated,
   isDatabaseConfigured,
   type CampaignRow,
   type ContributionProofRow,
+  type IdxCampaignCreatedRow,
 } from "@/lib/db";
 import { storageAddressKey } from "./addresses";
 
@@ -19,48 +21,155 @@ export function requireDatabase() {
   }
 }
 
-export async function getCampaignMeta(
-  chainId: number,
-  campaign: string,
-): Promise<CampaignRow | null> {
-  requireDatabase();
+/**
+ * Off-chain meta joined with indexed create-event facts.
+ * On-chain fields are null until the create event is linked.
+ */
+export type ResolvedCampaignMeta = {
+  chainId: number;
+  address: string;
+  name: string;
+  description: string;
+  marketKey: string | null;
+  createTxHash: string | null;
+  createLogIndex: number | null;
+  /** From idx_campaign_created when linked. */
+  creator: string | null;
+  id20: string | null;
+  gauge: string | null;
+  maxRecipients: number | null;
+  createBlockNumber: number | null;
+  /** Alias of createTxHash for API compatibility. */
+  createdTxHash: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  linked: boolean;
+};
+
+function mapResolved(
+  row: CampaignRow,
+  created: IdxCampaignCreatedRow | null,
+): ResolvedCampaignMeta {
+  return {
+    chainId: row.chainId,
+    address: row.address,
+    name: row.name,
+    description: row.description,
+    marketKey: row.marketKey,
+    createTxHash: row.createTxHash,
+    createLogIndex: row.createLogIndex,
+    creator: created?.creator ?? null,
+    id20: created?.id20 ?? null,
+    gauge: created?.gauge ?? null,
+    maxRecipients: created?.maxRecipients ?? null,
+    createBlockNumber: created?.blockNumber ?? null,
+    createdTxHash: row.createTxHash,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    linked: Boolean(row.createTxHash && created),
+  };
+}
+
+async function findCreateEvent(chainId: number, campaign: string) {
   const address = storageAddressKey(campaign);
   const rows = await db
     .select()
-    .from(campaigns)
-    .where(and(eq(campaigns.chainId, chainId), eq(campaigns.address, address)))
+    .from(idxCampaignCreated)
+    .where(
+      and(
+        eq(idxCampaignCreated.chainId, chainId),
+        eq(idxCampaignCreated.campaign, address),
+      ),
+    )
     .limit(1);
   return rows[0] ?? null;
 }
 
+export async function getCampaignMeta(
+  chainId: number,
+  campaign: string,
+): Promise<ResolvedCampaignMeta | null> {
+  requireDatabase();
+  const address = storageAddressKey(campaign);
+  const rows = await db
+    .select({
+      meta: campaigns,
+      created: idxCampaignCreated,
+    })
+    .from(campaigns)
+    .leftJoin(
+      idxCampaignCreated,
+      and(
+        eq(campaigns.chainId, idxCampaignCreated.chainId),
+        eq(campaigns.createTxHash, idxCampaignCreated.txHash),
+        eq(campaigns.createLogIndex, idxCampaignCreated.logIndex),
+      ),
+    )
+    .where(and(eq(campaigns.chainId, chainId), eq(campaigns.address, address)))
+    .limit(1);
+
+  const hit = rows[0];
+  if (!hit) return null;
+  return mapResolved(hit.meta, hit.created);
+}
+
+/**
+ * When a CampaignCreated row is ingested, attach any unlinked meta row for
+ * that campaign address. No-op if already linked or meta missing.
+ */
+export async function linkCampaignMetaToCreateEvent(input: {
+  chainId: number;
+  campaign: string;
+  txHash: string;
+  logIndex: number;
+}): Promise<boolean> {
+  requireDatabase();
+  const address = storageAddressKey(input.campaign);
+  const txHash = input.txHash.toLowerCase();
+  const updated = await db
+    .update(campaigns)
+    .set({
+      createTxHash: txHash,
+      createLogIndex: input.logIndex,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(campaigns.chainId, input.chainId),
+        eq(campaigns.address, address),
+        isNull(campaigns.createTxHash),
+      ),
+    )
+    .returning({ address: campaigns.address });
+  return updated.length > 0;
+}
+
+/**
+ * Upsert off-chain name/description(/market_key). Links to idx_campaign_created
+ * when present; never overwrites an existing create-event FK.
+ */
 export async function upsertCampaignMeta(input: {
   chainId: number;
   address: string;
-  creator: string;
   name: string;
   description: string;
   marketKey?: string | null;
-  id20?: string | null;
-  gauge?: string | null;
-  createdTxHash?: string | null;
-}): Promise<CampaignRow> {
+}): Promise<ResolvedCampaignMeta> {
   requireDatabase();
   const address = storageAddressKey(input.address);
-  const creator = storageAddressKey(input.creator);
   const now = new Date();
+  const created = await findCreateEvent(input.chainId, address);
 
   const [row] = await db
     .insert(campaigns)
     .values({
       chainId: input.chainId,
       address,
-      creator,
       name: input.name.trim(),
       description: input.description.trim(),
       marketKey: input.marketKey ?? null,
-      id20: input.id20 ? storageAddressKey(input.id20) : null,
-      gauge: input.gauge ? storageAddressKey(input.gauge) : null,
-      createdTxHash: input.createdTxHash ?? null,
+      createTxHash: created?.txHash ?? null,
+      createLogIndex: created?.logIndex ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -70,16 +179,23 @@ export async function upsertCampaignMeta(input: {
         name: input.name.trim(),
         description: input.description.trim(),
         marketKey: input.marketKey ?? null,
-        id20: input.id20 ? storageAddressKey(input.id20) : null,
-        gauge: input.gauge ? storageAddressKey(input.gauge) : null,
-        createdTxHash: input.createdTxHash ?? null,
+        // Immutable-when-set: only fill FK if still null (also enforced by trigger).
+        ...(created
+          ? {
+              createTxHash: sql`coalesce(${campaigns.createTxHash}, ${created.txHash})`,
+              createLogIndex: sql`coalesce(${campaigns.createLogIndex}, ${created.logIndex})`,
+            }
+          : {}),
         updatedAt: now,
-        // creator stays the original create-time creator
       },
     })
     .returning();
 
-  return row;
+  const linked =
+    row.createTxHash != null
+      ? await findCreateEvent(input.chainId, address)
+      : created;
+  return mapResolved(row, linked);
 }
 
 export async function listContributionProofs(input: {

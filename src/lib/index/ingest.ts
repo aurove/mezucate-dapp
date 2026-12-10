@@ -8,6 +8,7 @@ import {
   idxYieldAllocated,
 } from "@/lib/db";
 import { storageAddressKey } from "@/lib/storage/addresses";
+import { linkCampaignMetaToCreateEvent } from "@/lib/storage/campaigns";
 import { advanceCursor, getCursorOrThrow, requireIndexDatabase } from "./cursors";
 import { getIndexedEvent } from "./registry";
 import {
@@ -136,6 +137,13 @@ async function upsertCampaignCreated(
       .onConflictDoNothing()
       .returning({ txHash: idxCampaignCreated.txHash });
     if (result.length > 0) inserted += 1;
+    // Attach any pre-existing off-chain meta row (FK nullable → set once).
+    await linkCampaignMetaToCreateEvent({
+      chainId,
+      campaign,
+      txHash: row.txHash,
+      logIndex: row.logIndex,
+    }).catch(() => false);
   }
   return inserted;
 }
