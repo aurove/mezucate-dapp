@@ -1,6 +1,15 @@
 import "server-only";
 
-import { getAddress, isAddress, isHex, type Address, type Hex } from "viem";
+import {
+  createPublicClient,
+  getAddress,
+  http,
+  isAddress,
+  isHex,
+  type AbiEvent,
+  type Address,
+  type Hex,
+} from "viem";
 import {
   db,
   idxCampaignCreated,
@@ -9,6 +18,7 @@ import {
 } from "@/lib/db";
 import { storageAddressKey } from "@/lib/storage/addresses";
 import { linkCampaignMetaToCreateEvent } from "@/lib/storage/campaigns";
+import { mezoMainnetChain, mezoTestnetChain } from "@/lib/web3/chains";
 import { advanceCursor, getCursorOrThrow, requireIndexDatabase } from "./cursors";
 import { getIndexedEvent } from "./registry";
 import {
@@ -29,7 +39,7 @@ import {
  * - registry allowlist (eventKey + sourceAddress)
  * - contiguous cursor adjacency (no gaps / no skip-ahead)
  * - batch size cap
- * - per-row field validation
+ * - RPC verification of every submitted event and canonical server-side reads
  * - PK upsert dedupe on (chain_id, tx_hash, log_index)
  *
  * Suitable for local/shared team DBs. Public internet deploys should add rate
@@ -46,7 +56,7 @@ function assertAllowedChain(chainId: number) {
 
 function parseBlock(value: number | string, label: string): number {
   const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isInteger(n) || n < 0) {
+  if (!Number.isSafeInteger(n) || n < 0) {
     throw new Error(`Invalid ${label}`);
   }
   return n;
@@ -68,11 +78,163 @@ function requireHex(value: unknown, label: string): Hex {
 
 function uintToNumericString(value: unknown, label: string): string {
   if (typeof value === "bigint") return value.toString();
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
-    return Math.trunc(value).toString();
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return value.toString();
   }
   if (typeof value === "string" && /^\d+$/.test(value)) return value;
   throw new Error(`Invalid ${label}`);
+}
+
+function normalizedEventArgs(
+  eventKey: IndexedEventKey,
+  args: Record<string, unknown>,
+): Record<string, string> {
+  if (eventKey === "campaign_created") {
+    return {
+      campaign: storageAddressKey(requireAddress(args.campaign, "args.campaign")),
+      id20: storageAddressKey(requireAddress(args.id20, "args.id20")),
+      gauge: storageAddressKey(requireAddress(args.gauge, "args.gauge")),
+      maxRecipients: uintToNumericString(args.maxRecipients, "args.maxRecipients"),
+      creator: storageAddressKey(requireAddress(args.creator, "args.creator")),
+      salt: requireHex(args.salt, "args.salt").toLowerCase(),
+    };
+  }
+  if (eventKey === "yield_allocated") {
+    return {
+      recipient: storageAddressKey(requireAddress(args.recipient, "args.recipient")),
+      amount: uintToNumericString(args.amount, "args.amount"),
+    };
+  }
+  return {
+    tokenId: uintToNumericString(args.tokenId, "args.tokenId"),
+    vault: storageAddressKey(requireAddress(args.vault, "args.vault")),
+    to: storageAddressKey(requireAddress(args.to, "args.to")),
+    amount: uintToNumericString(args.amount, "args.amount"),
+  };
+}
+
+function eventIdentity(row: {
+  blockNumber: number;
+  logIndex: number;
+}): string {
+  return `${row.blockNumber}:${row.logIndex}`;
+}
+
+/**
+ * Treat client-submitted rows as claims to check, not as data to trust. Query
+ * the configured chain for the complete canonical event set in this range,
+ * compare every submitted identity and payload, then return RPC-decoded rows
+ * for storage. This also indexes events a caller omitted from its payload.
+ */
+async function verifyAndLoadCanonicalLogs(input: {
+  chainId: number;
+  eventKey: IndexedEventKey;
+  sourceAddress: Address;
+  fromBlock: number;
+  toBlock: number;
+  cursorBlock: number;
+  cursorBlockHash: string | null;
+  submittedRows: ReturnType<typeof normalizeIngestLogs>;
+  tipBlockHash?: unknown;
+}) {
+  const chain = input.chainId === mezoTestnetChain.id ? mezoTestnetChain : mezoMainnetChain;
+  const publicClient = createPublicClient({
+    chain,
+    transport: http(chain.rpcUrls.default.http[0]),
+  });
+
+  const actualChainId = await publicClient.getChainId();
+  if (actualChainId !== input.chainId) {
+    throw new Error(
+      `Index RPC chain mismatch: expected ${input.chainId}, received ${actualChainId}.`,
+    );
+  }
+
+  const latestBlock = await publicClient.getBlockNumber();
+  if (BigInt(input.toBlock) > latestBlock) {
+    throw new Error(`toBlock ${input.toBlock} is ahead of the RPC chain tip.`);
+  }
+
+  if (input.cursorBlockHash && input.cursorBlock >= 0) {
+    const previousTip = await publicClient.getBlock({
+      blockNumber: BigInt(input.cursorBlock),
+    });
+    if (previousTip.hash?.toLowerCase() !== input.cursorBlockHash.toLowerCase()) {
+      throw new Error(
+        `Reorg detected at indexed cursor block ${input.cursorBlock}; operator reconciliation is required before indexing can continue.`,
+      );
+    }
+  }
+
+  const toBlock = BigInt(input.toBlock);
+  const tip = await publicClient.getBlock({ blockNumber: toBlock });
+  if (!tip.hash) throw new Error(`RPC did not return a hash for block ${input.toBlock}.`);
+  if (input.tipBlockHash != null) {
+    if (typeof input.tipBlockHash !== "string" || !isHex(input.tipBlockHash)) {
+      throw new Error("Invalid tipBlockHash");
+    }
+    if (tip.hash?.toLowerCase() !== input.tipBlockHash.toLowerCase()) {
+      throw new Error(`tipBlockHash does not match canonical block ${input.toBlock}.`);
+    }
+  }
+
+  const def = getIndexedEvent(input.eventKey);
+  if (!def) throw new Error(`Unknown eventKey: ${input.eventKey}`);
+  const rpcLogs = (await publicClient.getLogs({
+    address: input.sourceAddress,
+    event: def.abiEvent as AbiEvent,
+    fromBlock: BigInt(input.fromBlock),
+    toBlock,
+    strict: true,
+  })) as unknown as Array<{
+    address: Address;
+    blockNumber: bigint | null;
+    logIndex: number | null;
+    transactionHash: Hex | null;
+    args?: Record<string, unknown>;
+  }>;
+
+  const canonicalByIdentity = new Map<string, ReturnType<typeof normalizeIngestLogs>[number]>();
+  for (const log of rpcLogs) {
+    if (log.blockNumber == null || log.logIndex == null || !log.transactionHash || !log.args) {
+      throw new Error("RPC returned an incomplete event log; refusing to index it.");
+    }
+    const canonical = {
+      blockNumber: Number(log.blockNumber),
+      logIndex: log.logIndex,
+      txHash: log.transactionHash.toLowerCase() as Hex,
+      address: storageAddressKey(requireAddress(log.address, "RPC log address")),
+      args: normalizedEventArgs(input.eventKey, log.args),
+    };
+    canonicalByIdentity.set(eventIdentity(canonical), canonical);
+  }
+
+  const submittedIdentities = new Set<string>();
+  for (const submitted of input.submittedRows) {
+    const identity = eventIdentity(submitted);
+    if (submittedIdentities.has(identity)) {
+      throw new Error(`Duplicate submitted event at ${identity}.`);
+    }
+    submittedIdentities.add(identity);
+
+    const canonical = canonicalByIdentity.get(identity);
+    if (
+      !canonical ||
+      canonical.txHash !== submitted.txHash ||
+      canonical.address !== submitted.address ||
+      JSON.stringify(canonical.args) !==
+        JSON.stringify(normalizedEventArgs(input.eventKey, submitted.args))
+    ) {
+      throw new Error(`Submitted event at ${identity} does not match canonical chain logs.`);
+    }
+  }
+
+  return {
+    rows: [...canonicalByIdentity.values()].sort(
+      (left, right) => left.blockNumber - right.blockNumber || left.logIndex - right.logIndex,
+    ),
+    tipBlockHash: tip.hash,
+  };
 }
 
 function normalizeIngestLogs(logs: IngestLogRow[]) {
@@ -231,6 +393,9 @@ export async function ingestEventBatch(
   const fromBlock = parseBlock(body.fromBlock, "fromBlock");
   const toBlock = parseBlock(body.toBlock, "toBlock");
   if (toBlock < fromBlock) throw new Error("toBlock must be >= fromBlock");
+  if (toBlock - fromBlock > 10_000) {
+    throw new Error("Ingest range exceeds the 10,000-block maximum span");
+  }
 
   if (!Array.isArray(body.logs)) throw new Error("logs must be an array");
   if (body.logs.length > INDEX_INGEST_MAX_LOGS) {
@@ -251,14 +416,27 @@ export async function ingestEventBatch(
   }
 
   const sourceKey = storageAddressKey(sourceAddress);
-  const rows = normalizeIngestLogs(body.logs);
-  for (const row of rows) {
+  const submittedRows = normalizeIngestLogs(body.logs);
+  for (const row of submittedRows) {
     if (row.blockNumber < fromBlock || row.blockNumber > toBlock) {
       throw new Error(
         `log block ${row.blockNumber} outside ingest range [${fromBlock}, ${toBlock}]`,
       );
     }
   }
+
+  const canonical = await verifyAndLoadCanonicalLogs({
+    chainId: body.chainId,
+    eventKey: body.eventKey,
+    sourceAddress,
+    fromBlock,
+    toBlock,
+    cursorBlock: cursor.cursorBlock,
+    cursorBlockHash: cursor.cursorBlockHash,
+    submittedRows,
+    tipBlockHash: body.tipBlockHash,
+  });
+  const rows = canonical.rows;
 
   let inserted = 0;
   if (body.eventKey === "campaign_created") {
@@ -271,15 +449,13 @@ export async function ingestEventBatch(
     throw new Error(`Ingest not implemented for ${body.eventKey}`);
   }
 
-  const tip =
-    body.tipBlockHash && isHex(body.tipBlockHash) ? body.tipBlockHash : null;
   const advanced = await advanceCursor({
     chainId: body.chainId,
     eventKey: body.eventKey as IndexedEventKey,
     sourceAddress,
     expectedCursorBlock: fromBlock - 1,
     toBlock,
-    tipBlockHash: tip,
+    tipBlockHash: canonical.tipBlockHash,
   });
 
   return {

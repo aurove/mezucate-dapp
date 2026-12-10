@@ -89,7 +89,7 @@ Responsive product shell (Doop IA: Campaigns · Discover · Claims · Settings):
 - Right **User drawer** (account chip): Matchbox ID session (sign in / log out) + wagmi wallet connect / disconnect / network switch / personal_sign verify
 - Routes: `/app` → `/app/campaigns`, plus `/app/discover`, `/app/claims`, `/app/settings` (placeholder bodies for now)
 
-Wallet deps: `wagmi` + `viem` + `@tanstack/react-query`. Optional `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` enables WalletConnect QR; injected browser wallet works without it. Chain via `NEXT_PUBLIC_MEZO_ENV=mainnet|testnet` (default mainnet).
+Wallet deps: `wagmi` + `viem` + `@tanstack/react-query`. Optional `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` enables WalletConnect QR; injected browser wallet works without it. Set `NEXT_PUBLIC_MEZO_ENV` explicitly to `mainnet` or `testnet`; startup configuration rejects missing or unsupported values. Chain IDs are fixed to Mezo mainnet `31612` and testnet `31611`. Contract calls resolve only from the registry entry for the active chain, so a missing deployment disables those calls.
 
 ## Event index
 

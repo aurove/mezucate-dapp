@@ -18,7 +18,7 @@ function mezoMainnetRpc() {
 }
 
 export const mezoTestnetChain: Chain = defineChain({
-  id: Number(process.env.NEXT_PUBLIC_MEZO_TESTNET_CHAIN_ID || 31611),
+  id: 31611,
   name: "Mezo Testnet",
   nativeCurrency: { decimals: 18, name: "BTC", symbol: "BTC" },
   rpcUrls: { default: { http: [mezoTestnetRpc()] } },
@@ -37,7 +37,7 @@ export const mezoTestnetChain: Chain = defineChain({
 });
 
 export const mezoMainnetChain: Chain = defineChain({
-  id: Number(process.env.NEXT_PUBLIC_MEZO_MAINNET_CHAIN_ID || 31612),
+  id: 31612,
   name: "Mezo Mainnet",
   nativeCurrency: { decimals: 18, name: "BTC", symbol: "BTC" },
   rpcUrls: { default: { http: [mezoMainnetRpc()] } },
@@ -58,14 +58,11 @@ export const mezoMainnetChain: Chain = defineChain({
 export type AppChainEnv = "mainnet" | "testnet";
 
 export function resolveAppChainEnv(): AppChainEnv {
-  const raw = (
-    process.env.NEXT_PUBLIC_MEZO_ENV ||
-    process.env.NEXT_PUBLIC_APP_CHAIN ||
-    "mainnet"
-  )
-    .trim()
-    .toLowerCase();
-  return raw === "testnet" || raw === "matsnet" ? "testnet" : "mainnet";
+  const raw = process.env.NEXT_PUBLIC_MEZO_ENV?.trim().toLowerCase();
+  if (raw === "testnet" || raw === "mainnet") return raw;
+  throw new Error(
+    'Invalid Mezucate chain configuration. Set NEXT_PUBLIC_MEZO_ENV to exactly "testnet" or "mainnet".',
+  );
 }
 
 export function getAppChain(env = resolveAppChainEnv()): Chain {

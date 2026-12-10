@@ -14,13 +14,16 @@ they only advance contiguous cursors tipward.
 | Chain | Allowlist: Mezo testnet `31611`, mainnet `31612` |
 | Event | `eventKey` must exist in `src/lib/index/registry.ts` |
 | Source | `sourceAddress` must be a registered scan target for that event |
-| Contiguity | `fromBlock` must equal `cursor_block + 1` (no gaps, no skip-ahead) |
-| Batch | ≤ 500 logs per POST |
-| Rows | Address/amount validation; PK upsert on `(chain_id, tx_hash, log_index)` |
+| Contiguity | `fromBlock` must equal `cursor_block + 1`; ranges are limited to 10,001 inclusive blocks |
+| Batch | ≤ 500 client-submitted logs per POST |
+| RPC verification | Server checks the RPC chain ID and tip hash, checks the previous cursor hash for a reorg, queries the registered event/address over the requested range, and compares every submitted identity and decoded payload with canonical logs |
+| Stored rows | The index stores the RPC-decoded canonical event set (including events omitted by the caller); PK upsert on `(chain_id, tx_hash, log_index)` |
 
-Suitable for local/shared team databases and controlled deploys. If the ingest
-API is exposed on the public internet, add rate limits or edge auth later —
-do not silently switch to signed ingest without updating this doc.
+Suitable for local/shared team databases and controlled deploys. RPC availability
+is required for ingestion. A changed previous cursor hash stops ingestion with
+HTTP 409; an operator must reconcile the affected indexed stream before retrying.
+If the ingest API is exposed on the public internet, add rate limits or edge auth
+— do not silently switch to signed ingest without updating this doc.
 
 Implementation notes live in `src/lib/index/ingest.ts`.
 
@@ -52,7 +55,7 @@ lowercase text with CHECK constraints.
 1. `EventIndexSync` (app shell) advances cursors in the background (list fetches
    do **not** await tipward sync).
 2. Browser `eth_getLogs` only for `cursor_block+1 → latest` (chunked ≤ 10_000).
-3. `POST /api/index/ingest` upserts rows and advances the cursor.
+3. `POST /api/index/ingest` verifies submitted rows against RPC logs, stores the canonical set, and advances the cursor.
 4. Discover / Your campaigns paint from `GET /api/campaigns?chainId=` (create ∪
    meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.

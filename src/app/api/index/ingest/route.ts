@@ -24,10 +24,11 @@ export async function POST(request: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Ingest failed";
-    const status =
-      /allowlisted|Unknown eventKey|contiguous|Invalid|exceeds|must match|not a registered/i.test(
-        message,
-      )
+    const status = /Reorg detected/i.test(message)
+      ? 409
+      : /allowlisted|Unknown eventKey|contiguous|Invalid|exceeds|must match|not a registered|does not match canonical|Duplicate submitted|ahead of the RPC chain tip|tipBlockHash does not match/i.test(
+            message,
+          )
         ? 400
         : 500;
     return NextResponse.json({ error: message }, { status });
