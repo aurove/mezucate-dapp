@@ -7,7 +7,7 @@ const links = [
   { href: "#ideas", label: "Ideas" },
   { href: "#how", label: "How" },
   { href: "#for", label: "Who it's for" },
-  { href: "#epochs", label: "Epochs" },
+  { href: "#proofs", label: "Proofs" },
 ];
 
 export function SiteHeader() {

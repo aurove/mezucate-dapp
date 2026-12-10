@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
+import {
+  ContractsUnavailable,
+  contractsDeployedOn,
+} from "@/components/app/ui/ContractsUnavailable";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
 import {
@@ -34,6 +38,7 @@ export function CampaignsList() {
   const { openDrawer } = useUserDrawer();
   const appChain = getAppChain();
   const onWrongNetwork = isConnected && chainId !== appChain.id;
+  const contractsReady = contractsDeployedOn(appChain.id);
   const pricesQuery = useSpotPrices();
   const [createdPage, setCreatedPage] = useState(0);
   const [sponsoredPage, setSponsoredPage] = useState(0);
@@ -212,7 +217,9 @@ export function CampaignsList() {
         />
       </section>
 
-      {!isConnected ? (
+      {!contractsReady ? (
+        <ContractsUnavailable chainId={appChain.id} />
+      ) : !isConnected ? (
         <div className="flex flex-col gap-3">
           <EmptyState
             eyebrow="Wallet"

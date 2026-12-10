@@ -12,9 +12,10 @@ export type RegistryContractConfig<TName extends RegistryContractName> = ChainCo
   GenericContract;
 export type ContractsRegistry = ChainContracts;
 
-/** Prefer Mezo testnet when the active chain has no registry entry (mainnet deploy pending). */
-const DEFAULT_CHAIN_ID = 31611;
-
+/**
+ * Resolve contracts for an exact chain id only.
+ * Never fall back to another network (e.g. testnet when mainnet is missing).
+ */
 export function getContractsByChainId(chainId: number): ChainContracts | null {
   const active = registry[chainId as keyof Registry] as ChainContracts | undefined;
   if (active) return active;
@@ -26,12 +27,8 @@ export function getContractConfig<TName extends RegistryContractName>(
   name: TName,
 ): RegistryContractConfig<TName> | null {
   const active = getContractsByChainId(chainId);
-  if (active?.[name]) {
-    return active[name] as RegistryContractConfig<TName>;
-  }
-
-  const fallback = registry[DEFAULT_CHAIN_ID as keyof Registry] as ChainContracts | undefined;
-  return (fallback?.[name] as RegistryContractConfig<TName> | undefined) ?? null;
+  if (!active?.[name]) return null;
+  return active[name] as RegistryContractConfig<TName>;
 }
 
 export function getContractAbi<TName extends RegistryContractName>(

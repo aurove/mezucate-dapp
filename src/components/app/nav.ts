@@ -15,7 +15,7 @@ export const APP_NAV: AppNavItem[] = [
     href: "/app/campaigns",
     label: "Campaigns",
     icon: "◎",
-    eyebrow: "App · Epoch 12",
+    eyebrow: "App · Your campaigns",
     title: "Campaigns",
   },
   {

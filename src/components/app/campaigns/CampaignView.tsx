@@ -445,7 +445,7 @@ export function CampaignView({
   const description =
     storedMeta?.description?.trim() ||
     detail.meta?.description?.trim() ||
-    `Sponsors deposit ${detail.id20Symbol}; creator allocates unallocated yield; contributors claim their share and submit weekly proofs.`;
+    `Sponsors deposit ${detail.id20Symbol}; creator allocates unallocated yield; contributors claim Id20 (optional MUSD cash-out) and submit weekly proofs.`;
   const status = campaignStatusFromFunds(detail.totalPrincipal);
   const explorer = getExplorerAddressUrl(chainId, detail.address);
   const isCreator = addressesMatch(viewer, detail.creator);

@@ -6,6 +6,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
+import {
+  ContractsUnavailable,
+  contractsDeployedOn,
+} from "@/components/app/ui/ContractsUnavailable";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
 import { StatusPill } from "@/components/app/ui/StatusPill";
@@ -28,7 +32,7 @@ import {
   makeAddressWriteStep,
   type TxStep,
 } from "@/lib/tx-flow";
-import { MULTICALL3_ADDRESS } from "@/lib/web3/chains";
+import { getAppChain, MULTICALL3_ADDRESS } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 
 export function ClaimsList() {
@@ -38,6 +42,8 @@ export function ClaimsList() {
   const { openDrawer } = useUserDrawer();
   const queryClient = useQueryClient();
   const pricesQuery = useSpotPrices();
+  const appChain = getAppChain();
+  const contractsReady = contractsDeployedOn(appChain.id);
   const [cashOutRunning, setCashOutRunning] = useState(false);
 
   const claimsAccount = address ? getAddress(address) : undefined;
@@ -146,13 +152,17 @@ export function ClaimsList() {
 
   const showCashOutPanel = rows.length > 0 || cashOutRunning;
 
+  if (!contractsReady) {
+    return <ContractsUnavailable chainId={appChain.id} />;
+  }
+
   if (!isConnected) {
     return (
       <div className="flex flex-col gap-3">
         <EmptyState
           eyebrow="Claims"
           title="Connect to cash out claimable yield"
-          body="We list every campaign where you hold a positive shareOf, claim in Multicall3 batches of 25, then swap received Id20 to MUSD."
+          body="We list every campaign where you hold a positive shareOf. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
         />
         <button
           type="button"
@@ -205,7 +215,7 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Nothing to cash out"
-          body="When a creator allocates yield to your address, it will show up here for claim → MUSD."
+          body="When a creator allocates yield to your address, claim Id20 here, then optionally cash out to MUSD."
           actionHref="/app/discover"
           actionLabel="Discover campaigns"
         />

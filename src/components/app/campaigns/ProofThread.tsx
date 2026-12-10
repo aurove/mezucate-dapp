@@ -127,7 +127,7 @@ function ThreadBody({
           <section key={group.epoch} className="flex flex-col gap-3">
             <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-forest/10 pb-2">
               <h3 className="m-0 text-sm font-bold text-forest">
-                Week · epoch {group.epoch}
+                Proof week {group.epoch}
               </h3>
               {isCurrent ? (
                 <span className="inline-flex items-center min-h-6 px-2 rounded-full bg-sage/30 text-[11px] font-bold text-forest-deep">
@@ -209,19 +209,21 @@ export function ProofThread({
       ? address
         ? "You have not submitted any proofs for this campaign yet."
         : "Connect a wallet to see your proof history."
-      : "No contribution proofs yet. Open Weekly proofs to submit for this epoch.";
+      : "No contribution proofs yet. Open Weekly proofs to submit for this proof week.";
 
   const intro =
     mode === "mine" ? (
       <p className="m-0 text-sm text-mute">
-        Your submissions for this campaign, newest week first. Current epoch{" "}
+        Your submissions for this campaign, newest proof week first. Current
+        proof week{" "}
         <span className="font-mono font-semibold text-forest">{epochNow}</span>
         {" · "}
         {formatEpochWindow(epochNow)}.
       </p>
     ) : (
       <p className="m-0 text-sm text-mute">
-        Weekly submissions for this campaign, newest epoch first. Current epoch{" "}
+        Off-chain weekly submissions for this campaign, newest first. Current
+        proof week{" "}
         <span className="font-mono font-semibold text-forest">{epochNow}</span>
         {" · "}
         {formatEpochWindow(epochNow)}.

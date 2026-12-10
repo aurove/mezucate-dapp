@@ -241,8 +241,9 @@ export function CreatorPanel({
   const body = (
     <div className="flex flex-col gap-4 px-5 py-4">
       <p className="m-0 text-sm text-mute leading-relaxed">
-        Allocate this epoch’s unallocated yield to proof submitters. Index 0
-        receives any leftover after the other percentage shares.
+        Allocate unallocated yield to proof submitters. Creators allocate when
+        they choose — not on a contract weekly deadline. Index 0 receives any
+        leftover after the other percentage shares.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -306,8 +307,8 @@ export function CreatorPanel({
           </nav>
 
           <p className="m-0 font-mono text-[11px] text-mute">
-            Epoch {epoch} · {formatEpochWindow(epoch)} · max{" "}
-            {detail.maxRecipients} recipients
+            Proof week {epoch} · {formatEpochWindow(epoch)} · max{" "}
+            {detail.maxRecipients} per allocation
           </p>
 
           {step === 1 ? (
@@ -323,7 +324,7 @@ export function CreatorPanel({
                 </p>
               ) : epochProofs.length === 0 ? (
                 <p className="m-0 text-sm text-mute">
-                  No proofs for epoch {epoch} yet.
+                  No proofs for proof week {epoch} yet.
                 </p>
               ) : (
                 <ul className="m-0 p-0 list-none flex flex-col gap-2 max-h-[40vh] overflow-y-auto">

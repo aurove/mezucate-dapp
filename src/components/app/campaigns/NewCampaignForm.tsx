@@ -55,7 +55,7 @@ export function NewCampaignForm() {
 
   const [name, setName] = useState("Matsnet Builders Week");
   const [description, setDescription] = useState(
-    "Reward quality builders shipping on Mezo this epoch.",
+    "Reward quality builders shipping on Mezo this week.",
   );
   const [maxRecipients, setMaxRecipients] = useState("8");
   const [marketKey, setMarketKey] = useState<Id20Market["key"]>(markets[0].key);
@@ -178,7 +178,9 @@ export function NewCampaignForm() {
             />
           </label>
           <label className="flex flex-col gap-2">
-            <span className="mono-label text-tan">Max recipients</span>
+            <span className="mono-label text-tan">
+              Max recipients (per allocation)
+            </span>
             <input
               inputMode="numeric"
               value={maxRecipients}
@@ -235,13 +237,25 @@ export function NewCampaignForm() {
               {appChain.name}.
             </>
           ) : (
-            <> — factory not registered on this chain.</>
+            <>
+              {" "}
+              — contracts are not deployed on {appChain.name} ({appChain.id}).
+              Deploy stays disabled until a registry entry exists for this
+              network.
+            </>
           )}
         </p>
 
+        {!factoryAddress ? (
+          <p className="m-0 mt-3 text-xs font-semibold text-tan">
+            Contracts not deployed on this network.
+          </p>
+        ) : null}
+
         {!maxRecipientsValid ? (
           <p className="m-0 mt-3 text-xs font-semibold text-sage-deep">
-            Max recipients must be an integer from 1 to {MAX_RECIPIENTS_CAP}.
+            Max recipients must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
+            (limits one allocateRewards ballot, not a weekly on-chain cap).
           </p>
         ) : null}
 

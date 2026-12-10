@@ -34,11 +34,11 @@ Create a campaign for a Mezo dApp or support an existing one. Anyone can sponsor
 
 ### 03 — Compete through contribution
 
-Discover campaigns, participate, and help projects reach more people. Quality matters: each campaign has a limited number of reward recipients per epoch.
+Discover campaigns, participate, and help projects reach more people. Quality matters: each allocation has a limited number of reward recipients.
 
 ### 04 — Get recognised and rewarded
 
-At the end of each weekly epoch, the campaign creator selects the best contributors. Selected participants receive their allocated rewards in mUSD.
+Creators review weekly proof threads and allocate campaign Id20 rewards when they choose. Selected participants claim Id20 — and can cash out to MUSD in the app.
 
 ---
 
@@ -81,19 +81,19 @@ Mezucate gives you a chance to turn meaningful participation into rewards.
 - Discover campaigns from Mezo dApps.
 - Contribute ideas, content, and engagement.
 - Stand out through the quality of your work.
-- Get selected for weekly mUSD rewards.
+- Claim Id20 rewards and optionally cash out to MUSD.
 
-Each campaign has limited reward spots. Bring your best.
+Each allocation has limited reward spots. Bring your best.
 
 [Explore campaigns]
 
 ---
 
-## Weekly epochs. Real contributions. Limited reward spots.
+## Weekly proof threads. Real contributions. Limited reward spots.
 
 Mezucate rewards quality over quantity.
 
-Every week, yield from Mezo Earn becomes available for campaign rewards. Campaign creators review contributions and select the best participants, up to their campaign's recipient limit.
+Contributors submit weekly proofs off-chain. Campaign creators review contributions and allocate campaign Id20 when they choose, up to their ballot's recipient limit. Claims always pay Id20; cash out to MUSD is a separate step in the app.
 
 It's not about who makes the most noise. It's about who makes the most meaningful contribution.
 

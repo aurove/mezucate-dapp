@@ -20,7 +20,7 @@ const ideas = [
   {
     n: "03",
     title: "Quality over volume.",
-    body: "Limited reward spots each epoch. Creators pick who actually moved the needle.",
+    body: "Limited reward spots per allocation. Creators pick who actually moved the needle.",
   },
 ];
 
@@ -40,13 +40,13 @@ const steps = [
   {
     n: "03",
     title: "Compete through contribution",
-    body: "Discover campaigns. Ship ideas, content, and engagement. Limited recipients per epoch keep the bar high.",
+    body: "Discover campaigns. Ship ideas, content, and engagement. Limited recipients per allocation keep the bar high.",
     tag: "Contributors",
   },
   {
     n: "04",
     title: "Get recognised",
-    body: "Each weekly epoch, creators select the best work. Selected participants claim allocated rewards in mUSD.",
+    body: "Creators allocate campaign Id20 rewards when they choose. Selected participants claim Id20 — and can cash out to MUSD in the app.",
     tag: "claim(recipient)",
   },
 ];
@@ -83,7 +83,7 @@ const audiences = [
       "Discover Mezo dApp campaigns",
       "Ship ideas, content, engagement",
       "Stand out on quality",
-      "Compete for weekly mUSD",
+      "Claim Id20 rewards · cash out to MUSD",
     ],
     cta: "Explore campaigns",
     tone: "sage" as const,
@@ -269,27 +269,27 @@ export function LandingPage() {
         ))}
       </section>
 
-      {/* Epochs */}
+      {/* Proof weeks — off-chain creator workflow */}
       <section
-        id="epochs"
+        id="proofs"
         className="mx-5 md:mx-10 lg:mx-14 mb-12 md:mb-[88px] grid gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center rounded-[22px] md:rounded-[32px] border border-forest/10 bg-cream-2 p-5 md:p-14"
       >
         <div>
           <h2 className="m-0 mb-3 md:mb-4 max-w-[16ch] text-[26px] md:text-[44px] font-bold tracking-tight leading-[1.05]">
-            Weekly epochs. Real contributions. Limited reward spots.
+            Weekly proof threads. Real contributions. Limited reward spots.
           </h2>
           <p className="m-0 max-w-[42ch] text-[13px] md:text-base leading-relaxed text-mute">
-            It&apos;s not about who makes the most noise. It&apos;s about who
-            makes the most meaningful contribution. Creators review work and
-            select winners — up to the campaign&apos;s recipient limit.
+            Contributors submit weekly proofs off-chain. Creators allocate
+            campaign Id20 when they choose — up to the ballot&apos;s recipient
+            limit. Claims pay Id20; cash out to MUSD is optional in the app.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 md:gap-3">
           {[
-            ["7d", "Epoch length"],
-            ["Limited", "Reward seats"],
-            ["mUSD", "Payout asset"],
-            ["Open", "Surplus → rewards"],
+            ["7d", "Proof week cadence"],
+            ["Limited", "Seats per allocation"],
+            ["Id20", "Claim asset"],
+            ["MUSD", "Optional cash-out"],
           ].map(([value, label]) => (
             <div
               key={label}

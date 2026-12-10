@@ -106,7 +106,7 @@ export function HeroConstellation() {
             Selected
           </span>
           <span className="rounded-full bg-mint px-2 py-1 text-[9px] md:text-[10px] font-semibold text-forest">
-            Epoch 12
+            Proof week 12
           </span>
         </div>
       </article>
@@ -130,7 +130,7 @@ export function HeroConstellation() {
             Principal <b className="text-sage">Open</b>
           </span>
           <span>
-            Pay <b className="text-sage">mUSD</b>
+            Claim <b className="text-sage">Id20</b>
           </span>
         </div>
       </article>
@@ -164,9 +164,9 @@ export function HeroConstellation() {
         </div>
       </article>
 
-      {/* Epoch */}
+      {/* Proof week — off-chain cadence */}
       <article className="absolute bottom-12 left-1/2 hidden md:block w-[180px] -translate-x-1/2 rounded-[22px] border border-forest/10 bg-gradient-to-br from-mint to-white p-4 shadow-[0_16px_40px_rgba(36,60,53,0.12)] -rotate-[6deg]">
-        <div className="mono-label text-mute mb-2">Epoch</div>
+        <div className="mono-label text-mute mb-2">Proof week</div>
         <h3 className="m-0 text-lg font-bold tracking-tight leading-snug">
           7 days · limited seats
         </h3>

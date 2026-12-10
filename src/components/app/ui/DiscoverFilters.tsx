@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
+import {
+  ContractsUnavailable,
+  contractsDeployedOn,
+} from "@/components/app/ui/ContractsUnavailable";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import {
   campaignDisplayName,
@@ -57,13 +61,14 @@ export function DiscoverFilters() {
   const [chip, setChip] = useState<string>(DISCOVER_FILTERS[0]);
   const appChain = getAppChain();
   const chainId = appChain.id;
+  const contractsReady = contractsDeployedOn(chainId);
   const publicClient = usePublicClient({ chainId });
   const queryClient = useQueryClient();
   const pricesQuery = useSpotPrices();
 
   const listQuery = useQuery({
     queryKey: ["campaigns-discover", chainId],
-    enabled: Boolean(publicClient),
+    enabled: Boolean(publicClient && contractsReady),
     queryFn: async () => {
       if (!publicClient) return [];
       // Paint from Postgres immediately; funds enrich below.
@@ -124,6 +129,10 @@ export function DiscoverFilters() {
     : fundsQuery.isFetching
       ? "Updating balances…"
       : null;
+
+  if (!contractsReady) {
+    return <ContractsUnavailable chainId={chainId} />;
+  }
 
   return (
     <div className="flex flex-col gap-5">

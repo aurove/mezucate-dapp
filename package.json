@@ -8,6 +8,7 @@
     "start": "next start --hostname 127.0.0.1 --port 3002",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "smoke:contracts": "npx --yes tsx@4.19.2 scripts/smoke-contracts-registry.ts",
     "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts --prefix timestamp --name app_schema",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",

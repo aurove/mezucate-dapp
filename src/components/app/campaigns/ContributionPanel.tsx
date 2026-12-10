@@ -82,7 +82,7 @@ export function ContributionPanel({
         proofUrl: proofUrl.trim(),
         proofText: proofText.trim(),
       });
-      notify.success("Proof submitted", `Epoch ${epoch}`);
+      notify.success("Proof submitted", `Proof week ${epoch}`);
       setTitle("");
       setSummary("");
       setProofUrl("");
@@ -103,11 +103,12 @@ export function ContributionPanel({
   const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
-          Contributors submit one proof per Mezo/Aurove epoch (
-          <span className="font-mono">timestamp / 1 week</span>). Current epoch{" "}
+          Contributors submit one proof per off-chain proof week (
+          <span className="font-mono">timestamp / 1 week</span>, same cadence as
+          Mezo/Aurove RewardsBook). Current proof week{" "}
           <span className="font-mono text-forest font-semibold">{epoch}</span>
           {" · "}
-          {formatEpochWindow(epoch)}.
+          {formatEpochWindow(epoch)}. Allocation stays creator-timed on-chain.
         </p>
 
         {!proofsQuery.data?.configured ? (
@@ -119,7 +120,7 @@ export function ContributionPanel({
         {myProof ? (
           <div className="rounded-xl border border-sage/40 bg-sage/15 px-4 py-3">
             <p className="m-0 text-sm font-bold text-forest">
-              You already submitted for epoch {epoch}
+              You already submitted for proof week {epoch}
             </p>
             <p className="m-0 mt-1 text-sm text-mute">{myProof.title}</p>
             {myProof.proofUrl ? (
@@ -188,7 +189,7 @@ export function ContributionPanel({
                 onClick={() => void onSubmit()}
                 className="self-start inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep disabled:opacity-50 disabled:pointer-events-none"
               >
-                {submitting ? "Signing…" : "Submit proof for this epoch"}
+                {submitting ? "Signing…" : "Submit proof for this week"}
               </button>
             )}
           </div>
