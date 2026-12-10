@@ -56,7 +56,7 @@ Activity metric: indexed `YieldClaimed` of avMEZOm Id20 campaigns per RewardsBoo
 Unsolicited Id20 transfers into a campaign are treated as donations: they raise `accruedYield` / `unallocatedYield` and are **not** sponsor principal (no mPOS). Dapp Sponsor drawer → **Donate**:
 
 - **BTC / MEZO** — underlying Mezo BTC/MEZO (not wallet Id20): approve Aurove Ledger → `depositErc20` (managed tranche) → `safeTransferFrom` wrap to campaign Id20 → ERC-20 `transfer` to the campaign (`src/lib/campaigns/donateSteps.ts`, `src/lib/markets/earn.ts`).
-- **MUSD** — approve Mezo CL router, swap MUSD → campaign Id20 with `recipient = campaign` (`donateMusdRouteForMarket`).
+- **MUSD** — approve Mezo CL router, swap MUSD → campaign Id20 with `recipient = campaign` (`donateMusdRouteForMarket`). See [`musd.md`](./musd.md) for cash-out and Ignition-facing MUSD docs.
 
 ## Deposit / sponsor (on-chain → mPOS)
 

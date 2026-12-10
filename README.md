@@ -40,6 +40,15 @@ pnpm sync:contracts
 
 Import helpers via `@/contracts` (e.g. `getContractAddress(chainId, "CampaignFactory")`). ABI-only `Campaign` is included for EIP-1167 clones (no fixed address).
 
+## MUSD integration
+
+Campaign claims pay **Id20**. The dApp uses **MUSD** as a practical medium of exchange for:
+
+1. **Cash-out** — claimed Id20 → MUSD on Mezo CL (`/app/claims`)
+2. **Donate / deposit** — MUSD → campaign Id20 (surplus or mPOS)
+
+Full detail: [`docs/musd.md`](./docs/musd.md). Related: [`docs/storage.md`](./docs/storage.md) (asset paths), Ignition hub [`../docs/ignition/`](../docs/ignition/README.md).
+
 ## Landing
 
 The `/` route is the marketing landing (Epic Social–inspired hero constellation + manifesto sections). Copy source: `docs/landing_copy.md`. Brand assets: `public/brand/`.
