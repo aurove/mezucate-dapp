@@ -1,10 +1,17 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
+import {
+  TABLE_PAGE_SIZE,
+  TablePager,
+  pageCount,
+  slicePage,
+} from "@/components/app/ui/TablePager";
 import { UsdTotal } from "@/components/app/ui/UsdAmount";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
@@ -25,6 +32,8 @@ export function CampaignsList() {
   const appChain = getAppChain();
   const onWrongNetwork = isConnected && chainId !== appChain.id;
   const pricesQuery = useSpotPrices();
+  const [createdPage, setCreatedPage] = useState(0);
+  const [sponsoredPage, setSponsoredPage] = useState(0);
 
   const createdQuery = useQuery({
     queryKey: ["campaigns-created-by", chainId, address],
@@ -50,6 +59,25 @@ export function CampaignsList() {
 
   const campaigns = createdQuery.data ?? [];
   const sponsored = sponsoredQuery.data ?? [];
+
+  useEffect(() => {
+    setCreatedPage((page) =>
+      Math.min(page, pageCount(campaigns.length, TABLE_PAGE_SIZE) - 1),
+    );
+  }, [campaigns.length]);
+
+  useEffect(() => {
+    setSponsoredPage((page) =>
+      Math.min(page, pageCount(sponsored.length, TABLE_PAGE_SIZE) - 1),
+    );
+  }, [sponsored.length]);
+
+  const createdPageItems = slicePage(campaigns, createdPage, TABLE_PAGE_SIZE);
+  const sponsoredPageItems = slicePage(
+    sponsored,
+    sponsoredPage,
+    TABLE_PAGE_SIZE,
+  );
 
   const unallocUsd =
     isConnected && !onWrongNetwork
@@ -210,12 +238,17 @@ export function CampaignsList() {
                 <span>Yield / principal</span>
                 <span>Seats</span>
               </div>
-              {campaigns.map((campaign) => (
+              {createdPageItems.map((campaign) => (
                 <CreatedCampaignRow
                   key={campaign.address}
                   campaign={campaign}
                 />
               ))}
+              <TablePager
+                page={createdPage}
+                total={campaigns.length}
+                onPageChange={setCreatedPage}
+              />
             </Panel>
           )}
 
@@ -251,12 +284,17 @@ export function CampaignsList() {
                 <span>Your principal</span>
                 <span />
               </div>
-              {sponsored.map((campaign) => (
+              {sponsoredPageItems.map((campaign) => (
                 <SponsoredCampaignRow
                   key={campaign.address}
                   campaign={campaign}
                 />
               ))}
+              <TablePager
+                page={sponsoredPage}
+                total={sponsored.length}
+                onPageChange={setSponsoredPage}
+              />
             </Panel>
           )}
         </>
