@@ -26,7 +26,7 @@ import {
   parseId20Amount,
   type CampaignDetail,
 } from "@/lib/campaigns";
-import { getExplorerAddressUrl, getExplorerTxUrl } from "@/lib/notifications/urls";
+import { getExplorerAddressUrl } from "@/lib/notifications/urls";
 import {
   TransactionFlowButton,
   makeAddressWriteStep,
@@ -38,6 +38,8 @@ import { addressesMatch, shortAddress } from "@/lib/web3/format";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import { CampaignSideDrawer } from "./CampaignSideDrawer";
 import { ContributionPanel } from "./ContributionPanel";
+import { CreatorPanel } from "./CreatorPanel";
+import { ProofThread } from "./ProofThread";
 
 type Props = {
   address: Address | string;
@@ -48,8 +50,8 @@ type CampaignDrawerId = "sponsor" | "creator" | "proofs";
 
 function heroActionClass(active: boolean) {
   return [
-    "flex min-h-11 min-w-0 flex-1 md:flex-none md:w-full items-center justify-between gap-2",
-    "rounded-full border px-4 py-2.5 text-left transition-colors",
+    "flex w-full min-h-11 min-w-0 items-center justify-between gap-1.5 sm:gap-2",
+    "rounded-2xl sm:rounded-full border px-3 sm:px-4 py-2.5 text-left transition-colors",
     active
       ? "border-forest bg-forest text-cream"
       : "border-forest/15 bg-cream-2 text-forest hover:border-forest/30",
@@ -337,174 +339,6 @@ function SponsorPanel({
   return <Panel title="Sponsor">{body}</Panel>;
 }
 
-function CreatorPanel({
-  detail,
-  onDone,
-  embedded = false,
-}: {
-  detail: CampaignDetail;
-  onDone: () => void;
-  embedded?: boolean;
-}) {
-  const { address } = useAccount();
-  const isCreator = addressesMatch(address, detail.creator);
-  const [rows, setRows] = useState([{ recipient: "", amount: "" }]);
-
-  const parsedRows = rows.map((row) => ({
-    recipient: row.recipient.trim(),
-    amount: parseId20Amount(row.amount, detail.id20Decimals),
-  }));
-
-  const recipientsValid =
-    parsedRows.length > 0 &&
-    parsedRows.length <= detail.maxRecipients &&
-    parsedRows.every(
-      (r) => isAddress(r.recipient) && r.amount != null && r.amount >= BigInt(0),
-    ) &&
-    // At least one positive amount among indices 1..n-1 OR single recipient
-    (parsedRows.length === 1 ||
-      parsedRows.slice(1).some((r) => (r.amount ?? BigInt(0)) > BigInt(0)) ||
-      detail.unallocatedYield > BigInt(0));
-
-  const allocateSteps = useMemo((): TxStep[] => {
-    if (!recipientsValid) return [];
-    const recipients = parsedRows.map((r) => getAddress(r.recipient));
-    const amounts = parsedRows.map((r) => r.amount ?? BigInt(0));
-    return [
-      makeAddressWriteStep({
-        key: "allocate",
-        label: "Allocate rewards",
-        displayLabelBtn: true,
-        abi: campaignAbi as never,
-        address: detail.address,
-        variables: {
-          functionName: "allocateRewards",
-          args: [recipients, amounts],
-        },
-      }),
-    ];
-  }, [detail.address, parsedRows, recipientsValid]);
-
-  const gaugeSteps: TxStep[] = [
-    makeAddressWriteStep({
-      key: "claim-gauge",
-      label: "Pull gauge rewards",
-      displayLabelBtn: true,
-      abi: campaignAbi as never,
-      address: detail.address,
-      variables: { functionName: "claimGaugeRewards", args: [] },
-    }),
-  ];
-
-  const body = (
-      <div className="flex flex-col gap-4 px-5 py-4">
-        <p className="m-0 text-sm text-mute leading-relaxed">
-          Only the campaign creator can allocate unallocated yield. Index 0
-          receives the remainder; amounts for later recipients are caps.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <TransactionFlowButton
-            steps={gaugeSteps}
-            disabled={!address}
-            onComplete={onDone}
-          >
-            Pull gauge rewards
-          </TransactionFlowButton>
-          <span className="self-center flex flex-wrap items-baseline gap-1.5 font-mono text-xs text-mute">
-            <span>Unallocated</span>
-            <UsdAmount
-              amount={detail.unallocatedYield}
-              decimals={detail.id20Decimals}
-              marketKey={detail.marketKey}
-              symbol={detail.id20Symbol}
-              layout="inline"
-            />
-          </span>
-        </div>
-
-        {!isCreator ? (
-          <p className="m-0 text-xs font-semibold text-mute">
-            Connect as {shortAddress(detail.creator)} to allocate.
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-col gap-2">
-              {rows.map((row, i) => (
-                <div key={i} className="grid grid-cols-1 sm:grid-cols-[1.2fr_0.8fr_auto] gap-2">
-                  <input
-                    value={row.recipient}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r, j) =>
-                          j === i ? { ...r, recipient: e.target.value } : r,
-                        ),
-                      )
-                    }
-                    placeholder={
-                      i === 0
-                        ? "Recipient 0 (gets remainder)"
-                        : `Recipient ${i}`
-                    }
-                    className={fieldClass()}
-                  />
-                  <input
-                    inputMode="decimal"
-                    value={row.amount}
-                    onChange={(e) =>
-                      setRows((prev) =>
-                        prev.map((r, j) =>
-                          j === i ? { ...r, amount: e.target.value } : r,
-                        ),
-                      )
-                    }
-                    placeholder={i === 0 ? "Amount (unused)" : "Amount"}
-                    className={fieldClass()}
-                  />
-                  <button
-                    type="button"
-                    disabled={rows.length <= 1}
-                    onClick={() =>
-                      setRows((prev) => prev.filter((_, j) => j !== i))
-                    }
-                    className="min-h-11 px-3 rounded-full border border-forest/12 text-xs font-semibold text-mute hover:text-forest disabled:opacity-40"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={rows.length >= detail.maxRecipients}
-                onClick={() =>
-                  setRows((prev) => [...prev, { recipient: "", amount: "" }])
-                }
-                className="min-h-11 px-4 rounded-full border border-forest/12 text-[13px] font-semibold text-forest hover:border-forest/30 disabled:opacity-40"
-              >
-                Add recipient
-              </button>
-              <TransactionFlowButton
-                steps={allocateSteps}
-                disabled={
-                  !recipientsValid || detail.unallocatedYield === BigInt(0)
-                }
-                onComplete={() => {
-                  setRows([{ recipient: "", amount: "" }]);
-                  onDone();
-                }}
-              >
-                Allocate all unallocated
-              </TransactionFlowButton>
-            </div>
-          </>
-        )}
-      </div>
-  );
-
-  if (embedded) return body;
-  return <Panel title="Creator">{body}</Panel>;
-}
 
 export function CampaignView({
   address: addressInput,
@@ -695,9 +529,9 @@ export function CampaignView({
             </div>
           </div>
 
-          {/* Inline on small screens; stacked column on md+ */}
+          {/* 2×2 grid on small screens; stacked column on md+ */}
           <div
-            className="flex flex-row flex-wrap md:flex-col gap-2 w-full md:w-[220px] shrink-0"
+            className="grid grid-cols-2 gap-2 w-full md:flex md:flex-col md:w-[220px] shrink-0"
             role="toolbar"
             aria-label="Campaign actions"
           >
@@ -783,50 +617,10 @@ export function CampaignView({
         />
       </section>
 
-      <Panel title="Recent allocations">
-        {detail.recentAllocations.length === 0 ? (
-          <p className="m-0 px-5 py-6 text-sm text-mute">
-            No YieldAllocated events yet.
-          </p>
-        ) : (
-          <ul className="m-0 p-0 list-none">
-            {detail.recentAllocations.map((ev, i) => {
-              const txUrl = ev.transactionHash
-                ? getExplorerTxUrl(chainId, ev.transactionHash)
-                : null;
-              return (
-                <li
-                  key={`${ev.transactionHash ?? "x"}-${i}`}
-                  className="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_0.6fr] gap-2 items-center px-5 py-3 border-b border-forest/10 last:border-b-0"
-                >
-                  <span className="font-mono text-xs text-mute">
-                    {shortAddress(ev.recipient)}
-                  </span>
-                  <UsdAmount
-                    amount={ev.amount}
-                    decimals={detail.id20Decimals}
-                    marketKey={detail.marketKey}
-                    symbol={detail.id20Symbol}
-                    layout="inline"
-                  />
-                  {txUrl ? (
-                    <a
-                      href={txUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-semibold text-forest hover:underline"
-                    >
-                      Tx ↗
-                    </a>
-                  ) : (
-                    <span className="font-mono text-xs text-mute">—</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Panel>
+      <ProofThread
+        campaign={detail.address}
+        onSubmitClick={() => setDrawer("proofs")}
+      />
 
       <CampaignSideDrawer
         open={drawer != null}

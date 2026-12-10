@@ -13,9 +13,9 @@ import {
   fetchContributionProofs,
   submitContributionProof,
 } from "@/lib/storage/client";
-import { shortAddress } from "@/lib/web3/format";
 import { notify } from "@/lib/notifications";
 import type { Address } from "viem";
+import { ProofThread } from "./ProofThread";
 
 function fieldClass() {
   return "w-full min-h-11 px-4 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30";
@@ -41,9 +41,10 @@ export function ContributionPanel({
   const [proofText, setProofText] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // Shared with ProofThread query key so submits refresh both feeds.
   const proofsQuery = useQuery({
-    queryKey: ["campaign-proofs", chainId, campaign, epoch],
-    queryFn: () => fetchContributionProofs(campaign, chainId, epoch),
+    queryKey: ["campaign-proofs", chainId, campaign, "thread"],
+    queryFn: () => fetchContributionProofs(campaign, chainId),
     staleTime: 10_000,
   });
 
@@ -51,10 +52,12 @@ export function ContributionPanel({
     if (!address || !proofsQuery.data?.proofs) return null;
     return (
       proofsQuery.data.proofs.find(
-        (p) => p.contributor.toLowerCase() === address.toLowerCase(),
+        (p) =>
+          p.epoch === epoch &&
+          p.contributor.toLowerCase() === address.toLowerCase(),
       ) ?? null
     );
-  }, [address, proofsQuery.data?.proofs]);
+  }, [address, epoch, proofsQuery.data?.proofs]);
 
   const canSubmit =
     isConnected &&
@@ -192,45 +195,12 @@ export function ContributionPanel({
         )}
 
         <div className="border-t border-forest/10 pt-4">
-          <p className="mono-label text-tan m-0 mb-3">
-            Epoch {epoch} submissions
-          </p>
-          {proofsQuery.isLoading ? (
-            <p className="m-0 text-sm text-mute">Loading proofs…</p>
-          ) : (proofsQuery.data?.proofs.length ?? 0) === 0 ? (
-            <p className="m-0 text-sm text-mute">No proofs yet this epoch.</p>
-          ) : (
-            <ul className="m-0 p-0 list-none flex flex-col gap-2">
-              {proofsQuery.data!.proofs.map((proof) => (
-                <li
-                  key={proof.id}
-                  className="rounded-xl border border-forest/10 bg-cream/40 px-3 py-3"
-                >
-                  <div className="flex justify-between gap-2">
-                    <p className="m-0 text-sm font-bold text-forest">
-                      {proof.title}
-                    </p>
-                    <span className="font-mono text-[11px] text-mute">
-                      {shortAddress(proof.contributor)}
-                    </span>
-                  </div>
-                  {proof.summary ? (
-                    <p className="m-0 mt-1 text-xs text-mute">{proof.summary}</p>
-                  ) : null}
-                  {proof.proofUrl ? (
-                    <a
-                      href={proof.proofUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex mt-2 text-xs font-semibold text-forest hover:underline"
-                    >
-                      Proof ↗
-                    </a>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="mono-label text-tan m-0 mb-3">Your proof thread</p>
+          <ProofThread
+            campaign={campaign}
+            mode="mine"
+            variant="embedded"
+          />
         </div>
       </div>
   );
