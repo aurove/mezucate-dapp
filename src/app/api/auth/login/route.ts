@@ -18,9 +18,11 @@ import {
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const returnTo = url.searchParams.get("returnTo") || "/";
+  const returnTo = url.searchParams.get("returnTo") || "/app/settings";
   const safeReturn =
-    returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+    returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "/app/settings";
 
   try {
     const config = requireMatchboxConfig();

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useAccount,
@@ -25,16 +24,8 @@ function connectorLabel(id: string, name: string) {
 }
 
 export function UserDrawer() {
-  const pathname = usePathname();
   const { open, closeDrawer } = useUserDrawer();
-  const {
-    user,
-    authenticated,
-    configured,
-    loading: authLoading,
-    loginHref,
-    logoutHref,
-  } = useAuth();
+  const { user, authenticated, loading: authLoading } = useAuth();
 
   const { address, isConnected, connector } = useAccount();
   const chainId = useChainId();
@@ -54,13 +45,10 @@ export function UserDrawer() {
   const [signStatus, setSignStatus] = useState<
     "idle" | "ok" | "mismatch" | "error"
   >("idle");
-  const [copied, setCopied] = useState(false);
 
   const matchboxWallet = user?.walletAddress ?? null;
   const walletAligned = addressesMatch(address, matchboxWallet);
   const onWrongNetwork = isConnected && chainId !== appChain.id;
-
-  const returnTo = pathname.startsWith("/app") ? pathname : "/app/campaigns";
 
   // Connectors (esp. burner + injected discovery) differ between SSR and client.
   useEffect(() => {
@@ -84,16 +72,6 @@ export function UserDrawer() {
       resetSign();
     }
   }, [open, resetSign]);
-
-  const copyAddress = useCallback(async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  }, []);
 
   const verifyWallet = useCallback(async () => {
     if (!address) return;
@@ -163,74 +141,41 @@ export function UserDrawer() {
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-6">
-          {/* Matchbox identity */}
+          {/* Matchbox is optional — primary link UI lives in Settings */}
           <section className="rounded-2xl border border-forest/10 bg-white p-4">
-            <p className="mono-label text-tan m-0 mb-3">Matchbox ID</p>
+            <p className="mono-label text-tan m-0 mb-3">Matchbox</p>
             {authLoading ? (
-              <p className="m-0 text-sm text-mute">Checking session…</p>
+              <p className="m-0 text-sm text-mute">Checking link…</p>
             ) : authenticated && user ? (
-              <div className="flex flex-col gap-3">
-                <div>
-                  <p className="m-0 text-xs font-semibold text-mute mb-1">
-                    Signed in
-                  </p>
-                  {matchboxWallet ? (
-                    <button
-                      type="button"
-                      onClick={() => void copyAddress(matchboxWallet)}
-                      className="font-mono text-[12px] text-forest break-all text-left hover:underline underline-offset-2"
-                      title="Copy Matchbox wallet"
-                    >
-                      {matchboxWallet}
-                      {copied ? (
-                        <span className="ml-2 text-sage-deep not-italic">
-                          Copied
-                        </span>
-                      ) : null}
-                    </button>
-                  ) : (
-                    <p className="m-0 text-sm text-mute">
-                      No wallet on this Matchbox profile yet.
-                    </p>
-                  )}
-                  {user.walletNetwork ? (
-                    <p className="m-0 mt-1 text-xs font-semibold text-mute">
-                      Network ·{" "}
-                      {user.walletNetwork === "mezo-testnet"
-                        ? "Mezo testnet"
-                        : "Mezo mainnet"}
-                    </p>
-                  ) : null}
-                  {user.discordUsername ? (
-                    <p className="m-0 mt-1 text-xs text-mute">
-                      Discord · @{user.discordUsername}
-                    </p>
-                  ) : null}
-                </div>
-                <a
-                  href={logoutHref(returnTo)}
-                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 bg-cream text-sm font-semibold text-sage-deep hover:border-forest/30"
+              <div className="flex flex-col gap-2">
+                <p className="m-0 text-sm text-forest">
+                  Linked
+                  {user.discordId ? ` · Discord ${user.discordId}` : ""}
+                  {matchboxWallet
+                    ? ` · ${shortAddress(matchboxWallet)}`
+                    : ""}
+                </p>
+                <Link
+                  href="/app/settings"
+                  onClick={closeDrawer}
+                  className="text-[13px] font-semibold text-forest hover:underline underline-offset-2"
                 >
-                  Log out of Matchbox
-                </a>
+                  Manage in Settings →
+                </Link>
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2">
                 <p className="m-0 text-sm text-mute leading-relaxed">
-                  Sign in with Matchbox ID to link your Mezo wallet identity.
-                  Connect a browser wallet below for transaction signing.
+                  Optional. Link in Settings to share Discord ID, wallet, and
+                  Mezo Discord join date.
                 </p>
-                <a
-                  href={loginHref(returnTo)}
-                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-sm font-semibold hover:bg-forest-deep"
-                  title={
-                    configured
-                      ? undefined
-                      : "Add MATCHBOX_CLIENT_ID if login is not configured"
-                  }
+                <Link
+                  href="/app/settings"
+                  onClick={closeDrawer}
+                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 bg-cream text-sm font-semibold text-forest hover:border-forest/30"
                 >
-                  Sign in with Matchbox
-                </a>
+                  Open Settings
+                </Link>
               </div>
             )}
           </section>
@@ -320,8 +265,7 @@ export function UserDrawer() {
               <div className="flex flex-col gap-3">
                 <p className="m-0 text-sm text-mute leading-relaxed">
                   Connect a wallet to sign transactions and verify ownership.
-                  Matchbox handles identity; this wallet handles on-chain
-                  actions.
+                  Matchbox linking is optional in Settings.
                 </p>
                 <div className="flex flex-col gap-2">
                   {!mounted ? (

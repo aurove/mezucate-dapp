@@ -10,10 +10,14 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 | Schema | `src/lib/db/schema.ts` |
 | Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
 | Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
-| SQL migration | `supabase/migrations/20260326120000_mezucate_schema.sql` (single baseline) |
+| SQL migrations | `supabase/migrations/20260326120000_mezucate_schema.sql` (baseline) + `20261210140000_matchbox_profiles.sql` |
 | APIs | `GET /api/campaigns?chainId=` (batched list), `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
 
 ## Tables
+
+### `matchbox_profiles`
+
+Optional Matchbox link data. Primary key `wallet_address` (lowercase). Written on OAuth callback when a user links from Settings. Stores `matchbox_sub`, `wallet_network`, `discord_id`, `discord_joined_at` (Mezo Discord join date), and optional Discord profile fields when granted. Scopes requested: `openid`, `wallet`, `discord:id`, `discord:membership`.
 
 ### `campaigns`
 
@@ -46,6 +50,7 @@ Writes require a wallet `personal_sign` over a canonical message (`src/lib/stora
 
 ```bash
 psql "$DATABASE_URL" -f supabase/migrations/20260326120000_mezucate_schema.sql
+psql "$DATABASE_URL" -f supabase/migrations/20261210140000_matchbox_profiles.sql
 ```
 
 Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline.

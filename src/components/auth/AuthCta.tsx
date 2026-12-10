@@ -1,12 +1,11 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { Button } from "@/components/landing/Button";
-import { useAuth } from "@/lib/auth/provider";
 
-/** Primary “Get started” CTA that starts Matchbox sign-in when configured. */
+/**
+ * App entry CTA (wallet-first). Matchbox linking lives in Settings.
+ */
 export function AuthCta({
-  children = "Get started",
+  children = "Open app",
   variant = "forest",
   className,
   block,
@@ -16,25 +15,9 @@ export function AuthCta({
   className?: string;
   block?: boolean;
 }) {
-  const { authenticated, loginHref } = useAuth();
-
-  if (authenticated) {
-    return (
-      <Button
-        href="/app/campaigns"
-        variant={variant}
-        className={className}
-        block={block}
-      >
-        Open app
-      </Button>
-    );
-  }
-
-  // Hits /api/auth/login — Matchbox when configured, else ?auth=unconfigured.
   return (
     <Button
-      href={loginHref("/app/campaigns")}
+      href="/app/discover"
       variant={variant}
       className={className}
       block={block}

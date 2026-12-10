@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AuthCta } from "@/components/auth/AuthCta";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
 import { Button } from "./Button";
 import { HeroConstellation } from "./HeroConstellation";
@@ -319,7 +318,9 @@ export function LandingPage() {
         </h2>
         <div className="mt-8 md:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <Button href="/app/discover">Explore campaigns</Button>
-          <AuthCta variant="sage" />
+          <Button href="/app/discover" variant="sage">
+            Get started
+          </Button>
         </div>
       </section>
 

@@ -1,6 +1,7 @@
 import {
   OidcError,
   exchangeCode,
+  fetchUserinfo,
   verifyIdToken,
 } from "@matchbox-dev/sdk/oidc";
 import { cookies } from "next/headers";
@@ -13,6 +14,7 @@ import {
   redirectWithCookies,
 } from "@/lib/auth/redirect";
 import { claimsToUser, sealSession } from "@/lib/auth/session";
+import { upsertMatchboxProfile } from "@/lib/storage/matchbox-profiles";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
@@ -119,9 +121,22 @@ export async function GET(request: Request) {
       nonce: oauth.nonce,
     });
 
-    const user = claimsToUser(claims);
+    let user = claimsToUser(claims);
+    try {
+      const info = await fetchUserinfo({ accessToken: tokens.accessToken });
+      user = claimsToUser({ ...claims, ...info, sub: claims.sub });
+    } catch (err) {
+      console.warn("[auth/callback] userinfo failed; using ID token claims", err);
+    }
+
     if (!user.walletAddress) {
       console.warn("[auth/callback] ID token missing wallet_address");
+    }
+
+    try {
+      await upsertMatchboxProfile({ user });
+    } catch (err) {
+      console.error("[auth/callback] matchbox profile upsert failed", err);
     }
 
     const sealed = await sealSession({
@@ -134,7 +149,7 @@ export async function GET(request: Request) {
     const returnTo =
       oauth.returnTo.startsWith("/") && !oauth.returnTo.startsWith("//")
         ? oauth.returnTo
-        : "/";
+        : "/app/settings";
     const dest = new URL(returnTo, config.appUrl);
     dest.searchParams.set("auth", "ok");
 

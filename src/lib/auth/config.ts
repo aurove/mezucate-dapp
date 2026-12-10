@@ -2,11 +2,17 @@ import { siteConfig } from "@/lib/site";
 import type { OidcScope } from "@matchbox-dev/sdk/oidc";
 
 /**
- * openid + wallet work immediately. Do not request discord:* until Matchbox
- * has approved those scopes for the client — unapproved scopes return
- * `invalid_scope` and abort the whole authorize (not stripped server-side).
+ * Request wallet + Discord id + Mezo Discord membership (join date).
+ * Discord scopes need Matchbox review for the client. If authorize returns
+ * `invalid_scope`, set MATCHBOX_SCOPES=openid,wallet until review lands, or
+ * submit discord:id / discord:membership on developer.matchbox.markets.
  */
-const DEFAULT_SCOPES: OidcScope[] = ["openid", "wallet"];
+const DEFAULT_SCOPES: OidcScope[] = [
+  "openid",
+  "wallet",
+  "discord:id",
+  "discord:membership",
+];
 
 function trim(value: string | undefined) {
   const v = value?.trim();

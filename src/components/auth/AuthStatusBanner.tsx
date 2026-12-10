@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 
 const MESSAGES: Record<string, string> = {
-  ok: "Signed in with Matchbox.",
-  denied: "Sign-in was cancelled.",
-  unconfigured: "Matchbox auth is not configured on this deployment.",
-  state: "Sign-in could not be verified.",
-  error: "Sign-in failed.",
+  ok: "Matchbox linked. Discord ID, wallet, and Mezo Discord join date are saved when granted.",
+  denied: "Matchbox linking was cancelled.",
+  unconfigured: "Matchbox linking is not configured on this deployment.",
+  state: "Matchbox link could not be verified.",
+  error: "Matchbox linking failed.",
 };
 
 /**

@@ -259,6 +259,39 @@ export const idxPositionMinted = pgTable(
   ],
 );
 
+/**
+ * Optional Matchbox-linked profile. Primary key is wallet_address (lowercase).
+ * Written on Matchbox OAuth callback when the user links from Settings.
+ */
+export const matchboxProfiles = pgTable(
+  "matchbox_profiles",
+  {
+    walletAddress: text("wallet_address").notNull(),
+    matchboxSub: text("matchbox_sub").notNull(),
+    walletNetwork: text("wallet_network"),
+    discordId: text("discord_id"),
+    discordJoinedAt: timestamp("discord_joined_at", { withTimezone: true }),
+    discordUsername: text("discord_username"),
+    discordDisplayName: text("discord_display_name"),
+    discordAvatarUrl: text("discord_avatar_url"),
+    linkedAt: timestamp("linked_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.walletAddress] }),
+    uniqueIndex("matchbox_profiles_sub_uidx").on(table.matchboxSub),
+    index("matchbox_profiles_discord_id_idx").on(table.discordId),
+    check(
+      "matchbox_profiles_wallet_lowercase",
+      sql`${table.walletAddress} = lower(${table.walletAddress})`,
+    ),
+  ],
+);
+
 export type CampaignRow = typeof campaigns.$inferSelect;
 export type NewCampaignRow = typeof campaigns.$inferInsert;
 export type ContributionProofRow = typeof contributionProofs.$inferSelect;
@@ -267,3 +300,5 @@ export type ScanCursorRow = typeof scanCursors.$inferSelect;
 export type IdxCampaignCreatedRow = typeof idxCampaignCreated.$inferSelect;
 export type IdxYieldAllocatedRow = typeof idxYieldAllocated.$inferSelect;
 export type IdxPositionMintedRow = typeof idxPositionMinted.$inferSelect;
+export type MatchboxProfileRow = typeof matchboxProfiles.$inferSelect;
+export type NewMatchboxProfileRow = typeof matchboxProfiles.$inferInsert;

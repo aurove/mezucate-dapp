@@ -47,9 +47,11 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="m-0 mb-2 text-lg font-bold">Sign-in data</h2>
+            <h2 className="m-0 mb-2 text-lg font-bold">Optional Matchbox link</h2>
             <p className="m-0 mb-3 text-mute">
-              Authentication is provided by{" "}
+              Using Mezucate does not require Matchbox. When you choose{" "}
+              <strong className="text-forest">Link Matchbox</strong> in
+              Settings, authentication is provided by{" "}
               <a
                 href="https://id.matchbox.markets"
                 className="text-forest underline underline-offset-2"
@@ -57,20 +59,24 @@ export default function PrivacyPage() {
                 Matchbox ID
               </a>
               . After you approve this app, we receive an OpenID Connect ID
-              token and may call Matchbox userinfo. Depending on the scopes you
-              grant, that can include:
+              token and may call Matchbox userinfo. We request:
             </p>
             <ul className="m-0 pl-5 text-mute list-disc space-y-1">
               <li>
                 <strong className="text-forest">Wallet</strong> —{" "}
                 <code className="text-[13px]">wallet_address</code> and network
-                (Mezo mainnet or testnet). We treat the wallet address as your
-                durable identity.
+                (Mezo mainnet or testnet).
               </li>
               <li>
-                <strong className="text-forest">Discord (optional)</strong> —{" "}
-                Discord user id, and if approved later: username, display name,
-                avatar, and Mezo Discord join date.
+                <strong className="text-forest">Discord ID</strong> —{" "}
+                <code className="text-[13px]">discord_id</code> when you grant{" "}
+                <code className="text-[13px]">discord:id</code>.
+              </li>
+              <li>
+                <strong className="text-forest">Mezo Discord join date</strong>{" "}
+                — <code className="text-[13px]">discord_joined_at</code> when
+                you grant <code className="text-[13px]">discord:membership</code>
+                .
               </li>
               <li>
                 A pairwise <code className="text-[13px]">sub</code> that is
@@ -83,22 +89,24 @@ export default function PrivacyPage() {
           <section>
             <h2 className="m-0 mb-2 text-lg font-bold">How we store it</h2>
             <p className="m-0 text-mute">
-              We keep a sealed session cookie on your device (HTTP-only,
-              encrypted) that holds your profile claims plus Matchbox access and
-              refresh tokens so you stay signed in. Refresh tokens last up to 30
-              days and rotate on use. We do not sell this data. Server logs may
-              briefly include error codes from failed sign-in attempts.
+              After you link Matchbox, we store wallet address, Discord ID, and
+              Mezo Discord join date (when granted) in our database, keyed by
+              wallet address. We also keep a sealed session cookie on your
+              device (HTTP-only, encrypted) with profile claims plus Matchbox
+              access and refresh tokens. Refresh tokens last up to 30 days and
+              rotate on use. We do not sell this data. Server logs may briefly
+              include error codes from failed link attempts.
             </p>
           </section>
 
           <section>
             <h2 className="m-0 mb-2 text-lg font-bold">Your controls</h2>
             <p className="m-0 text-mute">
-              Use <strong className="text-forest">Log out</strong> in the app to
-              clear the local session and revoke the Matchbox refresh token when
-              possible. You can also revoke this app from your Matchbox account.
-              Unlinking Discord at Matchbox ends the grant until you sign in
-              again.
+              Use <strong className="text-forest">Unlink Matchbox</strong> in
+              Settings to clear the local session and revoke the Matchbox
+              refresh token when possible. You can also revoke this app from
+              your Matchbox account. Unlinking Discord at Matchbox ends the
+              grant until you link again.
             </p>
           </section>
 

@@ -59,11 +59,11 @@ export function UserChip() {
           {displayAddress ? shortAddress(displayAddress) : "Account"}
         </span>
         <span className="text-[11px] font-semibold text-mute">
-          {authenticated
-            ? isConnected
-              ? networkLabel
-              : "Matchbox · connect wallet"
-            : "Sign in"}
+          {isConnected
+            ? networkLabel
+            : authenticated
+              ? "Matchbox linked"
+              : "Connect wallet"}
         </span>
       </span>
       <span className="text-mute text-[11px]" aria-hidden>

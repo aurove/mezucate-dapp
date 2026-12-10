@@ -20,7 +20,7 @@ export function ClaimRow({ claim }: { claim: ClaimItem }) {
           type="button"
           onClick={openDrawer}
           className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep"
-          title="Connect Matchbox + wallet to claim on-chain"
+          title="Connect wallet to claim on-chain"
         >
           Claim
         </button>
