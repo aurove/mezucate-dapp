@@ -65,7 +65,7 @@ cursors appear for each campaign address.
 pnpm supabase:start
 
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
-  -f mezucate/dapp/supabase/migrations/20260327120000_event_index.sql
+  -f mezucate/dapp/supabase/migrations/20260326120000_mezucate_schema.sql
 ```
 
 ## REST
@@ -110,9 +110,13 @@ Pattern used by `campaigns` ↔ `idx_campaign_created`:
 2. Add a nullable FK to the event row PK (`create_tx_hash`, `create_log_index`).
 3. Enforce **immutable when set** (trigger + `COALESCE` on upsert).
 4. Resolve reads with a left join; expose `creator` / `id20` / … from the event table.
-5. On ingest, backfill unlinked rows (`linkCampaignMetaToCreateEvent`).
+5. On ingest, **upsert a subscriber stub** (`linkCampaignMetaToCreateEvent`): insert
+   `campaigns` with empty name/description linked to the create-event PK when
+   missing; if meta already exists, only fill a null FK. Fresh databases therefore
+   get one `campaigns` row per indexed create as the frontend advances cursors.
 
-See migration `20260327130000_campaigns_link_create_event.sql` and `src/lib/storage/campaigns.ts`.
+See baseline `supabase/migrations/20260326120000_mezucate_schema.sql` and
+`src/lib/storage/campaigns.ts`.
 
 ## How to add an event
 

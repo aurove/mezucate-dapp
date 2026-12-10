@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   campaigns,
   contributionProofs,
@@ -114,8 +114,12 @@ export async function getCampaignMeta(
 }
 
 /**
- * When a CampaignCreated row is ingested, attach any unlinked meta row for
- * that campaign address. No-op if already linked or meta missing.
+ * When a CampaignCreated row is ingested, ensure the `campaigns` subscriber
+ * row exists and is linked to that create-event PK.
+ *
+ * Fresh DBs get a stub (empty name/description) so every indexed campaign is
+ * present for the frontend. Existing meta keeps its name/description; the
+ * create-event FK is filled once via COALESCE (immutable thereafter).
  */
 export async function linkCampaignMetaToCreateEvent(input: {
   chainId: number;
@@ -126,22 +130,60 @@ export async function linkCampaignMetaToCreateEvent(input: {
   requireDatabase();
   const address = storageAddressKey(input.campaign);
   const txHash = input.txHash.toLowerCase();
-  const updated = await db
-    .update(campaigns)
-    .set({
+  const now = new Date();
+
+  const [row] = await db
+    .insert(campaigns)
+    .values({
+      chainId: input.chainId,
+      address,
+      name: "",
+      description: "",
+      marketKey: null,
       createTxHash: txHash,
       createLogIndex: input.logIndex,
-      updatedAt: new Date(),
+      createdAt: now,
+      updatedAt: now,
     })
-    .where(
-      and(
-        eq(campaigns.chainId, input.chainId),
-        eq(campaigns.address, address),
-        isNull(campaigns.createTxHash),
-      ),
-    )
+    .onConflictDoUpdate({
+      target: [campaigns.chainId, campaigns.address],
+      set: {
+        createTxHash: sql`coalesce(${campaigns.createTxHash}, ${txHash})`,
+        createLogIndex: sql`coalesce(${campaigns.createLogIndex}, ${input.logIndex})`,
+        updatedAt: now,
+      },
+    })
     .returning({ address: campaigns.address });
-  return updated.length > 0;
+
+  return Boolean(row);
+}
+
+/**
+ * Backfill subscriber stubs for every indexed CampaignCreated row that is
+ * missing a `campaigns` row (or still unlinked). Safe to re-run.
+ */
+export async function ensureCampaignsSubscribedToCreateEvents(
+  chainId?: number,
+): Promise<number> {
+  requireDatabase();
+  const createdRows = chainId
+    ? await db
+        .select()
+        .from(idxCampaignCreated)
+        .where(eq(idxCampaignCreated.chainId, chainId))
+    : await db.select().from(idxCampaignCreated);
+
+  let touched = 0;
+  for (const row of createdRows) {
+    const ok = await linkCampaignMetaToCreateEvent({
+      chainId: row.chainId,
+      campaign: row.campaign,
+      txHash: row.txHash,
+      logIndex: row.logIndex,
+    });
+    if (ok) touched += 1;
+  }
+  return touched;
 }
 
 /**

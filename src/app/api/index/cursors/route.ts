@@ -3,6 +3,7 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { listCursorsForChain } from "@/lib/index/cursors";
 import { INDEX_ALLOWED_CHAIN_IDS } from "@/lib/index/types";
 import { indexRowCounts } from "@/lib/index/query";
+import { ensureCampaignsSubscribedToCreateEvents } from "@/lib/storage/campaigns";
 import { getAppChain } from "@/lib/web3/chains";
 
 function parseChainId(raw: string | null): number {
@@ -29,6 +30,8 @@ export async function GET(request: Request) {
       new URL(request.url).searchParams.get("chainId"),
     );
     const { cursors } = await listCursorsForChain(chainId);
+    // Heal subscriber stubs for creates ingested before stub-on-ingest existed.
+    await ensureCampaignsSubscribedToCreateEvents(chainId).catch(() => 0);
     const counts = await indexRowCounts(chainId);
     return NextResponse.json({ configured: true, chainId, cursors, counts });
   } catch (error) {
