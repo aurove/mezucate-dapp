@@ -22,8 +22,13 @@ import {
   ensureYieldAllocatedIndexed,
   fetchIndexedEventRows,
 } from "@/lib/index/client";
+import { fetchCampaignMeta } from "@/lib/storage/client";
 import { getLogsChunked } from "./getLogsChunked";
-import { readCampaignLocalMeta } from "./meta";
+import {
+  readCampaignLocalMeta,
+  type CampaignLocalMeta,
+  writeCampaignLocalMeta,
+} from "./meta";
 import type {
   AllocationEvent,
   CampaignDetail,
@@ -56,8 +61,34 @@ function marketForId20(id20: Address) {
     : { key: null as string | null, label: "Id20 market" };
 }
 
+async function resolveCampaignMeta(
+  chainId: number,
+  address: Address,
+  fallbackMarketKey: string | null,
+): Promise<CampaignLocalMeta | null> {
+  const local = readCampaignLocalMeta(address);
+  try {
+    const { configured, campaign } = await fetchCampaignMeta(address, chainId);
+    if (!configured || !campaign) return local;
+    const name = campaign.name?.trim() ?? "";
+    if (!name) return local;
+    const meta: CampaignLocalMeta = {
+      name,
+      description: campaign.description?.trim() ?? "",
+      market: campaign.marketKey ?? fallbackMarketKey ?? local?.market ?? "",
+      createdAt: local?.createdAt ?? Date.now(),
+      txHash: campaign.createdTxHash ?? local?.txHash ?? null,
+    };
+    writeCampaignLocalMeta(address, meta);
+    return meta;
+  } catch {
+    return local;
+  }
+}
+
 async function enrichSummaries(
   publicClient: PublicClient,
+  chainId: number,
   rows: Omit<
     CampaignSummary,
     | "totalPrincipal"
@@ -88,10 +119,18 @@ async function enrichSummaries(
     },
   ]);
 
-  const results = await publicClient.multicall({
-    contracts,
-    allowFailure: true,
-  });
+  const [results, metas] = await Promise.all([
+    publicClient.multicall({
+      contracts,
+      allowFailure: true,
+    }),
+    Promise.all(
+      rows.map(async (row) => {
+        const market = marketForId20(row.id20);
+        return resolveCampaignMeta(chainId, row.address, market.key);
+      }),
+    ),
+  ]);
 
   return rows.map((row, i) => {
     const base = i * 3;
@@ -108,6 +147,7 @@ async function enrichSummaries(
         ? (results[base + 2].result as bigint)
         : BigInt(0);
     const market = marketForId20(row.id20);
+    const meta = metas[i];
 
     return {
       ...row,
@@ -115,8 +155,8 @@ async function enrichSummaries(
       allocatedYield,
       unallocatedYield,
       marketLabel: market.label,
-      marketKey: market.key,
-      meta: readCampaignLocalMeta(row.address),
+      marketKey: meta?.market || market.key,
+      meta,
     } satisfies CampaignSummary;
   });
 }
@@ -225,8 +265,9 @@ export async function fetchCampaignSummaries(
     chainId,
     opts?.creator,
   );
-  if (fromIndex) {
-    return enrichSummaries(publicClient, fromIndex);
+  // null = index unavailable → RPC fallback. [] is a successful empty index.
+  if (fromIndex != null) {
+    return enrichSummaries(publicClient, chainId, fromIndex);
   }
 
   const factory = getContractAddress(chainId, "CampaignFactory");
@@ -242,6 +283,7 @@ export async function fetchCampaignSummaries(
 
   return enrichSummaries(
     publicClient,
+    chainId,
     parseCreatedLogs(logs as CreatedLog[], opts?.creator),
   );
 }
@@ -302,7 +344,7 @@ export async function fetchSponsorPositions(
     campaign,
     sponsor,
   );
-  if (fromIndex) {
+  if (fromIndex != null) {
     tokenIds = fromIndex;
   } else {
     const logs = await getLogsChunked(publicClient, {
@@ -516,7 +558,7 @@ export async function fetchCampaignDetail(
     accruedYield: accruedYield as bigint,
     marketLabel: market.label,
     marketKey: market.key,
-    meta: readCampaignLocalMeta(address),
+    meta: await resolveCampaignMeta(chainId, address, market.key),
     id20Symbol: String(symbolResult),
     id20Decimals: Number(decimalsResult),
     viewerShareOf,
@@ -562,7 +604,7 @@ async function resolveShareCandidatesFromIndex(
     const partial = unique
       .map((addr) => byAddr.get(addr))
       .filter((c): c is NonNullable<typeof c> => c != null);
-    return enrichSummaries(publicClient, partial);
+    return enrichSummaries(publicClient, chainId, partial);
   } catch {
     return null;
   }
@@ -658,7 +700,7 @@ export async function fetchCampaignsSponsoredBy(
     chainId,
     sponsor,
   );
-  if (fromIndex) {
+  if (fromIndex != null) {
     tokenIds = fromIndex;
   } else {
     const logs = await getLogsChunked(publicClient, {
@@ -797,7 +839,7 @@ export async function fetchCampaignsSponsoredBy(
     });
   }
 
-  const summaries = await enrichSummaries(publicClient, baseRows);
+  const summaries = await enrichSummaries(publicClient, chainId, baseRows);
   const summaryByVault = new Map(
     summaries.map((s) => [s.address.toLowerCase(), s]),
   );

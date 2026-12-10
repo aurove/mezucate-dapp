@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useChainId, usePublicClient } from "wagmi";
+import { usePublicClient } from "wagmi";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import {
   campaignDisplayName,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/campaigns";
 import { formatUsd, sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { DISCOVER_FILTERS } from "@/lib/app/mock-data";
+import { getAppChain } from "@/lib/web3/chains";
 import { CampaignCard } from "./CampaignCard";
 
 function filterCampaigns(
@@ -53,8 +54,9 @@ function filterCampaigns(
 export function DiscoverFilters() {
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<string>(DISCOVER_FILTERS[0]);
-  const chainId = useChainId();
-  const publicClient = usePublicClient();
+  const appChain = getAppChain();
+  const chainId = appChain.id;
+  const publicClient = usePublicClient({ chainId });
   const pricesQuery = useSpotPrices();
 
   const listQuery = useQuery({
