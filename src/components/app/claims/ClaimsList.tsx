@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
@@ -37,15 +38,24 @@ export function ClaimsList() {
   const { openDrawer } = useUserDrawer();
   const queryClient = useQueryClient();
   const pricesQuery = useSpotPrices();
+  const [cashOutRunning, setCashOutRunning] = useState(false);
+
+  const claimsAccount = address ? getAddress(address) : undefined;
+  const claimsQueryKey = useMemo(
+    () => ["campaigns-claims", chainId, claimsAccount] as const,
+    [claimsAccount, chainId],
+  );
 
   const query = useQuery({
-    queryKey: ["campaigns-claims", chainId, address],
-    enabled: Boolean(address && publicClient),
+    queryKey: claimsQueryKey,
+    enabled: Boolean(claimsAccount && publicClient),
     queryFn: async () => {
-      if (!address || !publicClient) return [];
-      return fetchCampaignsWithShareFor(publicClient, chainId, address);
+      if (!claimsAccount || !publicClient) return [];
+      return fetchCampaignsWithShareFor(publicClient, chainId, claimsAccount);
     },
-    staleTime: 15_000,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   const rows = query.data ?? [];
@@ -54,6 +64,21 @@ export function ClaimsList() {
     pricesQuery.data,
   );
   const cashOutMarkets = useMemo(() => cashOutMarketSummary(rows), [rows]);
+
+  const refreshClaims = useCallback(async () => {
+    if (!claimsAccount || !publicClient) {
+      await queryClient.invalidateQueries({ queryKey: ["campaigns-claims"] });
+      return;
+    }
+    // Prefer a live shareOf read over a stale cache entry left after claim.
+    const fresh = await fetchCampaignsWithShareFor(
+      publicClient,
+      chainId,
+      claimsAccount,
+    );
+    queryClient.setQueryData(claimsQueryKey, fresh);
+    await queryClient.invalidateQueries({ queryKey: ["campaigns-claims"] });
+  }, [claimsAccount, chainId, claimsQueryKey, publicClient, queryClient]);
 
   const cashOutSteps = useMemo((): TxStep[] => {
     if (!address || rows.length === 0) return [];
@@ -81,20 +106,45 @@ export function ClaimsList() {
       });
     });
 
+    const beginCashOut: TxStep = {
+      type: "custom",
+      key: "begin-cashout",
+      label: "Start cash-out",
+      run: async () => {
+        setCashOutRunning(true);
+        return { skipped: true };
+      },
+    };
+
+    const syncAfterClaim: TxStep = {
+      type: "custom",
+      key: "sync-claims-after-claim",
+      label: "Sync claimable balances",
+      displayLabelBtn: true,
+      run: async (ctx) => {
+        const fresh = await fetchCampaignsWithShareFor(
+          ctx.publicClient,
+          ctx.chainId,
+          ctx.account,
+        );
+        ctx.queryClient.setQueryData(
+          ["campaigns-claims", ctx.chainId, getAddress(ctx.account)],
+          fresh,
+        );
+        return { skipped: false };
+      },
+    };
+
     const swapSteps = buildCashOutToMusdSteps({
       rows,
       prices: pricesQuery.data,
       slippageBps: CASH_OUT_SLIPPAGE_BPS,
     });
 
-    return [...claimSteps, ...swapSteps];
+    return [beginCashOut, ...claimSteps, syncAfterClaim, ...swapSteps];
   }, [address, rows, pricesQuery.data]);
 
-  const refreshClaims = () => {
-    void queryClient.invalidateQueries({
-      queryKey: ["campaigns-claims", chainId, address],
-    });
-  };
+  const showCashOutPanel = rows.length > 0 || cashOutRunning;
 
   if (!isConnected) {
     return (
@@ -145,13 +195,13 @@ export function ClaimsList() {
         />
       </section>
 
-      {query.isLoading ? (
+      {query.isLoading && !cashOutRunning ? (
         <Panel title="Ready to cash out">
           <p className="m-0 px-5 py-8 text-sm text-mute">
             Scanning campaigns for your share…
           </p>
         </Panel>
-      ) : rows.length === 0 ? (
+      ) : !showCashOutPanel ? (
         <EmptyState
           eyebrow="Claims"
           title="Nothing to cash out"
@@ -170,46 +220,70 @@ export function ClaimsList() {
             </p>
             <TransactionFlowButton
               steps={cashOutSteps}
-              disabled={pricesQuery.isLoading && !pricesQuery.data}
-              onComplete={refreshClaims}
+              disabled={
+                (pricesQuery.isLoading && !pricesQuery.data) ||
+                rows.length === 0
+              }
+              onComplete={() => {
+                void (async () => {
+                  await refreshClaims();
+                  setCashOutRunning(false);
+                })();
+              }}
+              onError={() => {
+                void (async () => {
+                  await refreshClaims();
+                  setCashOutRunning(false);
+                })();
+              }}
             >
-              {rows.length === 1
-                ? "Cash out 1 campaign"
-                : `Cash out all (${rows.length})`}
+              {rows.length === 0
+                ? "Cash out"
+                : rows.length === 1
+                  ? "Cash out 1 campaign"
+                  : `Cash out all (${rows.length})`}
             </TransactionFlowButton>
           </div>
 
           <Panel title="Ready to cash out">
-            {rows.map((row) => {
-              const title = campaignDisplayName({
-                address: row.address,
-                metaName: row.meta?.name,
-              });
-              return (
-                <div
-                  key={row.address}
-                  className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr] gap-3 sm:gap-4 items-center px-5 py-4 border-b border-forest/10 last:border-b-0"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      href={`/app/campaigns/${row.address}`}
-                      className="m-0 text-sm font-bold text-forest hover:underline"
-                    >
-                      {title}
-                    </Link>
-                    <p className="m-0 mt-1 text-xs text-mute">
-                      {row.marketLabel} · {shortAddress(row.address)}
-                    </p>
+            {rows.length === 0 ? (
+              <p className="m-0 px-5 py-6 text-sm text-mute">
+                {cashOutRunning
+                  ? "Claims cleared on-chain. Finishing cash-out…"
+                  : "No claimable share left."}
+              </p>
+            ) : (
+              rows.map((row) => {
+                const title = campaignDisplayName({
+                  address: row.address,
+                  metaName: row.meta?.name,
+                });
+                return (
+                  <div
+                    key={row.address}
+                    className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr] gap-3 sm:gap-4 items-center px-5 py-4 border-b border-forest/10 last:border-b-0"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        href={`/app/campaigns/${row.address}`}
+                        className="m-0 text-sm font-bold text-forest hover:underline"
+                      >
+                        {title}
+                      </Link>
+                      <p className="m-0 mt-1 text-xs text-mute">
+                        {row.marketLabel} · {shortAddress(row.address)}
+                      </p>
+                    </div>
+                    <StatusPill status="Claimable" />
+                    <UsdAmount
+                      amount={row.shareOf}
+                      marketKey={row.marketKey}
+                      layout="stack"
+                    />
                   </div>
-                  <StatusPill status="Claimable" />
-                  <UsdAmount
-                    amount={row.shareOf}
-                    marketKey={row.marketKey}
-                    layout="stack"
-                  />
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </Panel>
         </>
       )}
