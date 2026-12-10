@@ -62,6 +62,7 @@ const audiences = [
       "Let community help fund growth",
     ],
     cta: "Launch a campaign",
+    href: "/app/campaigns/new",
     tone: "forest" as const,
   },
   {
@@ -74,6 +75,7 @@ const audiences = [
       "Strengthen the Mezo ecosystem",
     ],
     cta: "Support a campaign",
+    href: "/app/discover",
     tone: "cream" as const,
   },
   {
@@ -86,6 +88,7 @@ const audiences = [
       "Claim Id20 rewards · cash out to MUSD",
     ],
     cta: "Explore campaigns",
+    href: "/app/discover",
     tone: "sage" as const,
   },
 ];
@@ -113,7 +116,7 @@ export function LandingPage() {
           talking — funded by yield, not by burning principal.
         </p>
         <div className="mt-6 md:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-          <Button href="#ideas">Explore campaigns</Button>
+          <Button href="/app/discover">Explore campaigns</Button>
           <Button href="#how" variant="ghost">
             See how it works
           </Button>
@@ -260,7 +263,7 @@ export function LandingPage() {
               ))}
             </ul>
             <Link
-              href="#how"
+              href={a.href}
               className="mt-auto pt-7 text-[13px] font-bold inline-flex items-center gap-2"
             >
               {a.cta} <span aria-hidden>→</span>
@@ -315,7 +318,7 @@ export function LandingPage() {
           Discover. Contribute. Get rewarded.
         </h2>
         <div className="mt-8 md:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-          <Button href="#ideas">Explore campaigns</Button>
+          <Button href="/app/discover">Explore campaigns</Button>
           <AuthCta variant="sage" />
         </div>
       </section>
