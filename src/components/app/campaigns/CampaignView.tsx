@@ -14,6 +14,7 @@ import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
 import { StatusPill } from "@/components/app/ui/StatusPill";
+import { UnverifiedBadge } from "@/components/app/ui/UnverifiedBadge";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
   campaignAbi,
@@ -468,6 +469,7 @@ export function CampaignView({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <StatusPill status={status} />
+              <UnverifiedBadge />
               {isCreator ? <RoleBadge label="You · creator" /> : null}
               {isSponsor ? <RoleBadge label="You · sponsor" /> : null}
               {isContributor ? <RoleBadge label="You · claimable" /> : null}
@@ -503,7 +505,13 @@ export function CampaignView({
               </div>
               <div>
                 <dt className="inline text-tan">Creator </dt>
-                <dd className="inline m-0">{shortAddress(detail.creator)}</dd>
+                <dd className="inline m-0">
+                  {shortAddress(detail.creator)}
+                  <span className="text-mute">
+                    {" "}
+                    · campaign creator ≠ endorsed project identity
+                  </span>
+                </dd>
               </div>
               <div>
                 <dt className="inline text-tan">Id20 </dt>

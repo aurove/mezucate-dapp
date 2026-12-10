@@ -6,6 +6,7 @@ import {
 } from "@/lib/campaigns";
 import { shortAddress } from "@/lib/web3/format";
 import { StatusPill } from "./StatusPill";
+import { UnverifiedBadge } from "./UnverifiedBadge";
 import { UsdAmount } from "./UsdAmount";
 
 export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
@@ -18,7 +19,10 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
   return (
     <article className="flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-2xl border border-forest/10 bg-white p-5">
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <StatusPill status={status} />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <StatusPill status={status} />
+          <UnverifiedBadge />
+        </div>
         <span className="shrink-0 font-mono text-[11px] text-mute">
           {campaign.maxRecipients} seats
         </span>
@@ -29,6 +33,9 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
       <p className="m-0 flex-1 text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
         {campaign.meta?.description?.trim() ||
           `${campaign.marketLabel} · creator ${shortAddress(campaign.creator)}`}
+      </p>
+      <p className="m-0 font-mono text-[11px] text-mute">
+        Creator {shortAddress(campaign.creator)} · not an endorsed project identity
       </p>
       <div className="flex min-w-0 flex-col gap-2 border-t border-forest/10 pt-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="grid min-w-0 grid-cols-2 gap-3">
