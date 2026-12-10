@@ -10,7 +10,7 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 | Schema | `src/lib/db/schema.ts` |
 | Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
 | Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
-| SQL migration | `supabase/migrations/20260326120000_campaign_storage.sql` |
+| SQL migration | `supabase/migrations/20260326120000_mezucate_schema.sql` (single baseline) |
 | APIs | `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
 
 ## Tables
@@ -42,10 +42,10 @@ Writes require a wallet `personal_sign` over a canonical message (`src/lib/stora
 
 1. From aurove root: `pnpm supabase:start` (Docker required)
 2. Copy Postgres URL into `mezucate/dapp/.env.local` as `DATABASE_URL`
-3. Apply migration:
+3. Apply the baseline migration:
 
 ```bash
-psql "$DATABASE_URL" -f supabase/migrations/20260326120000_campaign_storage.sql
+psql "$DATABASE_URL" -f supabase/migrations/20260326120000_mezucate_schema.sql
 ```
 
 Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline.
@@ -54,5 +54,4 @@ Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, 
 
 On-chain event indexing (shared cursors + wide projected tables) is documented in
 [`event-index.md`](./event-index.md). Auth model **#1** is open ingest with
-validation. Apply `supabase/migrations/20260327120000_event_index.sql` after the
-campaign storage migration.
+validation. The baseline migration includes `scan_cursors` and the `idx_*` tables.
