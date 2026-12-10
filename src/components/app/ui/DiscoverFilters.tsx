@@ -8,10 +8,10 @@ import {
   campaignDisplayName,
   campaignStatusFromFunds,
   fetchCampaignSummaries,
-  formatId20Amount,
   formatRpcError,
   type CampaignSummary,
 } from "@/lib/campaigns";
+import { formatUsd, sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { DISCOVER_FILTERS } from "@/lib/app/mock-data";
 import { CampaignCard } from "./CampaignCard";
 
@@ -55,6 +55,7 @@ export function DiscoverFilters() {
   const [chip, setChip] = useState<string>(DISCOVER_FILTERS[0]);
   const chainId = useChainId();
   const publicClient = usePublicClient();
+  const pricesQuery = useSpotPrices();
 
   const listQuery = useQuery({
     queryKey: ["campaigns-discover", chainId],
@@ -69,6 +70,14 @@ export function DiscoverFilters() {
   const results = useMemo(
     () => filterCampaigns(listQuery.data ?? [], query, chip),
     [listQuery.data, query, chip],
+  );
+
+  const poolsUsd = sumAmountUsd(
+    (listQuery.data ?? []).map((c) => ({
+      amount: c.totalPrincipal,
+      marketKey: c.marketKey,
+    })),
+    pricesQuery.data,
   );
 
   return (
@@ -133,13 +142,7 @@ export function DiscoverFilters() {
       {listQuery.data && listQuery.data.length > 0 ? (
         <p className="m-0 font-mono text-[11px] text-mute">
           Showing {results.length} of {listQuery.data.length} · pools{" "}
-          {formatId20Amount(
-            listQuery.data.reduce(
-              (s, c) => s + c.totalPrincipal,
-              BigInt(0),
-            ),
-          )}{" "}
-          principal
+          {formatUsd(poolsUsd)} principal
         </p>
       ) : null}
     </div>

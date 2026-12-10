@@ -35,6 +35,7 @@ import {
 import { fetchCampaignMeta } from "@/lib/storage/client";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
+import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import { CampaignSideDrawer } from "./CampaignSideDrawer";
 import { ContributionPanel } from "./ContributionPanel";
 
@@ -228,14 +229,16 @@ function SponsorPanel({
             </TransactionFlowButton>
           )}
         </div>
-        <p className="m-0 font-mono text-xs text-mute">
-          Wallet balance{" "}
-          {formatId20Amount(
-            detail.viewerId20Balance,
-            detail.id20Decimals,
-          )}{" "}
-          {detail.id20Symbol}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-2 font-mono text-xs text-mute">
+          <span>Wallet balance</span>
+          <UsdAmount
+            amount={detail.viewerId20Balance}
+            decimals={detail.id20Decimals}
+            marketKey={detail.marketKey}
+            symbol={detail.id20Symbol}
+            layout="inline"
+          />
+        </div>
 
         <div className="border-t border-forest/10 pt-4">
           <p className="mono-label text-tan m-0 mb-3">Your positions</p>
@@ -273,10 +276,13 @@ function SponsorPanel({
                       <span className="font-semibold text-forest">
                         Position #{key}
                       </span>
-                      <span className="font-mono text-xs text-mute">
-                        {formatId20Amount(pos.amount, detail.id20Decimals)}{" "}
-                        {detail.id20Symbol}
-                      </span>
+                      <UsdAmount
+                        amount={pos.amount}
+                        decimals={detail.id20Decimals}
+                        marketKey={detail.marketKey}
+                        symbol={detail.id20Symbol}
+                        layout="inline"
+                      />
                     </div>
                     <div className="flex flex-wrap gap-2 items-center">
                       <input
@@ -404,13 +410,15 @@ function CreatorPanel({
           >
             Pull gauge rewards
           </TransactionFlowButton>
-          <span className="self-center font-mono text-xs text-mute">
-            Unallocated{" "}
-            {formatId20Amount(
-              detail.unallocatedYield,
-              detail.id20Decimals,
-            )}{" "}
-            {detail.id20Symbol}
+          <span className="self-center flex flex-wrap items-baseline gap-1.5 font-mono text-xs text-mute">
+            <span>Unallocated</span>
+            <UsdAmount
+              amount={detail.unallocatedYield}
+              decimals={detail.id20Decimals}
+              marketKey={detail.marketKey}
+              symbol={detail.id20Symbol}
+              layout="inline"
+            />
           </span>
         </div>
 
@@ -723,31 +731,54 @@ export function CampaignView({
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppStat
           label="Principal"
-          value={formatId20Amount(
-            detail.totalPrincipal,
-            detail.id20Decimals,
-          )}
-          meta={`${detail.id20Symbol} · sponsors`}
+          value={
+            <UsdAmount
+              amount={detail.totalPrincipal}
+              decimals={detail.id20Decimals}
+              marketKey={detail.marketKey}
+              symbol={detail.id20Symbol}
+              layout="stat"
+            />
+          }
+          meta="Sponsors · USD"
         />
         <AppStat
           label="Unallocated yield"
-          value={formatId20Amount(
-            detail.unallocatedYield,
-            detail.id20Decimals,
-          )}
+          value={
+            <UsdAmount
+              amount={detail.unallocatedYield}
+              decimals={detail.id20Decimals}
+              marketKey={detail.marketKey}
+              symbol={detail.id20Symbol}
+              layout="stat"
+            />
+          }
           meta="Ready to allocate"
         />
         <AppStat
           label="Allocated"
-          value={formatId20Amount(
-            detail.allocatedYield,
-            detail.id20Decimals,
-          )}
+          value={
+            <UsdAmount
+              amount={detail.allocatedYield}
+              decimals={detail.id20Decimals}
+              marketKey={detail.marketKey}
+              symbol={detail.id20Symbol}
+              layout="stat"
+            />
+          }
           meta="Awaiting claims"
         />
         <AppStat
           label="Accrued yield"
-          value={formatId20Amount(detail.accruedYield, detail.id20Decimals)}
+          value={
+            <UsdAmount
+              amount={detail.accruedYield}
+              decimals={detail.id20Decimals}
+              marketKey={detail.marketKey}
+              symbol={detail.id20Symbol}
+              layout="stat"
+            />
+          }
           meta="Balance above principal"
         />
       </section>
@@ -771,10 +802,13 @@ export function CampaignView({
                   <span className="font-mono text-xs text-mute">
                     {shortAddress(ev.recipient)}
                   </span>
-                  <span className="font-mono text-xs text-forest">
-                    {formatId20Amount(ev.amount, detail.id20Decimals)}{" "}
-                    {detail.id20Symbol}
-                  </span>
+                  <UsdAmount
+                    amount={ev.amount}
+                    decimals={detail.id20Decimals}
+                    marketKey={detail.marketKey}
+                    symbol={detail.id20Symbol}
+                    layout="inline"
+                  />
                   {txUrl ? (
                     <a
                       href={txUrl}

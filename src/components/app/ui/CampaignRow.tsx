@@ -2,11 +2,11 @@ import Link from "next/link";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
-  formatId20Amount,
   type CampaignSummary,
 } from "@/lib/campaigns";
 import { shortAddress } from "@/lib/web3/format";
 import { StatusPill } from "./StatusPill";
+import { UsdAmount } from "./UsdAmount";
 
 export function CampaignRow({ campaign }: { campaign: CampaignSummary }) {
   const title = campaignDisplayName({
@@ -29,10 +29,24 @@ export function CampaignRow({ campaign }: { campaign: CampaignSummary }) {
       <div className="min-w-0">
         <StatusPill status={status} />
       </div>
-      <span className="min-w-0 font-mono text-xs text-mute break-words [overflow-wrap:anywhere]">
-        {formatId20Amount(campaign.unallocatedYield)} unalloc ·{" "}
-        {formatId20Amount(campaign.totalPrincipal)} principal
-      </span>
+      <div className="min-w-0 flex flex-col gap-1.5">
+        <div className="min-w-0">
+          <span className="mono-label text-tan mr-1">Unalloc</span>
+          <UsdAmount
+            amount={campaign.unallocatedYield}
+            marketKey={campaign.marketKey}
+            layout="inline"
+          />
+        </div>
+        <div className="min-w-0">
+          <span className="mono-label text-tan mr-1">Principal</span>
+          <UsdAmount
+            amount={campaign.totalPrincipal}
+            marketKey={campaign.marketKey}
+            layout="inline"
+          />
+        </div>
+      </div>
       <span className="min-w-0 font-mono text-xs text-mute break-words">
         {campaign.maxRecipients} seats
       </span>

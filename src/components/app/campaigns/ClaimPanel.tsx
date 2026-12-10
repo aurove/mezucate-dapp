@@ -5,11 +5,8 @@ import { getAddress, isAddress } from "viem";
 import { useAccount } from "wagmi";
 import { Panel } from "@/components/app/ui/Panel";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
-import {
-  campaignAbi,
-  formatId20Amount,
-  type CampaignDetail,
-} from "@/lib/campaigns";
+import { UsdAmount } from "@/components/app/ui/UsdAmount";
+import { campaignAbi, type CampaignDetail } from "@/lib/campaigns";
 import {
   TransactionFlowButton,
   makeAddressWriteStep,
@@ -60,12 +57,15 @@ export function ClaimPanel({
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Anyone can call claim for a recipient; Id20 always goes to that
-          address. Your current share:{" "}
-          <span className="font-mono text-forest font-semibold">
-            {formatId20Amount(detail.viewerShareOf, detail.id20Decimals)}{" "}
-            {detail.id20Symbol}
-          </span>
+          address. Your current share:
         </p>
+        <UsdAmount
+          amount={detail.viewerShareOf}
+          decimals={detail.id20Decimals}
+          marketKey={detail.marketKey}
+          symbol={detail.id20Symbol}
+          layout="inline"
+        />
         <label className="flex flex-col gap-1.5">
           <span className="mono-label text-tan">
             Claim for (defaults to connected wallet)

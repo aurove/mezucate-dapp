@@ -9,15 +9,16 @@ import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
 import { StatusPill } from "@/components/app/ui/StatusPill";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
+import { UsdAmount, UsdTotal } from "@/components/app/ui/UsdAmount";
 import {
   CLAIM_MULTICALL_BATCH_SIZE,
   campaignDisplayName,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
   fetchCampaignsWithShareFor,
-  formatId20Amount,
   multicall3Abi,
 } from "@/lib/campaigns";
+import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import {
   TransactionFlowButton,
   makeAddressWriteStep,
@@ -32,6 +33,7 @@ export function ClaimsList() {
   const publicClient = usePublicClient();
   const { openDrawer } = useUserDrawer();
   const queryClient = useQueryClient();
+  const pricesQuery = useSpotPrices();
 
   const query = useQuery({
     queryKey: ["campaigns-claims", chainId, address],
@@ -44,7 +46,10 @@ export function ClaimsList() {
   });
 
   const rows = query.data ?? [];
-  const total = rows.reduce((s, r) => s + r.shareOf, BigInt(0));
+  const totalUsd = sumAmountUsd(
+    rows.map((r) => ({ amount: r.shareOf, marketKey: r.marketKey })),
+    pricesQuery.data,
+  );
 
   const claimAllSteps = useMemo((): TxStep[] => {
     if (!address || rows.length === 0) return [];
@@ -103,11 +108,13 @@ export function ClaimsList() {
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppStat
           label="Claimable now"
-          value={formatId20Amount(total)}
+          value={
+            <UsdTotal value={totalUsd} loading={pricesQuery.isLoading} />
+          }
           meta={
             query.isFetching
               ? "Loading…"
-              : `Across ${rows.length} campaign${rows.length === 1 ? "" : "s"}`
+              : `USD across ${rows.length} campaign${rows.length === 1 ? "" : "s"}`
           }
         />
         <AppStat
@@ -177,9 +184,11 @@ export function ClaimsList() {
                     </p>
                   </div>
                   <StatusPill status="Claimable" />
-                  <span className="font-mono text-xs text-mute">
-                    {formatId20Amount(row.shareOf)}
-                  </span>
+                  <UsdAmount
+                    amount={row.shareOf}
+                    marketKey={row.marketKey}
+                    layout="stack"
+                  />
                 </div>
               );
             })}

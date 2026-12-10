@@ -2,11 +2,11 @@ import Link from "next/link";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
-  formatId20Amount,
   type CampaignSummary,
 } from "@/lib/campaigns";
 import { shortAddress } from "@/lib/web3/format";
 import { StatusPill } from "./StatusPill";
+import { UsdAmount } from "./UsdAmount";
 
 export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
   const title = campaignDisplayName({
@@ -30,11 +30,25 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
         {campaign.meta?.description?.trim() ||
           `${campaign.marketLabel} · creator ${shortAddress(campaign.creator)}`}
       </p>
-      <div className="flex min-w-0 items-center justify-between gap-2 border-t border-forest/10 pt-2">
-        <span className="min-w-0 font-mono text-xs font-medium text-forest break-words [overflow-wrap:anywhere]">
-          {formatId20Amount(campaign.unallocatedYield)} unalloc ·{" "}
-          {formatId20Amount(campaign.totalPrincipal)} principal
-        </span>
+      <div className="flex min-w-0 flex-col gap-2 border-t border-forest/10 pt-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="grid min-w-0 grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <p className="mono-label text-tan m-0 mb-1">Unalloc</p>
+            <UsdAmount
+              amount={campaign.unallocatedYield}
+              marketKey={campaign.marketKey}
+              layout="stack"
+            />
+          </div>
+          <div className="min-w-0">
+            <p className="mono-label text-tan m-0 mb-1">Principal</p>
+            <UsdAmount
+              amount={campaign.totalPrincipal}
+              marketKey={campaign.marketKey}
+              layout="stack"
+            />
+          </div>
+        </div>
         <Link
           href={`/app/campaigns/${campaign.address}`}
           className="text-sm font-bold text-forest hover:underline underline-offset-2"

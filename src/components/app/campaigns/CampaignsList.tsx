@@ -5,12 +5,13 @@ import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { Panel } from "@/components/app/ui/Panel";
+import { UsdTotal } from "@/components/app/ui/UsdAmount";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
   fetchCampaignsCreatedBy,
-  formatId20Amount,
   formatRpcError,
 } from "@/lib/campaigns";
+import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { getAppChain } from "@/lib/web3/chains";
 import { CreatedCampaignRow } from "./CreatedCampaignRow";
 
@@ -21,6 +22,7 @@ export function CampaignsList() {
   const { openDrawer } = useUserDrawer();
   const appChain = getAppChain();
   const onWrongNetwork = isConnected && chainId !== appChain.id;
+  const pricesQuery = useSpotPrices();
 
   const query = useQuery({
     queryKey: ["campaigns-created-by", chainId, address],
@@ -34,14 +36,26 @@ export function CampaignsList() {
   });
 
   const campaigns = query.data ?? [];
-  const unallocTotal = campaigns.reduce(
-    (sum, c) => sum + c.unallocatedYield,
-    BigInt(0),
-  );
-  const principalTotal = campaigns.reduce(
-    (sum, c) => sum + c.totalPrincipal,
-    BigInt(0),
-  );
+  const unallocUsd =
+    isConnected && !onWrongNetwork
+      ? sumAmountUsd(
+          campaigns.map((c) => ({
+            amount: c.unallocatedYield,
+            marketKey: c.marketKey,
+          })),
+          pricesQuery.data,
+        )
+      : null;
+  const principalUsd =
+    isConnected && !onWrongNetwork
+      ? sumAmountUsd(
+          campaigns.map((c) => ({
+            amount: c.totalPrincipal,
+            marketKey: c.marketKey,
+          })),
+          pricesQuery.data,
+        )
+      : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -64,20 +78,24 @@ export function CampaignsList() {
         <AppStat
           label="Unallocated yield"
           value={
-            isConnected && !onWrongNetwork
-              ? formatId20Amount(unallocTotal)
-              : "—"
+            isConnected && !onWrongNetwork ? (
+              <UsdTotal value={unallocUsd} loading={pricesQuery.isLoading} />
+            ) : (
+              "—"
+            )
           }
-          meta="Across your campaigns"
+          meta="USD across your campaigns"
         />
         <AppStat
           label="Total principal"
           value={
-            isConnected && !onWrongNetwork
-              ? formatId20Amount(principalTotal)
-              : "—"
+            isConnected && !onWrongNetwork ? (
+              <UsdTotal value={principalUsd} loading={pricesQuery.isLoading} />
+            ) : (
+              "—"
+            )
           }
-          meta="Sponsors can withdraw anytime"
+          meta="USD · sponsors can withdraw anytime"
         />
       </section>
 

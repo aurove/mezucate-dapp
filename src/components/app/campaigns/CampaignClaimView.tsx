@@ -6,11 +6,11 @@ import { type Address, getAddress, isAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { StatusPill } from "@/components/app/ui/StatusPill";
+import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
   fetchCampaignDetail,
-  formatId20Amount,
   formatRpcError,
 } from "@/lib/campaigns";
 import { fetchCampaignMeta } from "@/lib/storage/client";
@@ -119,12 +119,17 @@ export function CampaignClaimView({
         </h2>
         <p className="m-0 mt-2 text-sm text-mute">
           Claim allocated {detail.id20Symbol} for yourself or another recipient
-          on {shortAddress(detail.address)}. Your share:{" "}
-          <span className="font-mono font-semibold text-forest">
-            {formatId20Amount(detail.viewerShareOf, detail.id20Decimals)}{" "}
-            {detail.id20Symbol}
-          </span>
+          on {shortAddress(detail.address)}. Your share:
         </p>
+        <div className="mt-2">
+          <UsdAmount
+            amount={detail.viewerShareOf}
+            decimals={detail.id20Decimals}
+            marketKey={detail.marketKey}
+            symbol={detail.id20Symbol}
+            layout="inline"
+          />
+        </div>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
             href={campaignBack}
