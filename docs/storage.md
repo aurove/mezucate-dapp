@@ -10,8 +10,12 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 | Schema | `src/lib/db/schema.ts` |
 | Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
 | Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
-| SQL migrations | `supabase/migrations/20260326120000_mezucate_schema.sql` (baseline) + `20261210140000_matchbox_profiles.sql` |
+| SQL migrations | `supabase/migrations/*.sql` (lexicographic). Deploy runner: `scripts/migrate.mjs` → `schema_migrations` |
 | APIs | `GET /api/campaigns?chainId=` (batched list), `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
+
+## Vercel deploy migrations
+
+`pnpm run build` runs `node scripts/migrate.mjs` before `next build` (also set as `buildCommand` in `vercel.json`). On Vercel, `DATABASE_URL` must be present; the script prefers `DIRECT_URL` / `DATABASE_URL_UNPOOLED` / `POSTGRES_URL_NON_POOLING` when set (session / non-pooler). Each `*.sql` file is applied once and recorded in `schema_migrations`. Local builds without `DATABASE_URL` skip migrations.
 
 ## Tables
 
@@ -49,11 +53,13 @@ Writes require a wallet `personal_sign` over a canonical message (`src/lib/stora
 3. Apply the baseline migration:
 
 ```bash
+pnpm db:migrate:deploy
+# or:
 psql "$DATABASE_URL" -f supabase/migrations/20260326120000_mezucate_schema.sql
 psql "$DATABASE_URL" -f supabase/migrations/20261210140000_matchbox_profiles.sql
 ```
 
-Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline.
+Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline. Vercel production builds require `DATABASE_URL` so migrations run.
 
 ## Event index
 

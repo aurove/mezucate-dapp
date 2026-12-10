@@ -102,9 +102,8 @@ Shared Postgres index of interested events (`CampaignCreated`, `YieldAllocated`,
 
 ```bash
 # After pnpm supabase:start from aurove root:
-psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
-  -f supabase/migrations/20260326120000_campaign_storage.sql \
-  -f supabase/migrations/20260327120000_event_index.sql
+pnpm db:migrate:deploy
+# or: node scripts/migrate.mjs
 ```
 
 Set `DATABASE_URL` in `.env.local` (see `.env.example`). Without it, the app falls back to direct RPC `getLogs`.
@@ -114,6 +113,8 @@ Set `DATABASE_URL` in `.env.local` (see `.env.example`). Without it, the app fal
 - Team: **eldra** (`eldra-efc19f6f`)
 - Project: **mezucate**
 - Production: [https://mezucate.vercel.app](https://mezucate.vercel.app)
+
+`pnpm run build` (Vercel `buildCommand`) runs `scripts/migrate.mjs` before `next build`. Requires `DATABASE_URL` on the Vercel project (optional `DIRECT_URL` / `DATABASE_URL_UNPOOLED` for session-mode DDL). Applied files are recorded in `schema_migrations`.
 
 CLI deploy from this directory (linked via `.vercel/`):
 
