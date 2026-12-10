@@ -47,3 +47,10 @@ psql "$DATABASE_URL" -f supabase/migrations/20260326120000_campaign_storage.sql
 ```
 
 Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline.
+
+## Event index
+
+On-chain event indexing (shared cursors + wide projected tables) is documented in
+[`event-index.md`](./event-index.md). Auth model **#1** is open ingest with
+validation. Apply `supabase/migrations/20260327120000_event_index.sql` after the
+campaign storage migration.

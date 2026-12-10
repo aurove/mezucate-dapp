@@ -22,18 +22,18 @@ export function CampaignRow({ campaign }: { campaign: CampaignSummary }) {
     >
       <div className="min-w-0">
         <p className="m-0 text-sm font-bold text-forest truncate">{title}</p>
-        <p className="m-0 mt-1 text-xs text-mute">
+        <p className="m-0 mt-1 text-xs text-mute break-words">
           {campaign.marketLabel} · {shortAddress(campaign.address)}
         </p>
       </div>
-      <div>
+      <div className="min-w-0">
         <StatusPill status={status} />
       </div>
-      <span className="font-mono text-xs text-mute">
+      <span className="min-w-0 font-mono text-xs text-mute break-words [overflow-wrap:anywhere]">
         {formatId20Amount(campaign.unallocatedYield)} unalloc ·{" "}
         {formatId20Amount(campaign.totalPrincipal)} principal
       </span>
-      <span className="font-mono text-xs text-mute">
+      <span className="min-w-0 font-mono text-xs text-mute break-words">
         {campaign.maxRecipients} seats
       </span>
     </Link>

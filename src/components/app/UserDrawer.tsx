@@ -122,9 +122,10 @@ export function UserDrawer() {
         aria-hidden={!open}
         onClick={closeDrawer}
         className={[
-          "fixed inset-0 z-40 bg-forest/30 backdrop-blur-[2px] transition-opacity duration-200",
+          // opacity-0 alone does not disable backdrop-filter; apply blur only while open
+          "fixed inset-0 z-40 bg-forest/30 transition-opacity duration-200",
           open
-            ? "opacity-100 pointer-events-auto"
+            ? "opacity-100 pointer-events-auto backdrop-blur-[2px]"
             : "opacity-0 pointer-events-none",
         ].join(" ")}
       />
@@ -139,7 +140,9 @@ export function UserDrawer() {
           "fixed inset-y-0 right-0 z-50 flex w-full max-w-[360px] flex-col",
           "border-l border-forest/10 bg-cream-2 shadow-[-18px_0_40px_rgba(36,60,53,0.14)]",
           "transition-transform duration-200 ease-out",
-          open ? "translate-x-0" : "translate-x-full",
+          open
+            ? "translate-x-0 pointer-events-auto"
+            : "translate-x-full pointer-events-none",
         ].join(" ")}
       >
         <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-forest/10">

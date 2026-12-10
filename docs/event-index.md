@@ -1,0 +1,113 @@
+# Mezucate event index
+
+Frontend-driven, storage-efficient indexing of interested on-chain events into
+shared Postgres. New browser sessions **do not re-scan** history already stored;
+they only advance contiguous cursors tipward.
+
+## Auth model #1 — Open ingest with validation
+
+**This is intentional.** There is no wallet signature on ingest.
+
+| Layer | Rule |
+|-------|------|
+| Presence | `DATABASE_URL` required (`configured: false` / 503 otherwise) |
+| Chain | Allowlist: Mezo testnet `31611`, mainnet `31612` |
+| Event | `eventKey` must exist in `src/lib/index/registry.ts` |
+| Source | `sourceAddress` must be a registered scan target for that event |
+| Contiguity | `fromBlock` must equal `cursor_block + 1` (no gaps, no skip-ahead) |
+| Batch | ≤ 500 logs per POST |
+| Rows | Address/amount validation; PK upsert on `(chain_id, tx_hash, log_index)` |
+
+Suitable for local/shared team databases and controlled deploys. If the ingest
+API is exposed on the public internet, add rate limits or edge auth later —
+do not silently switch to signed ingest without updating this doc.
+
+Implementation notes live in `src/lib/index/ingest.ts`.
+
+## Storage model
+
+### `scan_cursors`
+
+One row per `(chain_id, event_key, source_address)`:
+
+- `from_block` — first interested block (factory deploy or campaign create)
+- `cursor_block` — last **contiguously** indexed block
+- `cursor_block_hash` — optional tip hash
+
+This is cheaper than storing every scanned range.
+
+### Wide projected tables
+
+| Table | Event | Typical filters |
+|-------|--------|-----------------|
+| `idx_campaign_created` | `CampaignCreated` | `creator`, `id20` |
+| `idx_yield_allocated` | `YieldAllocated` | `recipient`, `campaign` |
+| `idx_position_minted` | `PositionMinted` | `vault`+`to`, `to` |
+
+No raw `topics` / calldata blobs. Amounts are `numeric` (wei). Addresses are
+lowercase text with CHECK constraints.
+
+## Flow
+
+1. `EventIndexSync` (app shell) or a list fetch calls `GET /api/index/cursors`.
+2. Browser `eth_getLogs` only for `cursor_block+1 → latest` (chunked ≤ 10_000).
+3. `POST /api/index/ingest` upserts rows and advances the cursor.
+4. UI reads via `GET /api/index/events/[eventKey]` (or GraphQL below).
+5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
+
+`yield_allocated` is **per campaign clone**: after `campaign_created` is indexed,
+cursors appear for each campaign address.
+
+## Apply migration
+
+```bash
+# From aurove root (Docker + supabase already running):
+pnpm supabase:start
+
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -f mezucate/dapp/supabase/migrations/20260327120000_event_index.sql
+```
+
+## REST
+
+| Method | Path | Role |
+|--------|------|------|
+| GET | `/api/index/cursors?chainId=` | Shared cursors + row counts |
+| POST | `/api/index/ingest` | Auth model #1 write path |
+| GET | `/api/index/events/[eventKey]?…` | Filtered wide rows |
+
+## GraphQL (Supabase pg_graphql)
+
+Local Studio: http://127.0.0.1:54323 → API Docs → GraphQL.
+
+Example:
+
+```graphql
+{
+  idxCampaignCreatedCollection(
+    filter: { creator: { equalTo: "0x6e1126ea838da392a55d8dded9badecca5835114" } }
+    orderBy: [BLOCK_NUMBER_DESC]
+  ) {
+    edges {
+      node {
+        campaign
+        id20
+        creator
+        maxRecipients
+        blockNumber
+        txHash
+      }
+    }
+  }
+}
+```
+
+## How to add an event
+
+1. Add a wide table in `src/lib/db/schema.ts` + SQL migration under `supabase/migrations/`.
+2. Register the event in `src/lib/index/registry.ts` (`sourceKind`: `contract` or `indexed_campaigns`).
+3. Add an upsert branch in `src/lib/index/ingest.ts`.
+4. Expose filters in `src/lib/index/query.ts` / events route if the UI needs them.
+5. Optionally wire a fetch helper to prefer the index (RPC fallback remains).
+
+No change to the cursor/ingest protocol is required.

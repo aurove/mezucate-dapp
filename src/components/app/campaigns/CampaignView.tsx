@@ -22,6 +22,7 @@ import {
   erc20Abi,
   fetchCampaignDetail,
   formatId20Amount,
+  formatRpcError,
   parseId20Amount,
   type CampaignDetail,
 } from "@/lib/campaigns";
@@ -586,8 +587,8 @@ export function CampaignView({
         eyebrow="Read failed"
         title="Could not load campaign"
         body={
-          query.error instanceof Error
-            ? query.error.message
+          query.error
+            ? formatRpcError(query.error)
             : "This address may not be a Campaign clone on the current network."
         }
         actionHref={backHref}

@@ -91,6 +91,24 @@ Responsive product shell (Doop IA: Campaigns · Discover · Claims · Settings):
 
 Wallet deps: `wagmi` + `viem` + `@tanstack/react-query`. Optional `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` enables WalletConnect QR; injected browser wallet works without it. Chain via `NEXT_PUBLIC_MEZO_ENV=mainnet|testnet` (default mainnet).
 
+## Event index
+
+Shared Postgres index of interested events (`CampaignCreated`, `YieldAllocated`, `PositionMinted`). The browser scans Mezo RPC tipward from a contiguous cursor and POSTs decoded rows; new sessions reuse stored history.
+
+- **Auth model #1** — open ingest with validation (no wallet signature). Documented in [`docs/event-index.md`](docs/event-index.md) and `src/lib/index/ingest.ts`.
+- Wide tables: `idx_campaign_created`, `idx_yield_allocated`, `idx_position_minted` (+ `scan_cursors`).
+- REST: `/api/index/cursors`, `/api/index/ingest`, `/api/index/events/[eventKey]`.
+- GraphQL via local Supabase `pg_graphql` once migrations are applied.
+
+```bash
+# After pnpm supabase:start from aurove root:
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -f supabase/migrations/20260326120000_campaign_storage.sql \
+  -f supabase/migrations/20260327120000_event_index.sql
+```
+
+Set `DATABASE_URL` in `.env.local` (see `.env.example`). Without it, the app falls back to direct RPC `getLogs`.
+
 ## Deploy (Vercel)
 
 - Team: **eldra** (`eldra-efc19f6f`)

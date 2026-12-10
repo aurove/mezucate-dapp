@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   index,
   integer,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -97,7 +99,164 @@ export const contributionProofs = pgTable(
   ],
 );
 
+/**
+ * Contiguous scan tip per indexed interest.
+ * Storage-optimized vs range lists: one row advances tipward; new sessions only
+ * scan cursor_block+1 → latest. See docs/event-index.md (auth model #1).
+ */
+export const scanCursors = pgTable(
+  "scan_cursors",
+  {
+    chainId: integer("chain_id").notNull(),
+    eventKey: text("event_key").notNull(),
+    sourceAddress: text("source_address").notNull(),
+    fromBlock: bigint("from_block", { mode: "number" }).notNull(),
+    cursorBlock: bigint("cursor_block", { mode: "number" }).notNull(),
+    cursorBlockHash: text("cursor_block_hash"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.chainId, table.eventKey, table.sourceAddress],
+    }),
+    check(
+      "scan_cursors_source_lowercase",
+      sql`${table.sourceAddress} = lower(${table.sourceAddress})`,
+    ),
+    check(
+      "scan_cursors_cursor_gte_from_minus_one",
+      sql`${table.cursorBlock} >= ${table.fromBlock} - 1`,
+    ),
+  ],
+);
+
+/** Wide projection: CampaignFactory.CampaignCreated */
+export const idxCampaignCreated = pgTable(
+  "idx_campaign_created",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    campaign: text("campaign").notNull(),
+    id20: text("id20").notNull(),
+    gauge: text("gauge").notNull(),
+    creator: text("creator").notNull(),
+    maxRecipients: integer("max_recipients").notNull(),
+    salt: text("salt").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_campaign_created_creator_idx").on(table.chainId, table.creator),
+    index("idx_campaign_created_id20_idx").on(table.chainId, table.id20),
+    index("idx_campaign_created_block_idx").on(table.chainId, table.blockNumber),
+    check(
+      "idx_campaign_created_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_campaign_created_id20_lowercase",
+      sql`${table.id20} = lower(${table.id20})`,
+    ),
+    check(
+      "idx_campaign_created_gauge_lowercase",
+      sql`${table.gauge} = lower(${table.gauge})`,
+    ),
+    check(
+      "idx_campaign_created_creator_lowercase",
+      sql`${table.creator} = lower(${table.creator})`,
+    ),
+  ],
+);
+
+/** Wide projection: Campaign.YieldAllocated (source = campaign clone) */
+export const idxYieldAllocated = pgTable(
+  "idx_yield_allocated",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    campaign: text("campaign").notNull(),
+    recipient: text("recipient").notNull(),
+    amount: numeric("amount").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_yield_allocated_recipient_idx").on(
+      table.chainId,
+      table.recipient,
+    ),
+    index("idx_yield_allocated_campaign_idx").on(
+      table.chainId,
+      table.campaign,
+    ),
+    index("idx_yield_allocated_block_idx").on(table.chainId, table.blockNumber),
+    check(
+      "idx_yield_allocated_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_yield_allocated_recipient_lowercase",
+      sql`${table.recipient} = lower(${table.recipient})`,
+    ),
+  ],
+);
+
+/** Wide projection: PositionRegistry.PositionMinted */
+export const idxPositionMinted = pgTable(
+  "idx_position_minted",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    registry: text("registry").notNull(),
+    vault: text("vault").notNull(),
+    to: text("to").notNull(),
+    tokenId: numeric("token_id").notNull(),
+    amount: numeric("amount").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_position_minted_vault_to_idx").on(
+      table.chainId,
+      table.vault,
+      table.to,
+    ),
+    index("idx_position_minted_to_idx").on(table.chainId, table.to),
+    index("idx_position_minted_block_idx").on(table.chainId, table.blockNumber),
+    check(
+      "idx_position_minted_registry_lowercase",
+      sql`${table.registry} = lower(${table.registry})`,
+    ),
+    check(
+      "idx_position_minted_vault_lowercase",
+      sql`${table.vault} = lower(${table.vault})`,
+    ),
+    check(
+      "idx_position_minted_to_lowercase",
+      sql`${table.to} = lower(${table.to})`,
+    ),
+  ],
+);
+
 export type CampaignRow = typeof campaigns.$inferSelect;
 export type NewCampaignRow = typeof campaigns.$inferInsert;
 export type ContributionProofRow = typeof contributionProofs.$inferSelect;
 export type NewContributionProofRow = typeof contributionProofs.$inferInsert;
+export type ScanCursorRow = typeof scanCursors.$inferSelect;
+export type IdxCampaignCreatedRow = typeof idxCampaignCreated.$inferSelect;
+export type IdxYieldAllocatedRow = typeof idxYieldAllocated.$inferSelect;
+export type IdxPositionMintedRow = typeof idxPositionMinted.$inferSelect;

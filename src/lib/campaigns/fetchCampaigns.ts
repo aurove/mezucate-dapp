@@ -17,6 +17,12 @@ import {
   positionRegistryAbi,
   yieldAllocatedEvent,
 } from "./abi";
+import {
+  ensureContractEventsIndexed,
+  ensureYieldAllocatedIndexed,
+  fetchIndexedEventRows,
+} from "@/lib/index/client";
+import { getLogsChunked } from "./getLogsChunked";
 import { readCampaignLocalMeta } from "./meta";
 import type {
   AllocationEvent,
@@ -24,6 +30,16 @@ import type {
   CampaignSummary,
   SponsorPosition,
 } from "./types";
+
+type IndexedCreatedRow = {
+  campaign: Address;
+  id20: Address;
+  gauge: Address;
+  creator: Address;
+  maxRecipients: number;
+  blockNumber: number;
+  txHash: `0x${string}`;
+};
 
 const createdEvent = parseAbiItem(campaignCreatedEvent);
 const mintedEvent = parseAbiItem(positionMintedEvent);
@@ -151,16 +167,72 @@ function parseCreatedLogs(logs: readonly CreatedLog[], creatorFilter?: Address) 
     );
 }
 
+async function fetchCreatedRowsFromIndex(
+  publicClient: PublicClient,
+  chainId: number,
+  creator?: Address,
+): Promise<
+  | {
+      address: Address;
+      creator: Address;
+      id20: Address;
+      gauge: Address;
+      maxRecipients: number;
+      blockNumber: bigint;
+      transactionHash: `0x${string}` | null;
+    }[]
+  | null
+> {
+  if (typeof window === "undefined") return null;
+  try {
+    const indexed = await ensureContractEventsIndexed({
+      publicClient,
+      chainId,
+      eventKeys: ["campaign_created"],
+    });
+    if (!indexed) return null;
+    const { configured, rows } = await fetchIndexedEventRows<IndexedCreatedRow>(
+      "campaign_created",
+      {
+        chainId,
+        creator: creator ? getAddress(creator) : undefined,
+        limit: 1000,
+      },
+    );
+    if (!configured) return null;
+    return rows.map((row) => ({
+      address: getAddress(row.campaign),
+      creator: getAddress(row.creator),
+      id20: getAddress(row.id20),
+      gauge: getAddress(row.gauge),
+      maxRecipients: row.maxRecipients,
+      blockNumber: BigInt(row.blockNumber),
+      transactionHash: row.txHash,
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchCampaignSummaries(
   publicClient: PublicClient,
   chainId: number,
   opts?: { creator?: Address },
 ): Promise<CampaignSummary[]> {
+  const fromIndex = await fetchCreatedRowsFromIndex(
+    publicClient,
+    chainId,
+    opts?.creator,
+  );
+  if (fromIndex) {
+    return enrichSummaries(publicClient, fromIndex);
+  }
+
   const factory = getContractAddress(chainId, "CampaignFactory");
   const fromBlock = getContractDeploymentBlock(chainId, "CampaignFactory");
   if (!factory || fromBlock == null) return [];
 
-  const logs = await publicClient.getLogs({
+  const logs = await getLogsChunked(publicClient, {
     address: factory,
     event: createdEvent,
     fromBlock: BigInt(fromBlock),
@@ -181,6 +253,37 @@ export async function fetchCampaignsCreatedBy(
   return fetchCampaignSummaries(publicClient, chainId, { creator });
 }
 
+async function fetchMintedTokenIdsFromIndex(
+  publicClient: PublicClient,
+  chainId: number,
+  campaign: Address,
+  sponsor: Address,
+): Promise<bigint[] | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const indexed = await ensureContractEventsIndexed({
+      publicClient,
+      chainId,
+      eventKeys: ["position_minted"],
+    });
+    if (!indexed) return null;
+    const { configured, rows } = await fetchIndexedEventRows<{
+      tokenId: string;
+    }>("position_minted", {
+      chainId,
+      vault: getAddress(campaign),
+      to: getAddress(sponsor),
+      limit: 1000,
+    });
+    if (!configured) return null;
+    return [
+      ...new Set(rows.map((r) => BigInt(r.tokenId))),
+    ];
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchSponsorPositions(
   publicClient: PublicClient,
   chainId: number,
@@ -191,21 +294,35 @@ export async function fetchSponsorPositions(
   const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
   if (!registry || fromBlock == null) return [];
 
-  const logs = await publicClient.getLogs({
-    address: registry,
-    event: mintedEvent,
-    args: { vault: campaign, to: sponsor },
-    fromBlock: BigInt(fromBlock),
-    toBlock: "latest",
-  });
+  let tokenIds: bigint[] = [];
+  const fromIndex = await fetchMintedTokenIdsFromIndex(
+    publicClient,
+    chainId,
+    campaign,
+    sponsor,
+  );
+  if (fromIndex) {
+    tokenIds = fromIndex;
+  } else {
+    const logs = await getLogsChunked(publicClient, {
+      address: registry,
+      event: mintedEvent,
+      args: { vault: campaign, to: sponsor },
+      fromBlock: BigInt(fromBlock),
+      toBlock: "latest",
+    });
 
-  const tokenIds = [
-    ...new Set(
-      logs
-        .map((log) => (log.args as { tokenId?: bigint }).tokenId)
-        .filter((id): id is bigint => id != null),
-    ),
-  ];
+    tokenIds = [
+      ...new Set(
+        logs
+          .map((log) => {
+            const args = (log as { args?: { tokenId?: bigint } }).args;
+            return args?.tokenId;
+          })
+          .filter((id): id is bigint => id != null),
+      ),
+    ];
+  }
 
   if (tokenIds.length === 0) return [];
 
@@ -235,7 +352,7 @@ export async function fetchRecentAllocations(
   fromBlock: bigint,
   limit = 12,
 ): Promise<AllocationEvent[]> {
-  const logs = await publicClient.getLogs({
+  const logs = await getLogsChunked(publicClient, {
     address: campaign,
     event: allocatedEvent,
     fromBlock,
@@ -244,8 +361,9 @@ export async function fetchRecentAllocations(
 
   const events: AllocationEvent[] = [];
   for (const log of logs) {
-    const args = log.args as { recipient?: Address; amount?: bigint };
-    if (!args.recipient || args.amount == null) continue;
+    const args = (log as { args?: { recipient?: Address; amount?: bigint } })
+      .args;
+    if (!args?.recipient || args.amount == null) continue;
     events.push({
       recipient: getAddress(args.recipient),
       amount: args.amount,
@@ -408,17 +526,64 @@ export async function fetchCampaignDetail(
   };
 }
 
+async function resolveShareCandidatesFromIndex(
+  publicClient: PublicClient,
+  chainId: number,
+  recipient: Address,
+): Promise<CampaignSummary[] | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    await ensureContractEventsIndexed({
+      publicClient,
+      chainId,
+      eventKeys: ["campaign_created"],
+    });
+    await ensureYieldAllocatedIndexed({ publicClient, chainId });
+    const { configured, rows } = await fetchIndexedEventRows<{
+      campaign: Address;
+    }>("yield_allocated", {
+      chainId,
+      recipient: getAddress(recipient),
+      limit: 1000,
+    });
+    if (!configured) return null;
+
+    const unique = [
+      ...new Set(rows.map((r) => getAddress(r.campaign).toLowerCase())),
+    ];
+    if (unique.length === 0) return [];
+
+    const created = await fetchCreatedRowsFromIndex(publicClient, chainId);
+    if (!created) return null;
+    const byAddr = new Map(
+      created.map((c) => [c.address.toLowerCase(), c] as const),
+    );
+    const partial = unique
+      .map((addr) => byAddr.get(addr))
+      .filter((c): c is NonNullable<typeof c> => c != null);
+    return enrichSummaries(publicClient, partial);
+  } catch {
+    return null;
+  }
+}
+
 /** Campaigns where `recipient` has a positive shareOf (via YieldAllocated discovery). */
 export async function fetchCampaignsWithShareFor(
   publicClient: PublicClient,
   chainId: number,
   recipient: Address,
 ): Promise<Array<CampaignSummary & { shareOf: bigint }>> {
-  const summaries = await fetchCampaignSummaries(publicClient, chainId);
-  if (summaries.length === 0) return [];
+  const fromIndex = await resolveShareCandidatesFromIndex(
+    publicClient,
+    chainId,
+    recipient,
+  );
+  const candidates =
+    fromIndex ?? (await fetchCampaignSummaries(publicClient, chainId));
+  if (candidates.length === 0) return [];
 
   const shares = await publicClient.multicall({
-    contracts: summaries.map((c) => ({
+    contracts: candidates.map((c) => ({
       address: c.address,
       abi: campaignAbi,
       functionName: "shareOf" as const,
@@ -427,7 +592,7 @@ export async function fetchCampaignsWithShareFor(
     allowFailure: true,
   });
 
-  return summaries
+  return candidates
     .map((c, i) => {
       const share =
         shares[i]?.status === "success"

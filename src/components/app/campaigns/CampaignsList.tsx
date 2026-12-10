@@ -9,6 +9,7 @@ import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
   fetchCampaignsCreatedBy,
   formatId20Amount,
+  formatRpcError,
 } from "@/lib/campaigns";
 import { getAppChain } from "@/lib/web3/chains";
 import { CreatedCampaignRow } from "./CreatedCampaignRow";
@@ -115,8 +116,8 @@ export function CampaignsList() {
           eyebrow="Read failed"
           title="Could not load campaigns"
           body={
-            query.error instanceof Error
-              ? query.error.message
+            query.error
+              ? formatRpcError(query.error)
               : "RPC getLogs / multicall failed. Try again in a moment."
           }
           actionHref="/app/campaigns"

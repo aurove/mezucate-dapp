@@ -17,6 +17,11 @@ export {
   parseId20Amount,
 } from "./format";
 export {
+  formatRpcError,
+  getLogsChunked,
+  MEZO_GET_LOGS_MAX_SPAN,
+} from "./getLogsChunked";
+export {
   campaignMetaStorageKey,
   readCampaignLocalMeta,
   writeCampaignLocalMeta,

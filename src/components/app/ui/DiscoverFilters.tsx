@@ -9,6 +9,7 @@ import {
   campaignStatusFromFunds,
   fetchCampaignSummaries,
   formatId20Amount,
+  formatRpcError,
   type CampaignSummary,
 } from "@/lib/campaigns";
 import { DISCOVER_FILTERS } from "@/lib/app/mock-data";
@@ -108,8 +109,8 @@ export function DiscoverFilters() {
           eyebrow="Discover"
           title="Could not load campaigns"
           body={
-            listQuery.error instanceof Error
-              ? listQuery.error.message
+            listQuery.error
+              ? formatRpcError(listQuery.error)
               : "RPC getLogs failed."
           }
         />

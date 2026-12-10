@@ -40,9 +40,9 @@ export function AppTopbar({
     (item.key === "campaigns" || item.key === "discover");
 
   return (
-    <header className="flex items-center justify-between gap-4 min-h-[72px] px-4 sm:px-6 py-4">
-      <div className="min-w-0">
-        <p className="mono-label text-tan m-0 mb-1">{eyebrow}</p>
+    <header className="flex min-w-0 items-center justify-between gap-4 min-h-[72px] px-4 sm:px-6 py-4">
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <p className="mono-label text-tan m-0 mb-1 truncate">{eyebrow}</p>
         <h1 className="m-0 text-2xl font-bold tracking-tight text-forest truncate">
           {title}
         </h1>
