@@ -62,9 +62,6 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
     const [activeLabel, setActiveLabel] = useState<string | null>(null);
 
     const onWrongNetwork = isConnected && chainId !== appChain.id;
-    const canRun =
-      Boolean(address && publicClient && !running && !disabled) &&
-      !onWrongNetwork;
 
     const handleClick = async () => {
       if (!isConnected || !address) {

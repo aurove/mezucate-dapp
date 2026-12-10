@@ -9,7 +9,7 @@ const ideas = [
   {
     n: "01",
     title: "Don't burn principal on ads.",
-    body: "Allocate generated yield to reward the people making noise that matters.",
+    body: "Allocate generated yield — and optional donations — to reward the people making noise that matters.",
   },
   {
     n: "02",
@@ -32,9 +32,9 @@ const steps = [
   },
   {
     n: "02",
-    title: "Sponsor a campaign",
-    body: "Create a campaign for a Mezo dApp — or back one that already exists. Teams and community sponsors both welcome.",
-    tag: "Campaign · mPOS",
+    title: "Sponsor or donate",
+    body: "Deposit Id20 principal (withdrawable) or donate BTC/MEZO via Aurove Earn wrap, or MUSD via swap, as Id20 into the campaign. Donations raise yield for creators to allocate.",
+    tag: "Deposit · Donate",
   },
   {
     n: "03",
@@ -69,8 +69,8 @@ const audiences = [
     title: "Support the projects you believe in.",
     points: [
       "Pick campaigns worth backing",
-      "Sponsor with yield-bearing BTC or MEZO",
-      "Keep access to your principal",
+      "Deposit Id20 principal (withdrawable)",
+      "Or donate BTC/MEZO (Earn-wrap) or MUSD",
       "Strengthen the Mezo ecosystem",
     ],
     cta: "Support a campaign",
@@ -177,8 +177,9 @@ export function LandingPage() {
         </h2>
         <p className="mt-5 max-w-[42ch] text-[13px] md:text-base font-medium leading-relaxed text-mute">
           Instead of spending down capital on marketing, sponsors put liquid
-          Mezo Earn positions to work and direct the surplus toward community
-          rewards.
+          Mezo Earn positions to work — and anyone can donate BTC/MEZO through
+          Earn wrap, or MUSD via swap, straight into campaign yield — so surplus
+          funds community rewards.
         </p>
       </section>
 

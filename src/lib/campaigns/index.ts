@@ -44,6 +44,18 @@ export {
   cashOutMarketSummary,
   type ClaimableCashOutRow,
 } from "./cashOutSteps";
+export {
+  buildDonateSteps,
+  donateAssetForMarketKey,
+  earnWrapMarketForDonateAsset,
+  marketKeyForDonateAsset,
+  type DonateAsset,
+} from "./donateSteps";
+export {
+  buildSponsorDepositSteps,
+  depositAssetForMarketKey,
+  type DepositAsset,
+} from "./depositSteps";
 export type {
   AllocationEvent,
   CampaignDetail,

@@ -4,7 +4,7 @@
 
 A community-powered marketing platform where Mezo dApps get people talking, contributors compete for rewards, and anyone can support the projects they believe in.
 
-Put BTC or MEZO to work through Aurove's liquid Mezo Earn positions. Sponsor campaigns. Reward the people making a difference.
+Put BTC or MEZO to work through Aurove's liquid Mezo Earn positions. Sponsor or donate to campaigns. Reward the people making a difference.
 
 [Explore campaigns] [Start a campaign]
 
@@ -16,9 +16,9 @@ Great projects need attention. Great communities deserve a way to be rewarded fo
 
 Mezucate connects Mezo dApps with contributors through community-powered marketing campaigns. Campaigns are funded by yield generated from BTC and MEZO positions in Mezo Earn, accessed through Aurove.
 
-Instead of spending down principal on marketing, sponsors allocate generated yield to reward quality contributions.
+Instead of spending down principal on marketing, sponsors allocate generated yield to reward quality contributions. Anyone can also donate BTC or MEZO (via Aurove Earn wrap to Id20) or MUSD (swap to Id20) into a campaign — donations raise unallocated yield and are not withdrawable.
 
-**Your principal stays accessible. Your yield gets people talking.**
+**Your principal stays accessible. Your yield — and donations — get people talking.**
 
 ---
 
@@ -28,9 +28,9 @@ Instead of spending down principal on marketing, sponsors allocate generated yie
 
 Use Aurove to access liquid locked positions in Mezo Earn with BTC or MEZO. Your principal generates yield while remaining accessible for withdrawal.
 
-### 02 — Sponsor a campaign
+### 02 — Sponsor or donate
 
-Create a campaign for a Mezo dApp or support an existing one. Anyone can sponsor a campaign—not just the project team.
+Create a campaign for a Mezo dApp or support an existing one. Deposit Id20 principal (withdrawable) or donate BTC/MEZO through Earn wrap, or MUSD via swap, as Id20 into the campaign.
 
 ### 03 — Compete through contribution
 
@@ -64,8 +64,8 @@ Give your project the attention it deserves without relying solely on convention
 You don't have to own a dApp to help it grow. Sponsor campaigns, direct yield towards community rewards, and help promising projects get noticed.
 
 - Choose campaigns worth supporting.
-- Sponsor with yield-generating BTC or MEZO positions.
-- Keep access to your principal.
+- Deposit yield-generating BTC or MEZO Id20 (keep access to principal).
+- Or donate BTC/MEZO (Earn-wrap) or MUSD (swap) as Id20 — straight into campaign yield.
 - Help build a stronger Mezo ecosystem.
 
 [Support a campaign]

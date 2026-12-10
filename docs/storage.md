@@ -39,6 +39,23 @@ Epoch matches Id20 `RewardsBook`:
 epoch = floor(unix_timestamp / 604800)   # 1 week
 ```
 
+## Donate (on-chain)
+
+Unsolicited Id20 transfers into a campaign are treated as donations: they raise `accruedYield` / `unallocatedYield` and are **not** sponsor principal (no mPOS). Dapp Sponsor drawer → **Donate**:
+
+- **BTC / MEZO** — underlying Mezo BTC/MEZO (not wallet Id20): approve Aurove Ledger → `depositErc20` (managed tranche) → `safeTransferFrom` wrap to campaign Id20 → ERC-20 `transfer` to the campaign (`src/lib/campaigns/donateSteps.ts`, `src/lib/markets/earn.ts`).
+- **MUSD** — approve Mezo CL router, swap MUSD → campaign Id20 with `recipient = campaign` (`donateMusdRouteForMarket`).
+
+## Deposit / sponsor (on-chain → mPOS)
+
+Sponsor drawer → **Deposit** funds principal and mints mPOS (`Campaign.deposit`):
+
+- **Id20** — approve campaign → `deposit`
+- **BTC / MEZO** — same Earn wrap as donate, then approve → `deposit` (mPOS)
+- **MUSD** — CL swap MUSD → Id20 to the wallet (pool quote), then approve → `deposit`
+
+Donate remains the non-withdrawable surplus path (no mPOS).
+
 ## Auth
 
 Writes require a wallet `personal_sign` over a canonical message (`src/lib/storage/wallet-auth.ts`).

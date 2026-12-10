@@ -30,7 +30,7 @@ export const clSwapRouterAbi = [
           { name: "deadline", type: "uint256" },
           { name: "amountIn", type: "uint256" },
           { name: "amountOutMinimum", type: "uint256" },
-          { name: "sqrtPriceLimitX96", type: "uint256" },
+          { name: "sqrtPriceLimitX96", type: "uint160" },
         ],
       },
     ],
@@ -103,6 +103,12 @@ export type CashOutRoute =
       tokenOut: Address;
     };
 
+function avBTCmAddress(env: AppChainEnv): Address {
+  return env === "mainnet"
+    ? getAddress("0xf333171788dE7005695b2E8FB9cAE97Ba9c4dD7a")
+    : getAddress("0xf2aeB53d71CD541EFeaA37788F0841D7d21612F9");
+}
+
 /**
  * Cash-out routes on Mezo CL:
  * - avBTCm → MUSD (MUSD/avBTCm pool)
@@ -122,10 +128,7 @@ export function cashOutRouteForMarket(
     };
   }
 
-  const avBTCm =
-    env === "mainnet"
-      ? getAddress("0xf333171788dE7005695b2E8FB9cAE97Ba9c4dD7a")
-      : getAddress("0xf2aeB53d71CD541EFeaA37788F0841D7d21612F9");
+  const avBTCm = avBTCmAddress(env);
 
   return {
     kind: "multi",
@@ -146,6 +149,47 @@ export function cashOutRouteForMarket(
   };
 }
 
+/**
+ * Donate (MUSD → campaign Id20) routes — reverse of cash-out:
+ * - MUSD → avBTCm
+ * - MUSD → avBTCm → avMEZOm
+ * Swap recipient should be the campaign so Id20 lands as an unsolicited donation.
+ */
+export function donateMusdRouteForMarket(
+  market: Id20Market,
+  env = resolveAppChainEnv(),
+): CashOutRoute {
+  const musd = getMusdToken(env).address;
+  if (market.key === "avBTCm") {
+    return {
+      kind: "single",
+      tokenIn: musd,
+      tokenOut: market.id20,
+      tickSpacing: CL_POOL_TICK_SPACING,
+    };
+  }
+
+  const avBTCm = avBTCmAddress(env);
+
+  return {
+    kind: "multi",
+    tokenIn: musd,
+    tokenOut: market.id20,
+    path: encodeClExactInputPath([
+      {
+        tokenIn: musd,
+        tokenOut: avBTCm,
+        tickSpacing: CL_POOL_TICK_SPACING,
+      },
+      {
+        tokenIn: avBTCm,
+        tokenOut: market.id20,
+        tickSpacing: CL_POOL_TICK_SPACING,
+      },
+    ]),
+  };
+}
+
 export function applySlippageMinOut(
   amountOut: bigint,
   slippageBps: number,
@@ -156,4 +200,79 @@ export function applySlippageMinOut(
 
 export function swapDeadlineSeconds(fromMs = Date.now(), ttlSec = 20 * 60): bigint {
   return BigInt(Math.floor(fromMs / 1000) + ttlSec);
+}
+
+export type MusdToId20Quote = {
+  amountOut: bigint;
+  amountOutMinimum: bigint;
+};
+
+/**
+ * Quote MUSD → Id20 on Mezo CL via router simulation (pool mid).
+ * Spot-oracle floors diverge from pool mids and revert with "Too little received".
+ */
+export async function quoteMusdToId20(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- wagmi/viem publicClient simulateContract generics
+  publicClient: { simulateContract: (...args: any[]) => Promise<{ result: unknown }> },
+  args: {
+    account: Address;
+    router: Address;
+    route: CashOutRoute;
+    /** Swap recipient: campaign (donate) or the wallet (sponsor deposit). */
+    recipient: Address;
+    amountIn: bigint;
+    slippageBps: number;
+    deadline: bigint;
+  },
+): Promise<MusdToId20Quote | null> {
+  try {
+    if (args.route.kind === "single") {
+      const { result } = await publicClient.simulateContract({
+        address: args.router,
+        abi: clSwapRouterAbi,
+        functionName: "exactInputSingle",
+        account: args.account,
+        args: [
+          {
+            tokenIn: args.route.tokenIn,
+            tokenOut: args.route.tokenOut,
+            tickSpacing: args.route.tickSpacing,
+            recipient: args.recipient,
+            deadline: args.deadline,
+            amountIn: args.amountIn,
+            amountOutMinimum: BigInt(0),
+            sqrtPriceLimitX96: BigInt(0),
+          },
+        ],
+      });
+      const amountOut = result as bigint;
+      return {
+        amountOut,
+        amountOutMinimum: applySlippageMinOut(amountOut, args.slippageBps),
+      };
+    }
+
+    const { result } = await publicClient.simulateContract({
+      address: args.router,
+      abi: clSwapRouterAbi,
+      functionName: "exactInput",
+      account: args.account,
+      args: [
+        {
+          path: args.route.path,
+          recipient: args.recipient,
+          deadline: args.deadline,
+          amountIn: args.amountIn,
+          amountOutMinimum: BigInt(0),
+        },
+      ],
+    });
+    const amountOut = result as bigint;
+    return {
+      amountOut,
+      amountOutMinimum: applySlippageMinOut(amountOut, args.slippageBps),
+    };
+  } catch {
+    return null;
+  }
 }

@@ -9,6 +9,7 @@ export function priceUsdForMarket(
   if (!prices || !marketKey) return null;
   if (marketKey === "avBTCm") return prices.avBTCmUsd;
   if (marketKey === "avMEZOm") return prices.avMEZOmUsd;
+  if (marketKey === "MUSD") return prices.musdUsd;
   return null;
 }
 
