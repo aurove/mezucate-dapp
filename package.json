@@ -12,6 +12,8 @@
     "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec",
     "deploy:growth:testnet": "node scripts/deploy-growth-campaign.mjs --exec",
     "deploy:growth:mainnet": "node scripts/deploy-growth-campaign.mjs --exec --mainnet",
+    "fund:campaigns:testnet": "node scripts/fund-campaigns-id20.mjs --exec",
+    "fund:campaigns:testnet:dry": "node scripts/fund-campaigns-id20.mjs",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts --prefix timestamp --name app_schema",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:migrate:deploy": "node scripts/migrate.mjs",

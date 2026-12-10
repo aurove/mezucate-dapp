@@ -24,11 +24,10 @@ import { resolveAppChainEnv } from "@/lib/web3/chains";
 import {
   donateAssetForMarketKey,
   marketKeyForDonateAsset,
-  type DonateAsset,
 } from "./donateSteps";
 
 /** Sponsor deposit funding asset → mPOS via Campaign.deposit. */
-export type DepositAsset = "Id20" | DonateAsset;
+export type DepositAsset = "Id20" | "BTC" | "MEZO" | "MUSD";
 
 export function depositAssetForMarketKey(
   marketKey: string | null | undefined,

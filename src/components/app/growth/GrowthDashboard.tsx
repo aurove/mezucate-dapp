@@ -14,6 +14,7 @@ import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 import { useUserDrawer } from "../UserDrawerContext";
 import { GrowthCreatorPanel } from "./GrowthCreatorPanel";
+import { GrowthFundPanel } from "./GrowthFundPanel";
 
 type DashboardResponse = {
   configured: boolean;
@@ -268,6 +269,8 @@ export function GrowthDashboard() {
           meta={data.epochWindow ?? "RewardsBook week"}
         />
       </div>
+
+      <GrowthFundPanel campaignAddress={data.campaign.campaignAddress} />
 
       <GrowthCreatorPanel
         campaignAddress={data.campaign.campaignAddress}

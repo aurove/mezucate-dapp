@@ -23,8 +23,13 @@ import {
 } from "@/lib/tx-flow";
 import { resolveAppChainEnv } from "@/lib/web3/chains";
 
-/** UI asset for donate: underlying BTC/MEZO (Earn-wrap), or MUSD via swap. */
-export type DonateAsset = "BTC" | "MEZO" | "MUSD";
+/**
+ * UI asset for donate:
+ * - Id20: direct ERC-20 transfer into the campaign (raises accruedYield)
+ * - BTC / MEZO: Earn-wrap then transfer Id20
+ * - MUSD: CL swap with campaign as recipient
+ */
+export type DonateAsset = "Id20" | "BTC" | "MEZO" | "MUSD";
 
 export function donateAssetForMarketKey(
   marketKey: string | null | undefined,
@@ -66,6 +71,7 @@ async function readErc20Allowance(
 /**
  * Donate into a campaign as an unsolicited Id20 transfer (raises accruedYield).
  *
+ * - Id20: `transfer` Id20 to the campaign.
  * - BTC / MEZO: approve Ledger → `depositErc20` (managed tranche) → wrap
  *   ERC-1155 → Id20 → `transfer` Id20 to the campaign.
  * - MUSD: approve CL router → swap MUSD → campaign Id20 with recipient = campaign.
@@ -79,11 +85,30 @@ export function buildDonateSteps(input: {
   marketKey: Id20Market["key"];
   prices: SpotPrices | null | undefined;
   slippageBps?: number;
+  id20Symbol?: string;
 }): TxStep[] {
   if (input.amount <= BigInt(0)) return [];
 
   const env = resolveAppChainEnv();
   const market = getId20Market(input.marketKey, env);
+
+  if (input.asset === "Id20") {
+    const amount = input.amount;
+    const symbol = input.id20Symbol ?? market.key;
+    return [
+      makeAddressWriteStep({
+        key: "donate-transfer-id20-direct",
+        label: `Donate ${symbol} to campaign`,
+        displayLabelBtn: true,
+        abi: erc20Abi as never,
+        address: market.id20,
+        variables: {
+          functionName: "transfer",
+          args: [input.campaign, amount],
+        },
+      }),
+    ];
+  }
 
   if (input.asset === "BTC" || input.asset === "MEZO") {
     const expectedKey = marketKeyForDonateAsset(input.asset);
