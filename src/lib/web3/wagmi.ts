@@ -18,7 +18,13 @@ export const hasWalletConnect = Boolean(walletConnectProjectId);
 
 const appEnv = resolveAppChainEnv();
 const appChain = getAppChain(appEnv);
-const showBurner = appEnv === "testnet";
+// Testnet helper only — never on Vercel Production.
+// Use NEXT_PUBLIC_VERCEL_ENV so the client bundle sees it (plain VERCEL_ENV does not).
+const vercelEnv =
+  process.env.NEXT_PUBLIC_VERCEL_ENV?.trim() ||
+  process.env.VERCEL_ENV?.trim() ||
+  "";
+const showBurner = appEnv === "testnet" && vercelEnv !== "production";
 
 const connectors = [
   ...(showBurner

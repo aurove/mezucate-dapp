@@ -114,6 +114,71 @@ export async function getCampaignMeta(
 }
 
 /**
+ * List campaigns for a chain from Postgres (create-event rows ∪ optional meta).
+ * Starts from `idx_campaign_created` so every indexed create appears even when
+ * the subscriber stub is missing. Live funds stay on-chain.
+ */
+export async function listCampaignMetas(input: {
+  chainId: number;
+  creator?: string;
+  limit?: number;
+}): Promise<ResolvedCampaignMeta[]> {
+  requireDatabase();
+  const limit = Math.min(Math.max(input.limit ?? 200, 1), 1000);
+  const creator = input.creator
+    ? storageAddressKey(input.creator)
+    : undefined;
+
+  const rows = await db
+    .select({
+      created: idxCampaignCreated,
+      meta: campaigns,
+    })
+    .from(idxCampaignCreated)
+    .leftJoin(
+      campaigns,
+      and(
+        eq(campaigns.chainId, idxCampaignCreated.chainId),
+        eq(campaigns.createTxHash, idxCampaignCreated.txHash),
+        eq(campaigns.createLogIndex, idxCampaignCreated.logIndex),
+      ),
+    )
+    .where(
+      creator
+        ? and(
+            eq(idxCampaignCreated.chainId, input.chainId),
+            eq(idxCampaignCreated.creator, creator),
+          )
+        : eq(idxCampaignCreated.chainId, input.chainId),
+    )
+    .orderBy(desc(idxCampaignCreated.blockNumber))
+    .limit(limit);
+
+  const now = new Date();
+  return rows.map(({ created, meta }) => {
+    if (meta) return mapResolved(meta, created);
+    return {
+      chainId: created.chainId,
+      address: created.campaign,
+      name: "",
+      description: "",
+      marketKey: null,
+      createTxHash: created.txHash,
+      createLogIndex: created.logIndex,
+      creator: created.creator,
+      id20: created.id20,
+      gauge: created.gauge,
+      maxRecipients: created.maxRecipients,
+      createBlockNumber: created.blockNumber,
+      createdTxHash: created.txHash,
+      createdAt: now,
+      updatedAt: now,
+      linked: true,
+    } satisfies ResolvedCampaignMeta;
+  });
+}
+
+/**
  * When a CampaignCreated row is ingested, ensure the `campaigns` subscriber
  * row exists and is linked to that create-event PK.
  *

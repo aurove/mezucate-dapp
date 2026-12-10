@@ -49,10 +49,12 @@ lowercase text with CHECK constraints.
 
 ## Flow
 
-1. `EventIndexSync` (app shell) or a list fetch calls `GET /api/index/cursors`.
+1. `EventIndexSync` (app shell) advances cursors in the background (list fetches
+   do **not** await tipward sync).
 2. Browser `eth_getLogs` only for `cursor_block+1 → latest` (chunked ≤ 10_000).
 3. `POST /api/index/ingest` upserts rows and advances the cursor.
-4. UI reads via `GET /api/index/events/[eventKey]` (or GraphQL below).
+4. Discover / Your campaigns paint from `GET /api/campaigns?chainId=` (create ∪
+   meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
 
 `yield_allocated` is **per campaign clone**: after `campaign_created` is indexed,

@@ -4,6 +4,7 @@ export {
   positionRegistryAbi,
 } from "./abi";
 export {
+  enrichCampaignFunds,
   fetchCampaignDetail,
   fetchCampaignsCreatedBy,
   fetchCampaignsSponsoredBy,
@@ -11,6 +12,7 @@ export {
   fetchCampaignsWithShareFor,
   fetchRecentAllocations,
   fetchSponsorPositions,
+  type FetchCampaignSummariesOpts,
 } from "./fetchCampaigns";
 export {
   campaignDisplayName,

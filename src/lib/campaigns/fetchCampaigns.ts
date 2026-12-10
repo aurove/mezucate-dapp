@@ -22,7 +22,11 @@ import {
   ensureYieldAllocatedIndexed,
   fetchIndexedEventRows,
 } from "@/lib/index/client";
-import { fetchCampaignMeta } from "@/lib/storage/client";
+import {
+  fetchCampaignMeta,
+  fetchCampaignsList,
+  type CampaignMetaDto,
+} from "@/lib/storage/client";
 import { getLogsChunked } from "./getLogsChunked";
 import {
   readCampaignLocalMeta,
@@ -47,6 +51,22 @@ type IndexedCreatedRow = {
   txHash: `0x${string}`;
 };
 
+type CreatedBaseRow = Omit<
+  CampaignSummary,
+  | "totalPrincipal"
+  | "allocatedYield"
+  | "unallocatedYield"
+  | "marketLabel"
+  | "marketKey"
+  | "meta"
+>;
+
+export type FetchCampaignSummariesOpts = {
+  creator?: Address;
+  /** When false, skip multicall funds (paint from DB first). Default true. */
+  funds?: boolean;
+};
+
 const createdEvent = parseAbiItem(campaignCreatedEvent);
 const mintedEvent = parseAbiItem(positionMintedEvent);
 const allocatedEvent = parseAbiItem(yieldAllocatedEvent);
@@ -61,6 +81,46 @@ function marketForId20(id20: Address) {
     : { key: null as string | null, label: "Id20 market" };
 }
 
+/** Tipward sync in the background — list reads must not wait on it. */
+function kickContractEventSync(
+  publicClient: PublicClient,
+  chainId: number,
+  eventKeys: ("campaign_created" | "position_minted")[],
+) {
+  if (typeof window === "undefined") return;
+  void ensureContractEventsIndexed({
+    publicClient,
+    chainId,
+    eventKeys,
+  }).catch(() => {
+    /* EventIndexSync / next focus will retry */
+  });
+}
+
+function kickYieldAllocatedSync(publicClient: PublicClient, chainId: number) {
+  if (typeof window === "undefined") return;
+  void ensureYieldAllocatedIndexed({ publicClient, chainId }).catch(() => {});
+}
+
+function metaFromDto(
+  campaign: CampaignMetaDto,
+  fallbackMarketKey: string | null,
+  local: CampaignLocalMeta | null,
+): CampaignLocalMeta | null {
+  const name = campaign.name?.trim() ?? "";
+  if (!name && !local) return null;
+  if (!name) return local;
+  const meta: CampaignLocalMeta = {
+    name,
+    description: campaign.description?.trim() ?? "",
+    market: campaign.marketKey ?? fallbackMarketKey ?? local?.market ?? "",
+    createdAt: local?.createdAt ?? Date.now(),
+    txHash: campaign.createdTxHash ?? local?.txHash ?? null,
+  };
+  writeCampaignLocalMeta(campaign.address, meta);
+  return meta;
+}
+
 async function resolveCampaignMeta(
   chainId: number,
   address: Address,
@@ -70,95 +130,140 @@ async function resolveCampaignMeta(
   try {
     const { configured, campaign } = await fetchCampaignMeta(address, chainId);
     if (!configured || !campaign) return local;
-    const name = campaign.name?.trim() ?? "";
-    if (!name) return local;
-    const meta: CampaignLocalMeta = {
-      name,
-      description: campaign.description?.trim() ?? "",
-      market: campaign.marketKey ?? fallbackMarketKey ?? local?.market ?? "",
-      createdAt: local?.createdAt ?? Date.now(),
-      txHash: campaign.createdTxHash ?? local?.txHash ?? null,
-    };
-    writeCampaignLocalMeta(address, meta);
-    return meta;
+    return metaFromDto(campaign, fallbackMarketKey, local);
   } catch {
     return local;
   }
 }
 
-async function enrichSummaries(
-  publicClient: PublicClient,
+function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
+  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+    return null;
+  }
+  const address = getAddress(dto.address);
+  const id20 = getAddress(dto.id20);
+  const market = marketForId20(id20);
+  const local = readCampaignLocalMeta(address);
+  const meta = metaFromDto(dto, market.key, local);
+  return {
+    address,
+    creator: getAddress(dto.creator),
+    id20,
+    gauge: getAddress(dto.gauge),
+    maxRecipients: dto.maxRecipients,
+    blockNumber: BigInt(dto.createBlockNumber ?? 0),
+    transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
+    totalPrincipal: BigInt(0),
+    allocatedYield: BigInt(0),
+    unallocatedYield: BigInt(0),
+    marketLabel: market.label,
+    marketKey: meta?.market || market.key,
+    meta,
+  };
+}
+
+/** Attach market labels + meta; funds left at zero. */
+async function attachSummaryMeta(
   chainId: number,
-  rows: Omit<
-    CampaignSummary,
-    | "totalPrincipal"
-    | "allocatedYield"
-    | "unallocatedYield"
-    | "marketLabel"
-    | "marketKey"
-    | "meta"
-  >[],
+  rows: CreatedBaseRow[],
 ): Promise<CampaignSummary[]> {
   if (rows.length === 0) return [];
-
-  const contracts = rows.flatMap((row) => [
-    {
-      address: row.address,
-      abi: campaignAbi,
-      functionName: "totalPrincipal" as const,
-    },
-    {
-      address: row.address,
-      abi: campaignAbi,
-      functionName: "allocatedYield" as const,
-    },
-    {
-      address: row.address,
-      abi: campaignAbi,
-      functionName: "unallocatedYield" as const,
-    },
-  ]);
-
-  const [results, metas] = await Promise.all([
-    publicClient.multicall({
-      contracts,
-      allowFailure: true,
+  const metas = await Promise.all(
+    rows.map(async (row) => {
+      const market = marketForId20(row.id20);
+      return resolveCampaignMeta(chainId, row.address, market.key);
     }),
-    Promise.all(
-      rows.map(async (row) => {
-        const market = marketForId20(row.id20);
-        return resolveCampaignMeta(chainId, row.address, market.key);
-      }),
-    ),
-  ]);
-
+  );
   return rows.map((row, i) => {
-    const base = i * 3;
-    const totalPrincipal =
-      results[base]?.status === "success"
-        ? (results[base].result as bigint)
-        : BigInt(0);
-    const allocatedYield =
-      results[base + 1]?.status === "success"
-        ? (results[base + 1].result as bigint)
-        : BigInt(0);
-    const unallocatedYield =
-      results[base + 2]?.status === "success"
-        ? (results[base + 2].result as bigint)
-        : BigInt(0);
     const market = marketForId20(row.id20);
     const meta = metas[i];
-
     return {
       ...row,
-      totalPrincipal,
-      allocatedYield,
-      unallocatedYield,
+      totalPrincipal: BigInt(0),
+      allocatedYield: BigInt(0),
+      unallocatedYield: BigInt(0),
       marketLabel: market.label,
       marketKey: meta?.market || market.key,
       meta,
     } satisfies CampaignSummary;
   });
+}
+
+/** Multicall live principal / yield onto already-shaped summaries. */
+export async function enrichCampaignFunds(
+  publicClient: PublicClient,
+  summaries: CampaignSummary[],
+): Promise<CampaignSummary[]> {
+  if (summaries.length === 0) return [];
+
+  const results = await publicClient.multicall({
+    contracts: summaries.flatMap((row) => [
+      {
+        address: row.address,
+        abi: campaignAbi,
+        functionName: "totalPrincipal" as const,
+      },
+      {
+        address: row.address,
+        abi: campaignAbi,
+        functionName: "allocatedYield" as const,
+      },
+      {
+        address: row.address,
+        abi: campaignAbi,
+        functionName: "unallocatedYield" as const,
+      },
+    ]),
+    allowFailure: true,
+  });
+
+  return summaries.map((row, i) => {
+    const base = i * 3;
+    return {
+      ...row,
+      totalPrincipal:
+        results[base]?.status === "success"
+          ? (results[base].result as bigint)
+          : BigInt(0),
+      allocatedYield:
+        results[base + 1]?.status === "success"
+          ? (results[base + 1].result as bigint)
+          : BigInt(0),
+      unallocatedYield:
+        results[base + 2]?.status === "success"
+          ? (results[base + 2].result as bigint)
+          : BigInt(0),
+    } satisfies CampaignSummary;
+  });
+}
+
+async function enrichSummaries(
+  publicClient: PublicClient,
+  chainId: number,
+  rows: CreatedBaseRow[],
+): Promise<CampaignSummary[]> {
+  const withMeta = await attachSummaryMeta(chainId, rows);
+  return enrichCampaignFunds(publicClient, withMeta);
+}
+
+/** Prefer batched Postgres list (create ∪ meta). null = storage unavailable. */
+async function fetchSummariesFromDb(
+  chainId: number,
+  creator?: Address,
+): Promise<CampaignSummary[] | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const { configured, campaigns } = await fetchCampaignsList(chainId, {
+      creator: creator ? getAddress(creator) : undefined,
+      limit: 1000,
+    });
+    if (!configured) return null;
+    return campaigns
+      .map(summaryFromDto)
+      .filter((row): row is CampaignSummary => row != null);
+  } catch {
+    return null;
+  }
 }
 
 type CreatedLog = {
@@ -212,26 +317,10 @@ async function fetchCreatedRowsFromIndex(
   publicClient: PublicClient,
   chainId: number,
   creator?: Address,
-): Promise<
-  | {
-      address: Address;
-      creator: Address;
-      id20: Address;
-      gauge: Address;
-      maxRecipients: number;
-      blockNumber: bigint;
-      transactionHash: `0x${string}` | null;
-    }[]
-  | null
-> {
+): Promise<CreatedBaseRow[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    const indexed = await ensureContractEventsIndexed({
-      publicClient,
-      chainId,
-      eventKeys: ["campaign_created"],
-    });
-    if (!indexed) return null;
+    kickContractEventSync(publicClient, chainId, ["campaign_created"]);
     const { configured, rows } = await fetchIndexedEventRows<IndexedCreatedRow>(
       "campaign_created",
       {
@@ -255,19 +344,43 @@ async function fetchCreatedRowsFromIndex(
   }
 }
 
+async function finalizeSummaries(
+  publicClient: PublicClient,
+  chainId: number,
+  rows: CreatedBaseRow[],
+  funds: boolean,
+): Promise<CampaignSummary[]> {
+  if (funds) return enrichSummaries(publicClient, chainId, rows);
+  return attachSummaryMeta(chainId, rows);
+}
+
+/**
+ * Campaign list: Postgres (create ∪ meta) first, then index rows, then RPC.
+ * Tipward sync is kicked in the background. Pass `funds: false` to paint
+ * immediately and call `enrichCampaignFunds` afterward.
+ */
 export async function fetchCampaignSummaries(
   publicClient: PublicClient,
   chainId: number,
-  opts?: { creator?: Address },
+  opts?: FetchCampaignSummariesOpts,
 ): Promise<CampaignSummary[]> {
+  const funds = opts?.funds !== false;
+  kickContractEventSync(publicClient, chainId, ["campaign_created"]);
+
+  const fromDb = await fetchSummariesFromDb(chainId, opts?.creator);
+  // null = storage unavailable → try index / RPC. [] is a successful empty DB.
+  if (fromDb != null) {
+    if (!funds) return fromDb;
+    return enrichCampaignFunds(publicClient, fromDb);
+  }
+
   const fromIndex = await fetchCreatedRowsFromIndex(
     publicClient,
     chainId,
     opts?.creator,
   );
-  // null = index unavailable → RPC fallback. [] is a successful empty index.
   if (fromIndex != null) {
-    return enrichSummaries(publicClient, chainId, fromIndex);
+    return finalizeSummaries(publicClient, chainId, fromIndex, funds);
   }
 
   const factory = getContractAddress(chainId, "CampaignFactory");
@@ -281,10 +394,11 @@ export async function fetchCampaignSummaries(
     toBlock: "latest",
   });
 
-  return enrichSummaries(
+  return finalizeSummaries(
     publicClient,
     chainId,
     parseCreatedLogs(logs as CreatedLog[], opts?.creator),
+    funds,
   );
 }
 
@@ -292,8 +406,12 @@ export async function fetchCampaignsCreatedBy(
   publicClient: PublicClient,
   chainId: number,
   creator: Address,
+  opts?: { funds?: boolean },
 ): Promise<CampaignSummary[]> {
-  return fetchCampaignSummaries(publicClient, chainId, { creator });
+  return fetchCampaignSummaries(publicClient, chainId, {
+    creator,
+    funds: opts?.funds,
+  });
 }
 
 async function fetchMintedTokenIdsFromIndex(
@@ -304,12 +422,7 @@ async function fetchMintedTokenIdsFromIndex(
 ): Promise<bigint[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    const indexed = await ensureContractEventsIndexed({
-      publicClient,
-      chainId,
-      eventKeys: ["position_minted"],
-    });
-    if (!indexed) return null;
+    kickContractEventSync(publicClient, chainId, ["position_minted"]);
     const { configured, rows } = await fetchIndexedEventRows<{
       tokenId: string;
     }>("position_minted", {
@@ -576,12 +689,8 @@ async function resolveShareCandidatesFromIndex(
 ): Promise<CampaignSummary[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    await ensureContractEventsIndexed({
-      publicClient,
-      chainId,
-      eventKeys: ["campaign_created"],
-    });
-    await ensureYieldAllocatedIndexed({ publicClient, chainId });
+    kickContractEventSync(publicClient, chainId, ["campaign_created"]);
+    kickYieldAllocatedSync(publicClient, chainId);
     const { configured, rows } = await fetchIndexedEventRows<{
       campaign: Address;
     }>("yield_allocated", {
@@ -596,6 +705,16 @@ async function resolveShareCandidatesFromIndex(
     ];
     if (unique.length === 0) return [];
 
+    const fromDb = await fetchSummariesFromDb(chainId);
+    if (fromDb != null) {
+      const byAddr = new Map(
+        fromDb.map((c) => [c.address.toLowerCase(), c] as const),
+      );
+      return unique
+        .map((addr) => byAddr.get(addr))
+        .filter((c): c is CampaignSummary => c != null);
+    }
+
     const created = await fetchCreatedRowsFromIndex(publicClient, chainId);
     if (!created) return null;
     const byAddr = new Map(
@@ -604,7 +723,7 @@ async function resolveShareCandidatesFromIndex(
     const partial = unique
       .map((addr) => byAddr.get(addr))
       .filter((c): c is NonNullable<typeof c> => c != null);
-    return enrichSummaries(publicClient, chainId, partial);
+    return attachSummaryMeta(chainId, partial);
   } catch {
     return null;
   }
@@ -621,19 +740,25 @@ export async function fetchCampaignsWithShareFor(
     chainId,
     recipient,
   );
-  const candidates =
-    fromIndex ?? (await fetchCampaignSummaries(publicClient, chainId));
+  let candidates =
+    fromIndex ??
+    (await fetchCampaignSummaries(publicClient, chainId, { funds: false }));
   if (candidates.length === 0) return [];
 
-  const shares = await publicClient.multicall({
-    contracts: candidates.map((c) => ({
-      address: c.address,
-      abi: campaignAbi,
-      functionName: "shareOf" as const,
-      args: [recipient] as const,
-    })),
-    allowFailure: true,
-  });
+  // Claims UI shows pool + share; enrich funds in parallel with shareOf.
+  const [withFunds, shares] = await Promise.all([
+    enrichCampaignFunds(publicClient, candidates),
+    publicClient.multicall({
+      contracts: candidates.map((c) => ({
+        address: c.address,
+        abi: campaignAbi,
+        functionName: "shareOf" as const,
+        args: [recipient] as const,
+      })),
+      allowFailure: true,
+    }),
+  ]);
+  candidates = withFunds;
 
   return candidates
     .map((c, i) => {
@@ -659,12 +784,7 @@ async function fetchMintedTokenIdsToSponsor(
 ): Promise<bigint[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    const indexed = await ensureContractEventsIndexed({
-      publicClient,
-      chainId,
-      eventKeys: ["position_minted"],
-    });
-    if (!indexed) return null;
+    kickContractEventSync(publicClient, chainId, ["position_minted"]);
     const { configured, rows } = await fetchIndexedEventRows<IndexedMintRow>(
       "position_minted",
       {
@@ -779,67 +899,92 @@ export async function fetchCampaignsSponsoredBy(
   if (byVault.size === 0) return [];
 
   const vaults = [...byVault.values()];
-  const metaReads = await publicClient.multicall({
-    contracts: vaults.flatMap(({ vault }) => [
-      {
-        address: vault,
-        abi: campaignAbi,
-        functionName: "creator" as const,
-      },
-      {
-        address: vault,
-        abi: campaignAbi,
-        functionName: "id20" as const,
-      },
-      {
-        address: vault,
-        abi: campaignAbi,
-        functionName: "gauge" as const,
-      },
-      {
-        address: vault,
-        abi: campaignAbi,
-        functionName: "maxRecipients" as const,
-      },
-    ]),
-    allowFailure: true,
-  });
+  const fromDb = await fetchSummariesFromDb(chainId);
+  const dbByVault = fromDb
+    ? new Map(fromDb.map((s) => [s.address.toLowerCase(), s] as const))
+    : null;
 
-  const baseRows: Omit<
-    CampaignSummary,
-    | "totalPrincipal"
-    | "allocatedYield"
-    | "unallocatedYield"
-    | "marketLabel"
-    | "marketKey"
-    | "meta"
-  >[] = [];
+  const missingVaults = vaults.filter(
+    (v) => !dbByVault?.has(v.vault.toLowerCase()),
+  );
 
-  for (let i = 0; i < vaults.length; i++) {
-    const creatorRes = metaReads[i * 4];
-    const id20Res = metaReads[i * 4 + 1];
-    const gaugeRes = metaReads[i * 4 + 2];
-    const maxRes = metaReads[i * 4 + 3];
-    if (
-      creatorRes?.status !== "success" ||
-      id20Res?.status !== "success" ||
-      gaugeRes?.status !== "success" ||
-      maxRes?.status !== "success"
-    ) {
-      continue;
-    }
-    baseRows.push({
-      address: vaults[i].vault,
-      creator: getAddress(creatorRes.result as Address),
-      id20: getAddress(id20Res.result as Address),
-      gauge: getAddress(gaugeRes.result as Address),
-      maxRecipients: Number(maxRes.result),
-      blockNumber: BigInt(0),
-      transactionHash: null,
+  let rpcByVault = new Map<string, CreatedBaseRow>();
+  if (missingVaults.length > 0) {
+    const metaReads = await publicClient.multicall({
+      contracts: missingVaults.flatMap(({ vault }) => [
+        {
+          address: vault,
+          abi: campaignAbi,
+          functionName: "creator" as const,
+        },
+        {
+          address: vault,
+          abi: campaignAbi,
+          functionName: "id20" as const,
+        },
+        {
+          address: vault,
+          abi: campaignAbi,
+          functionName: "gauge" as const,
+        },
+        {
+          address: vault,
+          abi: campaignAbi,
+          functionName: "maxRecipients" as const,
+        },
+      ]),
+      allowFailure: true,
     });
+
+    for (let i = 0; i < missingVaults.length; i++) {
+      const creatorRes = metaReads[i * 4];
+      const id20Res = metaReads[i * 4 + 1];
+      const gaugeRes = metaReads[i * 4 + 2];
+      const maxRes = metaReads[i * 4 + 3];
+      if (
+        creatorRes?.status !== "success" ||
+        id20Res?.status !== "success" ||
+        gaugeRes?.status !== "success" ||
+        maxRes?.status !== "success"
+      ) {
+        continue;
+      }
+      const row: CreatedBaseRow = {
+        address: missingVaults[i].vault,
+        creator: getAddress(creatorRes.result as Address),
+        id20: getAddress(id20Res.result as Address),
+        gauge: getAddress(gaugeRes.result as Address),
+        maxRecipients: Number(maxRes.result),
+        blockNumber: BigInt(0),
+        transactionHash: null,
+      };
+      rpcByVault.set(row.address.toLowerCase(), row);
+    }
   }
 
-  const summaries = await enrichSummaries(publicClient, chainId, baseRows);
+  const baseRows: CreatedBaseRow[] = [];
+  const seeded: CampaignSummary[] = [];
+  for (const { vault } of vaults) {
+    const key = vault.toLowerCase();
+    const fromDbRow = dbByVault?.get(key);
+    if (fromDbRow) {
+      seeded.push(fromDbRow);
+      continue;
+    }
+    const rpcRow = rpcByVault.get(key);
+    if (rpcRow) baseRows.push(rpcRow);
+  }
+
+  const rpcSummaries =
+    baseRows.length > 0
+      ? await enrichSummaries(publicClient, chainId, baseRows)
+      : [];
+  const summaries = [
+    ...(seeded.length > 0
+      ? await enrichCampaignFunds(publicClient, seeded)
+      : []),
+    ...rpcSummaries,
+  ];
   const summaryByVault = new Map(
     summaries.map((s) => [s.address.toLowerCase(), s]),
   );

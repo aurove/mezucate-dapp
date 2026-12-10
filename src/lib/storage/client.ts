@@ -100,6 +100,21 @@ export async function fetchCampaignMeta(
   return res.json();
 }
 
+/** Batched create-event ∪ meta list from Postgres (no live funds). */
+export async function fetchCampaignsList(
+  chainId: number,
+  opts?: { creator?: string; limit?: number },
+): Promise<{ configured: boolean; campaigns: CampaignMetaDto[] }> {
+  const qs = new URLSearchParams({ chainId: String(chainId) });
+  if (opts?.creator) qs.set("creator", opts.creator);
+  if (opts?.limit != null) qs.set("limit", String(opts.limit));
+  const res = await fetch(`/api/campaigns?${qs}`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Failed to list campaigns (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function saveCampaignMeta(input: {
   walletClient: WalletClient;
   account: Address;

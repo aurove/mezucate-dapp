@@ -38,7 +38,10 @@ export function EventIndexSync() {
               const key = q.queryKey[0];
               return (
                 key === "campaigns-created-by" ||
+                key === "campaigns-created-by-funds" ||
                 key === "campaigns-discover" ||
+                key === "campaigns-discover-funds" ||
+                key === "campaigns-sponsored-by" ||
                 key === "campaigns-claims" ||
                 key === "campaign-detail"
               );

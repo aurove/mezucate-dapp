@@ -11,7 +11,7 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 | Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
 | Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
 | SQL migration | `supabase/migrations/20260326120000_mezucate_schema.sql` (single baseline) |
-| APIs | `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
+| APIs | `GET /api/campaigns?chainId=` (batched list), `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
 
 ## Tables
 

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
+  enrichCampaignFunds,
   fetchCampaignSummaries,
   formatRpcError,
   type CampaignSummary,
@@ -57,6 +58,7 @@ export function DiscoverFilters() {
   const appChain = getAppChain();
   const chainId = appChain.id;
   const publicClient = usePublicClient({ chainId });
+  const queryClient = useQueryClient();
   const pricesQuery = useSpotPrices();
 
   const listQuery = useQuery({
@@ -64,10 +66,45 @@ export function DiscoverFilters() {
     enabled: Boolean(publicClient),
     queryFn: async () => {
       if (!publicClient) return [];
-      return fetchCampaignSummaries(publicClient, chainId);
+      // Paint from Postgres immediately; funds enrich below.
+      return fetchCampaignSummaries(publicClient, chainId, { funds: false });
     },
     staleTime: 15_000,
   });
+
+  // Key on addresses only so setQueryData(funds) does not re-trigger enrich.
+  const listAddressKey = useMemo(
+    () =>
+      (listQuery.data ?? [])
+        .map((c) => c.address.toLowerCase())
+        .sort()
+        .join(","),
+    [listQuery.data],
+  );
+
+  const fundsQuery = useQuery({
+    queryKey: ["campaigns-discover-funds", chainId, listAddressKey],
+    enabled: Boolean(publicClient && listQuery.isSuccess && listAddressKey),
+    queryFn: async () => {
+      if (!publicClient) return false;
+      const current =
+        queryClient.getQueryData<CampaignSummary[]>([
+          "campaigns-discover",
+          chainId,
+        ]) ?? [];
+      if (current.length === 0) return false;
+      const enriched = await enrichCampaignFunds(publicClient, current);
+      queryClient.setQueryData(["campaigns-discover", chainId], enriched);
+      return true;
+    },
+    staleTime: 15_000,
+  });
+
+  useEffect(() => {
+    if (fundsQuery.isError && process.env.NODE_ENV !== "production") {
+      console.warn("[discover] fund enrich failed", fundsQuery.error);
+    }
+  }, [fundsQuery.isError, fundsQuery.error]);
 
   const results = useMemo(
     () => filterCampaigns(listQuery.data ?? [], query, chip),
@@ -81,6 +118,12 @@ export function DiscoverFilters() {
     })),
     pricesQuery.data,
   );
+
+  const loadingLabel = listQuery.isLoading
+    ? "Loading campaigns…"
+    : fundsQuery.isFetching
+      ? "Updating balances…"
+      : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -114,7 +157,7 @@ export function DiscoverFilters() {
       </div>
 
       {listQuery.isLoading ? (
-        <p className="m-0 text-sm text-mute">Loading campaigns from chain…</p>
+        <p className="m-0 text-sm text-mute">{loadingLabel}</p>
       ) : listQuery.isError ? (
         <EmptyState
           eyebrow="Discover"
@@ -122,7 +165,7 @@ export function DiscoverFilters() {
           body={
             listQuery.error
               ? formatRpcError(listQuery.error)
-              : "RPC getLogs failed."
+              : "Campaign list failed."
           }
         />
       ) : results.length === 0 ? (
@@ -145,6 +188,7 @@ export function DiscoverFilters() {
         <p className="m-0 font-mono text-[11px] text-mute">
           Showing {results.length} of {listQuery.data.length} · pools{" "}
           {formatUsd(poolsUsd)} principal
+          {fundsQuery.isFetching ? " · updating balances…" : ""}
         </p>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
@@ -15,9 +15,11 @@ import {
 import { UsdTotal } from "@/components/app/ui/UsdAmount";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
+  enrichCampaignFunds,
   fetchCampaignsCreatedBy,
   fetchCampaignsSponsoredBy,
   formatRpcError,
+  type CampaignSummary,
 } from "@/lib/campaigns";
 import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { getAppChain } from "@/lib/web3/chains";
@@ -28,6 +30,7 @@ export function CampaignsList() {
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
   const publicClient = usePublicClient();
+  const queryClient = useQueryClient();
   const { openDrawer } = useUserDrawer();
   const appChain = getAppChain();
   const onWrongNetwork = isConnected && chainId !== appChain.id;
@@ -40,9 +43,48 @@ export function CampaignsList() {
     enabled: Boolean(address && publicClient && !onWrongNetwork),
     queryFn: async () => {
       if (!address || !publicClient) return [];
-      return fetchCampaignsCreatedBy(publicClient, chainId, address);
+      return fetchCampaignsCreatedBy(publicClient, chainId, address, {
+        funds: false,
+      });
     },
     refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+
+  const createdAddressKey = useMemo(
+    () =>
+      (createdQuery.data ?? [])
+        .map((c) => c.address.toLowerCase())
+        .sort()
+        .join(","),
+    [createdQuery.data],
+  );
+
+  const createdFundsQuery = useQuery({
+    queryKey: ["campaigns-created-by-funds", chainId, address, createdAddressKey],
+    enabled: Boolean(
+      address &&
+        publicClient &&
+        !onWrongNetwork &&
+        createdQuery.isSuccess &&
+        createdAddressKey,
+    ),
+    queryFn: async () => {
+      if (!address || !publicClient) return false;
+      const current =
+        queryClient.getQueryData<CampaignSummary[]>([
+          "campaigns-created-by",
+          chainId,
+          address,
+        ]) ?? [];
+      if (current.length === 0) return false;
+      const enriched = await enrichCampaignFunds(publicClient, current);
+      queryClient.setQueryData(
+        ["campaigns-created-by", chainId, address],
+        enriched,
+      );
+      return true;
+    },
     staleTime: 15_000,
   });
 
@@ -109,13 +151,15 @@ export function CampaignsList() {
             isConnected && !onWrongNetwork ? String(campaigns.length) : "—"
           }
           meta={
-            createdQuery.isFetching
-              ? "Loading from chain…"
-              : onWrongNetwork
-                ? `Switch to ${appChain.name}`
-                : isConnected
-                  ? "Created by this wallet"
-                  : "Connect wallet to load"
+            createdQuery.isLoading
+              ? "Loading from index…"
+              : createdFundsQuery.isFetching
+                ? "Updating balances…"
+                : onWrongNetwork
+                  ? `Switch to ${appChain.name}`
+                  : isConnected
+                    ? "Created by this wallet"
+                    : "Connect wallet to load"
           }
         />
         <AppStat
