@@ -29,10 +29,10 @@ export const APP_NAV: AppNavItem[] = [
   {
     key: "claims",
     href: "/app/claims",
-    label: "Claims",
+    label: "Cash out",
     icon: "↓",
     eyebrow: "App · Rewards",
-    title: "Claims",
+    title: "Cash out",
   },
   {
     key: "settings",

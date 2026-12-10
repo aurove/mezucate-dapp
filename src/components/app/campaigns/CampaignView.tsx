@@ -715,7 +715,7 @@ export function CampaignView({
             />
             <HeroActionButton
               label="Claim"
-              hint="Contributor yield"
+              hint="Cash out to MUSD"
               href="/app/claims"
             />
             <HeroActionButton

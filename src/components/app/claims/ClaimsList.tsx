@@ -12,12 +12,15 @@ import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import { UsdAmount, UsdTotal } from "@/components/app/ui/UsdAmount";
 import {
   CLAIM_MULTICALL_BATCH_SIZE,
+  buildCashOutToMusdSteps,
   campaignDisplayName,
+  cashOutMarketSummary,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
   fetchCampaignsWithShareFor,
   multicall3Abi,
 } from "@/lib/campaigns";
+import { CASH_OUT_SLIPPAGE_BPS } from "@/lib/markets/clSwap";
 import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import {
   TransactionFlowButton,
@@ -50,12 +53,13 @@ export function ClaimsList() {
     rows.map((r) => ({ amount: r.shareOf, marketKey: r.marketKey })),
     pricesQuery.data,
   );
+  const cashOutMarkets = useMemo(() => cashOutMarketSummary(rows), [rows]);
 
-  const claimAllSteps = useMemo((): TxStep[] => {
+  const cashOutSteps = useMemo((): TxStep[] => {
     if (!address || rows.length === 0) return [];
     const chunks = chunkClaimCampaigns(rows, CLAIM_MULTICALL_BATCH_SIZE);
     const multiBatch = chunks.length > 1;
-    return chunks.map((chunk, i) => {
+    const claimSteps = chunks.map((chunk, i) => {
       const calls = chunk.map((row) =>
         encodeCampaignClaimCall(row.address, address),
       );
@@ -76,7 +80,15 @@ export function ClaimsList() {
         },
       });
     });
-  }, [address, rows]);
+
+    const swapSteps = buildCashOutToMusdSteps({
+      rows,
+      prices: pricesQuery.data,
+      slippageBps: CASH_OUT_SLIPPAGE_BPS,
+    });
+
+    return [...claimSteps, ...swapSteps];
+  }, [address, rows, pricesQuery.data]);
 
   const refreshClaims = () => {
     void queryClient.invalidateQueries({
@@ -89,8 +101,8 @@ export function ClaimsList() {
       <div className="flex flex-col gap-3">
         <EmptyState
           eyebrow="Claims"
-          title="Connect to see claimable yield"
-          body="We list every campaign where you hold a positive shareOf, then claim them in Multicall3 batches of 25."
+          title="Connect to cash out claimable yield"
+          body="We list every campaign where you hold a positive shareOf, claim in Multicall3 batches of 25, then swap received Id20 to MUSD."
         />
         <button
           type="button"
@@ -123,14 +135,18 @@ export function ClaimsList() {
           meta="With shareOf > 0"
         />
         <AppStat
-          label="Wallet"
-          value={shortAddress(address!)}
-          meta="Recipient for claim()"
+          label="Cash-out to"
+          value="MUSD"
+          meta={
+            cashOutMarkets.length > 0
+              ? `Via ${cashOutMarkets.join(" · ")}`
+              : "Mezo CL swap after claim"
+          }
         />
       </section>
 
       {query.isLoading ? (
-        <Panel title="Ready to claim">
+        <Panel title="Ready to cash out">
           <p className="m-0 px-5 py-8 text-sm text-mute">
             Scanning campaigns for your share…
           </p>
@@ -138,30 +154,32 @@ export function ClaimsList() {
       ) : rows.length === 0 ? (
         <EmptyState
           eyebrow="Claims"
-          title="Nothing claimable"
-          body="When a creator allocates yield to your address, it will show up here."
+          title="Nothing to cash out"
+          body="When a creator allocates yield to your address, it will show up here for claim → MUSD."
           actionHref="/app/discover"
           actionLabel="Discover campaigns"
         />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="m-0 text-sm text-mute">
-              Claims run through Multicall3 in batches of{" "}
-              {CLAIM_MULTICALL_BATCH_SIZE}. A failed single claim is skipped
-              without reverting the rest of that batch.
+            <p className="m-0 text-sm text-mute max-w-xl">
+              Cash-out claims Id20 in Multicall3 batches of{" "}
+              {CLAIM_MULTICALL_BATCH_SIZE}, then swaps received tokens to MUSD
+              on Mezo CL ({CASH_OUT_SLIPPAGE_BPS / 100}% slippage). A failed
+              single claim is skipped without reverting that batch.
             </p>
             <TransactionFlowButton
-              steps={claimAllSteps}
+              steps={cashOutSteps}
+              disabled={pricesQuery.isLoading && !pricesQuery.data}
               onComplete={refreshClaims}
             >
               {rows.length === 1
-                ? "Claim 1 campaign"
-                : `Claim all (${rows.length})`}
+                ? "Cash out 1 campaign"
+                : `Cash out all (${rows.length})`}
             </TransactionFlowButton>
           </div>
 
-          <Panel title="Ready to claim">
+          <Panel title="Ready to cash out">
             {rows.map((row) => {
               const title = campaignDisplayName({
                 address: row.address,
