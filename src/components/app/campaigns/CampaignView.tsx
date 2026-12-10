@@ -399,6 +399,7 @@ export function CampaignView({
     void queryClient.invalidateQueries({ queryKey: ["campaign-meta"] });
     void queryClient.invalidateQueries({ queryKey: ["campaign-proofs"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-created-by"] });
+    void queryClient.invalidateQueries({ queryKey: ["campaigns-sponsored-by"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-discover"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-claims"] });
   };

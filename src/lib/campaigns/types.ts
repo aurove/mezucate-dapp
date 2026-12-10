@@ -25,6 +25,13 @@ export type SponsorPosition = {
   amount: bigint;
 };
 
+/** Campaign where the viewer holds live mPOS principal NFTs. */
+export type SponsoredCampaign = CampaignSummary & {
+  positionCount: number;
+  sponsoredPrincipal: bigint;
+  positions: SponsorPosition[];
+};
+
 export type AllocationEvent = {
   recipient: Address;
   amount: bigint;

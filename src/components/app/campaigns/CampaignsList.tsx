@@ -9,11 +9,13 @@ import { UsdTotal } from "@/components/app/ui/UsdAmount";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
   fetchCampaignsCreatedBy,
+  fetchCampaignsSponsoredBy,
   formatRpcError,
 } from "@/lib/campaigns";
 import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { getAppChain } from "@/lib/web3/chains";
 import { CreatedCampaignRow } from "./CreatedCampaignRow";
+import { SponsoredCampaignRow } from "./SponsoredCampaignRow";
 
 export function CampaignsList() {
   const { address, isConnected } = useAccount();
@@ -24,7 +26,7 @@ export function CampaignsList() {
   const onWrongNetwork = isConnected && chainId !== appChain.id;
   const pricesQuery = useSpotPrices();
 
-  const query = useQuery({
+  const createdQuery = useQuery({
     queryKey: ["campaigns-created-by", chainId, address],
     enabled: Boolean(address && publicClient && !onWrongNetwork),
     queryFn: async () => {
@@ -35,7 +37,20 @@ export function CampaignsList() {
     staleTime: 15_000,
   });
 
-  const campaigns = query.data ?? [];
+  const sponsoredQuery = useQuery({
+    queryKey: ["campaigns-sponsored-by", chainId, address],
+    enabled: Boolean(address && publicClient && !onWrongNetwork),
+    queryFn: async () => {
+      if (!address || !publicClient) return [];
+      return fetchCampaignsSponsoredBy(publicClient, chainId, address);
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+
+  const campaigns = createdQuery.data ?? [];
+  const sponsored = sponsoredQuery.data ?? [];
+
   const unallocUsd =
     isConnected && !onWrongNetwork
       ? sumAmountUsd(
@@ -46,11 +61,11 @@ export function CampaignsList() {
           pricesQuery.data,
         )
       : null;
-  const principalUsd =
+  const sponsoredUsd =
     isConnected && !onWrongNetwork
       ? sumAmountUsd(
-          campaigns.map((c) => ({
-            amount: c.totalPrincipal,
+          sponsored.map((c) => ({
+            amount: c.sponsoredPrincipal,
             marketKey: c.marketKey,
           })),
           pricesQuery.data,
@@ -59,14 +74,14 @@ export function CampaignsList() {
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppStat
           label="Your campaigns"
           value={
             isConnected && !onWrongNetwork ? String(campaigns.length) : "—"
           }
           meta={
-            query.isFetching
+            createdQuery.isFetching
               ? "Loading from chain…"
               : onWrongNetwork
                 ? `Switch to ${appChain.name}`
@@ -87,15 +102,41 @@ export function CampaignsList() {
           meta="USD across your campaigns"
         />
         <AppStat
-          label="Total principal"
+          label="Sponsored"
+          value={
+            isConnected && !onWrongNetwork ? String(sponsored.length) : "—"
+          }
+          meta={
+            sponsoredQuery.isFetching
+              ? "Scanning mPOS…"
+              : "Campaigns with your positions"
+          }
+        />
+        <AppStat
+          label="Your principal"
           value={
             isConnected && !onWrongNetwork ? (
-              <UsdTotal value={principalUsd} loading={pricesQuery.isLoading} />
+              <UsdTotal
+                value={
+                  sponsored.length === 0 && pricesQuery.data
+                    ? 0
+                    : sponsoredUsd
+                }
+                loading={pricesQuery.isLoading}
+              />
             ) : (
               "—"
             )
           }
-          meta="USD · sponsors can withdraw anytime"
+          meta={
+            isConnected && !onWrongNetwork
+              ? `USD in ${sponsored.reduce((n, c) => n + c.positionCount, 0)} NFT position${
+                  sponsored.reduce((n, c) => n + c.positionCount, 0) === 1
+                    ? ""
+                    : "s"
+                }`
+              : "From PositionRegistry NFTs"
+          }
         />
       </section>
 
@@ -104,7 +145,7 @@ export function CampaignsList() {
           <EmptyState
             eyebrow="Wallet"
             title="Connect to see your campaigns"
-            body="Campaigns are listed from CampaignFactory.create events where you are the creator."
+            body="Created campaigns and sponsored mPOS positions load from your connected wallet."
           />
           <button
             type="button"
@@ -129,48 +170,96 @@ export function CampaignsList() {
             {`Switch to ${appChain.name}`}
           </button>
         </div>
-      ) : query.isError ? (
-        <EmptyState
-          eyebrow="Read failed"
-          title="Could not load campaigns"
-          body={
-            query.error
-              ? formatRpcError(query.error)
-              : "RPC getLogs / multicall failed. Try again in a moment."
-          }
-          actionHref="/app/campaigns"
-          actionLabel="Retry"
-        />
-      ) : query.isLoading ? (
-        <Panel title="Your campaigns">
-          <p className="m-0 px-5 py-8 text-sm text-mute">
-            Scanning CampaignCreated events…
-          </p>
-        </Panel>
-      ) : campaigns.length === 0 ? (
-        <EmptyState
-          eyebrow="Creator"
-          title="No campaigns yet"
-          body="Deploy a Campaign clone for an Id20 Earn market. You stay the creator and can allocate yield later."
-          actionHref="/app/campaigns/new"
-          actionLabel="New campaign"
-        />
       ) : (
-        <Panel
-          title="Your campaigns"
-          href="/app/campaigns/new"
-          linkLabel="New →"
-        >
-          <div className="hidden sm:grid grid-cols-[1.4fr_0.8fr_0.7fr_0.6fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
-            <span>Campaign</span>
-            <span>Status</span>
-            <span>Yield / principal</span>
-            <span>Seats</span>
-          </div>
-          {campaigns.map((campaign) => (
-            <CreatedCampaignRow key={campaign.address} campaign={campaign} />
-          ))}
-        </Panel>
+        <>
+          {createdQuery.isError ? (
+            <EmptyState
+              eyebrow="Read failed"
+              title="Could not load created campaigns"
+              body={
+                createdQuery.error
+                  ? formatRpcError(createdQuery.error)
+                  : "RPC getLogs / multicall failed. Try again in a moment."
+              }
+              actionHref="/app/campaigns"
+              actionLabel="Retry"
+            />
+          ) : createdQuery.isLoading ? (
+            <Panel title="Your campaigns">
+              <p className="m-0 px-5 py-8 text-sm text-mute">
+                Scanning CampaignCreated events…
+              </p>
+            </Panel>
+          ) : campaigns.length === 0 ? (
+            <EmptyState
+              eyebrow="Creator"
+              title="No campaigns yet"
+              body="Deploy a Campaign clone for an Id20 Earn market. You stay the creator and can allocate yield later."
+              actionHref="/app/campaigns/new"
+              actionLabel="New campaign"
+            />
+          ) : (
+            <Panel
+              title="Your campaigns"
+              href="/app/campaigns/new"
+              linkLabel="New →"
+            >
+              <div className="hidden sm:grid grid-cols-[1.4fr_0.8fr_0.7fr_0.6fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
+                <span>Campaign</span>
+                <span>Status</span>
+                <span>Yield / principal</span>
+                <span>Seats</span>
+              </div>
+              {campaigns.map((campaign) => (
+                <CreatedCampaignRow
+                  key={campaign.address}
+                  campaign={campaign}
+                />
+              ))}
+            </Panel>
+          )}
+
+          {sponsoredQuery.isError ? (
+            <EmptyState
+              eyebrow="Sponsored"
+              title="Could not load sponsored positions"
+              body={
+                sponsoredQuery.error
+                  ? formatRpcError(sponsoredQuery.error)
+                  : "PositionRegistry scan failed."
+              }
+            />
+          ) : sponsoredQuery.isLoading ? (
+            <Panel title="Sponsored campaigns">
+              <p className="m-0 px-5 py-8 text-sm text-mute">
+                Scanning PositionMinted for your mPOS NFTs…
+              </p>
+            </Panel>
+          ) : sponsored.length === 0 ? (
+            <EmptyState
+              eyebrow="Sponsor"
+              title="No sponsored positions"
+              body="Deposit Id20 into a campaign to mint an mPOS NFT. Sponsored campaigns will show up here with a link to withdraw or add more."
+              actionHref="/app/discover"
+              actionLabel="Discover campaigns"
+            />
+          ) : (
+            <Panel title="Sponsored campaigns">
+              <div className="hidden sm:grid grid-cols-[1.4fr_0.7fr_0.9fr_0.5fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
+                <span>Campaign</span>
+                <span>Positions</span>
+                <span>Your principal</span>
+                <span />
+              </div>
+              {sponsored.map((campaign) => (
+                <SponsoredCampaignRow
+                  key={campaign.address}
+                  campaign={campaign}
+                />
+              ))}
+            </Panel>
+          )}
+        </>
       )}
     </div>
   );

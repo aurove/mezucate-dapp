@@ -28,6 +28,7 @@ import type {
   AllocationEvent,
   CampaignDetail,
   CampaignSummary,
+  SponsoredCampaign,
   SponsorPosition,
 } from "./types";
 
@@ -601,4 +602,227 @@ export async function fetchCampaignsWithShareFor(
       return { ...c, shareOf: share };
     })
     .filter((c) => c.shareOf > BigInt(0));
+}
+
+type IndexedMintRow = {
+  tokenId: string;
+  vault: string;
+  to: string;
+};
+
+async function fetchMintedTokenIdsToSponsor(
+  publicClient: PublicClient,
+  chainId: number,
+  sponsor: Address,
+): Promise<bigint[] | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const indexed = await ensureContractEventsIndexed({
+      publicClient,
+      chainId,
+      eventKeys: ["position_minted"],
+    });
+    if (!indexed) return null;
+    const { configured, rows } = await fetchIndexedEventRows<IndexedMintRow>(
+      "position_minted",
+      {
+        chainId,
+        to: getAddress(sponsor),
+        limit: 1000,
+      },
+    );
+    if (!configured) return null;
+    return [...new Set(rows.map((r) => BigInt(r.tokenId)))];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Campaigns where `sponsor` currently owns live mPOS principal NFTs.
+ * Discovers candidate token ids from PositionMinted (index or logs), then
+ * verifies ownerOf + amountOf on-chain and aggregates by vault.
+ */
+export async function fetchCampaignsSponsoredBy(
+  publicClient: PublicClient,
+  chainId: number,
+  sponsor: Address,
+): Promise<SponsoredCampaign[]> {
+  const registry = getContractAddress(chainId, "PositionRegistry");
+  const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
+  if (!registry || fromBlock == null) return [];
+
+  let tokenIds: bigint[] = [];
+  const fromIndex = await fetchMintedTokenIdsToSponsor(
+    publicClient,
+    chainId,
+    sponsor,
+  );
+  if (fromIndex) {
+    tokenIds = fromIndex;
+  } else {
+    const logs = await getLogsChunked(publicClient, {
+      address: registry,
+      event: mintedEvent,
+      args: { to: sponsor },
+      fromBlock: BigInt(fromBlock),
+      toBlock: "latest",
+    });
+    tokenIds = [
+      ...new Set(
+        logs
+          .map((log) => {
+            const args = (log as { args?: { tokenId?: bigint } }).args;
+            return args?.tokenId;
+          })
+          .filter((id): id is bigint => id != null),
+      ),
+    ];
+  }
+
+  if (tokenIds.length === 0) return [];
+
+  const reads = await publicClient.multicall({
+    contracts: tokenIds.flatMap((tokenId) => [
+      {
+        address: registry,
+        abi: positionRegistryAbi,
+        functionName: "ownerOf" as const,
+        args: [tokenId] as const,
+      },
+      {
+        address: registry,
+        abi: positionRegistryAbi,
+        functionName: "amountOf" as const,
+        args: [tokenId] as const,
+      },
+      {
+        address: registry,
+        abi: positionRegistryAbi,
+        functionName: "vaultOf" as const,
+        args: [tokenId] as const,
+      },
+    ]),
+    allowFailure: true,
+  });
+
+  const sponsorLc = sponsor.toLowerCase();
+  const byVault = new Map<
+    string,
+    { vault: Address; positions: SponsorPosition[] }
+  >();
+
+  for (let i = 0; i < tokenIds.length; i++) {
+    const ownerRes = reads[i * 3];
+    const amountRes = reads[i * 3 + 1];
+    const vaultRes = reads[i * 3 + 2];
+    if (
+      ownerRes?.status !== "success" ||
+      amountRes?.status !== "success" ||
+      vaultRes?.status !== "success"
+    ) {
+      continue;
+    }
+    const owner = getAddress(ownerRes.result as Address);
+    if (owner.toLowerCase() !== sponsorLc) continue;
+    const amount = amountRes.result as bigint;
+    if (amount === BigInt(0)) continue;
+    const vault = getAddress(vaultRes.result as Address);
+    const key = vault.toLowerCase();
+    const entry = byVault.get(key) ?? { vault, positions: [] };
+    entry.positions.push({ tokenId: tokenIds[i], amount });
+    byVault.set(key, entry);
+  }
+
+  if (byVault.size === 0) return [];
+
+  const vaults = [...byVault.values()];
+  const metaReads = await publicClient.multicall({
+    contracts: vaults.flatMap(({ vault }) => [
+      {
+        address: vault,
+        abi: campaignAbi,
+        functionName: "creator" as const,
+      },
+      {
+        address: vault,
+        abi: campaignAbi,
+        functionName: "id20" as const,
+      },
+      {
+        address: vault,
+        abi: campaignAbi,
+        functionName: "gauge" as const,
+      },
+      {
+        address: vault,
+        abi: campaignAbi,
+        functionName: "maxRecipients" as const,
+      },
+    ]),
+    allowFailure: true,
+  });
+
+  const baseRows: Omit<
+    CampaignSummary,
+    | "totalPrincipal"
+    | "allocatedYield"
+    | "unallocatedYield"
+    | "marketLabel"
+    | "marketKey"
+    | "meta"
+  >[] = [];
+
+  for (let i = 0; i < vaults.length; i++) {
+    const creatorRes = metaReads[i * 4];
+    const id20Res = metaReads[i * 4 + 1];
+    const gaugeRes = metaReads[i * 4 + 2];
+    const maxRes = metaReads[i * 4 + 3];
+    if (
+      creatorRes?.status !== "success" ||
+      id20Res?.status !== "success" ||
+      gaugeRes?.status !== "success" ||
+      maxRes?.status !== "success"
+    ) {
+      continue;
+    }
+    baseRows.push({
+      address: vaults[i].vault,
+      creator: getAddress(creatorRes.result as Address),
+      id20: getAddress(id20Res.result as Address),
+      gauge: getAddress(gaugeRes.result as Address),
+      maxRecipients: Number(maxRes.result),
+      blockNumber: BigInt(0),
+      transactionHash: null,
+    });
+  }
+
+  const summaries = await enrichSummaries(publicClient, baseRows);
+  const summaryByVault = new Map(
+    summaries.map((s) => [s.address.toLowerCase(), s]),
+  );
+
+  const sponsored: SponsoredCampaign[] = [];
+  for (const { vault, positions } of vaults) {
+    const summary = summaryByVault.get(vault.toLowerCase());
+    if (!summary) continue;
+    const sponsoredPrincipal = positions.reduce(
+      (sum, p) => sum + p.amount,
+      BigInt(0),
+    );
+    sponsored.push({
+      ...summary,
+      positionCount: positions.length,
+      sponsoredPrincipal,
+      positions: positions.sort((a, b) => (a.tokenId > b.tokenId ? -1 : 1)),
+    });
+  }
+
+  return sponsored.sort((a, b) =>
+    a.sponsoredPrincipal === b.sponsoredPrincipal
+      ? 0
+      : a.sponsoredPrincipal > b.sponsoredPrincipal
+        ? -1
+        : 1,
+  );
 }

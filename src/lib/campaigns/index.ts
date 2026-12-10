@@ -6,6 +6,7 @@ export {
 export {
   fetchCampaignDetail,
   fetchCampaignsCreatedBy,
+  fetchCampaignsSponsoredBy,
   fetchCampaignSummaries,
   fetchCampaignsWithShareFor,
   fetchRecentAllocations,
@@ -45,5 +46,6 @@ export type {
   CampaignDetail,
   CampaignSummary,
   CreatedCampaign,
+  SponsoredCampaign,
   SponsorPosition,
 } from "./types";
