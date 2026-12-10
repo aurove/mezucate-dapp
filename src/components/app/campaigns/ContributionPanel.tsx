@@ -21,7 +21,13 @@ function fieldClass() {
   return "w-full min-h-11 px-4 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30";
 }
 
-export function ContributionPanel({ campaign }: { campaign: Address }) {
+export function ContributionPanel({
+  campaign,
+  embedded = false,
+}: {
+  campaign: Address;
+  embedded?: boolean;
+}) {
   const chainId = useChainId();
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
@@ -91,8 +97,7 @@ export function ContributionPanel({ campaign }: { campaign: Address }) {
     }
   };
 
-  return (
-    <Panel title="Weekly contribution proofs">
+  const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Contributors submit one proof per Mezo/Aurove epoch (
@@ -228,6 +233,8 @@ export function ContributionPanel({ campaign }: { campaign: Address }) {
           )}
         </div>
       </div>
-    </Panel>
   );
+
+  if (embedded) return body;
+  return <Panel title="Weekly contribution proofs">{body}</Panel>;
 }

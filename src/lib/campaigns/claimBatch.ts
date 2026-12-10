@@ -1,0 +1,72 @@
+import {
+  encodeFunctionData,
+  type Address,
+  type Hex,
+} from "viem";
+import { campaignAbi } from "./abi";
+
+/** Max `claim` calls packed into one Multicall3 transaction. */
+export const CLAIM_MULTICALL_BATCH_SIZE = 25;
+
+export const multicall3Abi = [
+  {
+    type: "function",
+    name: "aggregate3",
+    stateMutability: "payable",
+    inputs: [
+      {
+        name: "calls",
+        type: "tuple[]",
+        components: [
+          { name: "target", type: "address" },
+          { name: "allowFailure", type: "bool" },
+          { name: "callData", type: "bytes" },
+        ],
+      },
+    ],
+    outputs: [
+      {
+        name: "returnData",
+        type: "tuple[]",
+        components: [
+          { name: "success", type: "bool" },
+          { name: "returnData", type: "bytes" },
+        ],
+      },
+    ],
+  },
+] as const;
+
+export type Multicall3Call3 = {
+  target: Address;
+  allowFailure: boolean;
+  callData: Hex;
+};
+
+export function encodeCampaignClaimCall(
+  campaign: Address,
+  recipient: Address,
+): Multicall3Call3 {
+  return {
+    target: campaign,
+    // Skip a single failed claim without reverting the whole batch.
+    allowFailure: true,
+    callData: encodeFunctionData({
+      abi: campaignAbi,
+      functionName: "claim",
+      args: [recipient],
+    }),
+  };
+}
+
+export function chunkClaimCampaigns<T>(
+  items: T[],
+  batchSize = CLAIM_MULTICALL_BATCH_SIZE,
+): T[][] {
+  const size = Math.max(1, batchSize);
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}

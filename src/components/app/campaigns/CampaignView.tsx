@@ -35,12 +35,78 @@ import {
 import { fetchCampaignMeta } from "@/lib/storage/client";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
+import { CampaignSideDrawer } from "./CampaignSideDrawer";
 import { ContributionPanel } from "./ContributionPanel";
 
 type Props = {
   address: Address | string;
   backHref?: string;
 };
+
+type CampaignDrawerId = "sponsor" | "creator" | "proofs";
+
+function heroActionClass(active: boolean) {
+  return [
+    "flex min-h-11 min-w-0 flex-1 md:flex-none md:w-full items-center justify-between gap-2",
+    "rounded-full border px-4 py-2.5 text-left transition-colors",
+    active
+      ? "border-forest bg-forest text-cream"
+      : "border-forest/15 bg-cream-2 text-forest hover:border-forest/30",
+  ].join(" ");
+}
+
+function HeroActionButton({
+  label,
+  hint,
+  active,
+  onClick,
+  href,
+}: {
+  label: string;
+  hint: string;
+  active?: boolean;
+  onClick?: () => void;
+  /** When set, renders a link instead of a drawer toggle. */
+  href?: string;
+}) {
+  const inner = (
+    <>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold truncate">{label}</span>
+        <span
+          className={[
+            "block text-[11px] truncate",
+            active ? "text-cream/75" : "text-mute",
+          ].join(" ")}
+        >
+          {hint}
+        </span>
+      </span>
+      <span className="shrink-0 text-sm opacity-70" aria-hidden>
+        {href ? "↗" : active ? "×" : "→"}
+      </span>
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={heroActionClass(false)}>
+        {inner}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={Boolean(active)}
+      className={heroActionClass(Boolean(active))}
+    >
+      {inner}
+    </button>
+  );
+}
 
 function RoleBadge({ label }: { label: string }) {
   return (
@@ -57,9 +123,11 @@ function fieldClass() {
 function SponsorPanel({
   detail,
   onDone,
+  embedded = false,
 }: {
   detail: CampaignDetail;
   onDone: () => void;
+  embedded?: boolean;
 }) {
   const { address, isConnected } = useAccount();
   const { openDrawer } = useUserDrawer();
@@ -107,8 +175,7 @@ function SponsorPanel({
     ];
   }, [detail, parsedDeposit]);
 
-  return (
-    <Panel title="Sponsor">
+  const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Deposit {detail.id20Symbol} principal into this campaign. Principal
@@ -258,16 +325,20 @@ function SponsorPanel({
           )}
         </div>
       </div>
-    </Panel>
   );
+
+  if (embedded) return body;
+  return <Panel title="Sponsor">{body}</Panel>;
 }
 
 function CreatorPanel({
   detail,
   onDone,
+  embedded = false,
 }: {
   detail: CampaignDetail;
   onDone: () => void;
+  embedded?: boolean;
 }) {
   const { address } = useAccount();
   const isCreator = addressesMatch(address, detail.creator);
@@ -319,8 +390,7 @@ function CreatorPanel({
     }),
   ];
 
-  return (
-    <Panel title="Creator">
+  const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Only the campaign creator can allocate unallocated yield. Index 0
@@ -422,87 +492,10 @@ function CreatorPanel({
           </>
         )}
       </div>
-    </Panel>
   );
-}
 
-function ContributorPanel({
-  detail,
-  onDone,
-}: {
-  detail: CampaignDetail;
-  onDone: () => void;
-}) {
-  const { address, isConnected } = useAccount();
-  const { openDrawer } = useUserDrawer();
-  const [recipient, setRecipient] = useState("");
-
-  const claimTo =
-    recipient.trim() && isAddress(recipient.trim())
-      ? getAddress(recipient.trim())
-      : address ?? null;
-
-  const claimSteps = useMemo((): TxStep[] => {
-    if (!claimTo) return [];
-    return [
-      makeAddressWriteStep({
-        key: "claim",
-        label: "Claim yield",
-        displayLabelBtn: true,
-        abi: campaignAbi as never,
-        address: detail.address,
-        variables: {
-          functionName: "claim",
-          args: [claimTo],
-        },
-      }),
-    ];
-  }, [claimTo, detail.address]);
-
-  const canClaimSelf = detail.viewerShareOf > BigInt(0);
-
-  return (
-    <Panel title="Contributor / claim">
-      <div className="flex flex-col gap-4 px-5 py-4">
-        <p className="m-0 text-sm text-mute leading-relaxed">
-          Anyone can call claim for a recipient; Id20 always goes to that
-          address. Your current share:{" "}
-          <span className="font-mono text-forest font-semibold">
-            {formatId20Amount(detail.viewerShareOf, detail.id20Decimals)}{" "}
-            {detail.id20Symbol}
-          </span>
-        </p>
-        <label className="flex flex-col gap-1.5">
-          <span className="mono-label text-tan">
-            Claim for (defaults to connected wallet)
-          </span>
-          <input
-            value={recipient}
-            onChange={(e) => setRecipient(e.target.value)}
-            placeholder={address ?? "0x…"}
-            className={fieldClass()}
-          />
-        </label>
-        {!isConnected ? (
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="self-start inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold"
-          >
-            Connect wallet
-          </button>
-        ) : (
-          <TransactionFlowButton
-            steps={claimSteps}
-            disabled={!claimTo || (claimTo === address && !canClaimSelf)}
-            onComplete={onDone}
-          >
-            {canClaimSelf ? "Claim your yield" : "Claim for recipient"}
-          </TransactionFlowButton>
-        )}
-      </div>
-    </Panel>
-  );
+  if (embedded) return body;
+  return <Panel title="Creator">{body}</Panel>;
 }
 
 export function CampaignView({
@@ -514,6 +507,11 @@ export function CampaignView({
   const { address: viewer } = useAccount();
   const queryClient = useQueryClient();
   const appChain = getAppChain();
+  const [drawer, setDrawer] = useState<CampaignDrawerId | null>(null);
+
+  const toggleDrawer = (id: CampaignDrawerId) => {
+    setDrawer((prev) => (prev === id ? null : id));
+  };
 
   const campaignAddress = isAddress(addressInput)
     ? getAddress(addressInput)
@@ -613,68 +611,112 @@ export function CampaignView({
   const isSponsor = detail.viewerPositions.length > 0;
   const isContributor = detail.viewerShareOf > BigInt(0);
 
+  const drawerTitle =
+    drawer === "sponsor"
+      ? "Sponsor"
+      : drawer === "creator"
+        ? "Creator"
+        : drawer === "proofs"
+          ? "Weekly proofs"
+          : "";
+
   return (
     <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-forest/10 bg-white p-6">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <StatusPill status={status} />
-          {isCreator ? <RoleBadge label="You · creator" /> : null}
-          {isSponsor ? <RoleBadge label="You · sponsor" /> : null}
-          {isContributor ? <RoleBadge label="You · claimable" /> : null}
-          <span className="font-mono text-xs text-mute">
-            {detail.maxRecipients} seats · {detail.marketLabel}
-          </span>
-        </div>
-        <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest">
-          {title}
-        </h2>
-        <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute">
-          {description}
-        </p>
-        <dl className="m-0 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-mute">
-          <div>
-            <dt className="inline text-tan">Campaign </dt>
-            <dd className="inline m-0">
-              {shortAddress(detail.address)}
-              {explorer ? (
-                <>
-                  {" · "}
-                  <a
-                    href={explorer}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-forest hover:underline"
-                  >
-                    Explorer ↗
-                  </a>
-                </>
-              ) : null}
-            </dd>
+      <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6">
+        <div className="flex flex-col md:flex-row gap-5 md:gap-6 md:items-start">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <StatusPill status={status} />
+              {isCreator ? <RoleBadge label="You · creator" /> : null}
+              {isSponsor ? <RoleBadge label="You · sponsor" /> : null}
+              {isContributor ? <RoleBadge label="You · claimable" /> : null}
+              <span className="font-mono text-xs text-mute">
+                {detail.maxRecipients} seats · {detail.marketLabel}
+              </span>
+            </div>
+            <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest break-words">
+              {title}
+            </h2>
+            <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
+              {description}
+            </p>
+            <dl className="m-0 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-mute">
+              <div>
+                <dt className="inline text-tan">Campaign </dt>
+                <dd className="inline m-0">
+                  {shortAddress(detail.address)}
+                  {explorer ? (
+                    <>
+                      {" · "}
+                      <a
+                        href={explorer}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-forest hover:underline"
+                      >
+                        Explorer ↗
+                      </a>
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+              <div>
+                <dt className="inline text-tan">Creator </dt>
+                <dd className="inline m-0">{shortAddress(detail.creator)}</dd>
+              </div>
+              <div>
+                <dt className="inline text-tan">Id20 </dt>
+                <dd className="inline m-0">{shortAddress(detail.id20)}</dd>
+              </div>
+              <div>
+                <dt className="inline text-tan">Gauge </dt>
+                <dd className="inline m-0">{shortAddress(detail.gauge)}</dd>
+              </div>
+              <div>
+                <dt className="inline text-tan">Network </dt>
+                <dd className="inline m-0">{appChain.name}</dd>
+              </div>
+            </dl>
+            <div className="mt-5">
+              <Link
+                href={backHref}
+                className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
+              >
+                ← Back
+              </Link>
+            </div>
           </div>
-          <div>
-            <dt className="inline text-tan">Creator </dt>
-            <dd className="inline m-0">{shortAddress(detail.creator)}</dd>
-          </div>
-          <div>
-            <dt className="inline text-tan">Id20 </dt>
-            <dd className="inline m-0">{shortAddress(detail.id20)}</dd>
-          </div>
-          <div>
-            <dt className="inline text-tan">Gauge </dt>
-            <dd className="inline m-0">{shortAddress(detail.gauge)}</dd>
-          </div>
-          <div>
-            <dt className="inline text-tan">Network </dt>
-            <dd className="inline m-0">{appChain.name}</dd>
-          </div>
-        </dl>
-        <div className="mt-5">
-          <Link
-            href={backHref}
-            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
+
+          {/* Inline on small screens; stacked column on md+ */}
+          <div
+            className="flex flex-row flex-wrap md:flex-col gap-2 w-full md:w-[220px] shrink-0"
+            role="toolbar"
+            aria-label="Campaign actions"
           >
-            ← Back
-          </Link>
+            <HeroActionButton
+              label="Sponsor"
+              hint="Deposit / withdraw"
+              active={drawer === "sponsor"}
+              onClick={() => toggleDrawer("sponsor")}
+            />
+            <HeroActionButton
+              label="Creator"
+              hint="Allocate yield"
+              active={drawer === "creator"}
+              onClick={() => toggleDrawer("creator")}
+            />
+            <HeroActionButton
+              label="Claim"
+              hint="Contributor yield"
+              href="/app/claims"
+            />
+            <HeroActionButton
+              label="Proofs"
+              hint="Weekly contributions"
+              active={drawer === "proofs"}
+              onClick={() => toggleDrawer("proofs")}
+            />
+          </div>
         </div>
       </section>
 
@@ -709,15 +751,6 @@ export function CampaignView({
           meta="Balance above principal"
         />
       </section>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-        <SponsorPanel detail={detail} onDone={refresh} />
-        <CreatorPanel detail={detail} onDone={refresh} />
-      </div>
-
-      <ContributorPanel detail={detail} onDone={refresh} />
-
-      <ContributionPanel campaign={detail.address} />
 
       <Panel title="Recent allocations">
         {detail.recentAllocations.length === 0 ? (
@@ -760,6 +793,29 @@ export function CampaignView({
           </ul>
         )}
       </Panel>
+
+      <CampaignSideDrawer
+        open={drawer != null}
+        title={drawerTitle}
+        onClose={() => setDrawer(null)}
+        tabs={[
+          { id: "sponsor", label: "Sponsor" },
+          { id: "creator", label: "Creator" },
+          { id: "proofs", label: "Proofs" },
+        ]}
+        activeTabId={drawer ?? undefined}
+        onTabChange={(id) => setDrawer(id as CampaignDrawerId)}
+      >
+        {drawer === "sponsor" ? (
+          <SponsorPanel detail={detail} onDone={refresh} embedded />
+        ) : null}
+        {drawer === "creator" ? (
+          <CreatorPanel detail={detail} onDone={refresh} embedded />
+        ) : null}
+        {drawer === "proofs" ? (
+          <ContributionPanel campaign={detail.address} embedded />
+        ) : null}
+      </CampaignSideDrawer>
     </div>
   );
 }

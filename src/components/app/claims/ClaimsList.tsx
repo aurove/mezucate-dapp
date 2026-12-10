@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
@@ -9,15 +10,20 @@ import { Panel } from "@/components/app/ui/Panel";
 import { StatusPill } from "@/components/app/ui/StatusPill";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
-  campaignAbi,
+  CLAIM_MULTICALL_BATCH_SIZE,
   campaignDisplayName,
+  chunkClaimCampaigns,
+  encodeCampaignClaimCall,
   fetchCampaignsWithShareFor,
   formatId20Amount,
+  multicall3Abi,
 } from "@/lib/campaigns";
 import {
   TransactionFlowButton,
   makeAddressWriteStep,
+  type TxStep,
 } from "@/lib/tx-flow";
+import { MULTICALL3_ADDRESS } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 
 export function ClaimsList() {
@@ -25,6 +31,7 @@ export function ClaimsList() {
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { openDrawer } = useUserDrawer();
+  const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: ["campaigns-claims", chainId, address],
@@ -39,13 +46,46 @@ export function ClaimsList() {
   const rows = query.data ?? [];
   const total = rows.reduce((s, r) => s + r.shareOf, BigInt(0));
 
+  const claimAllSteps = useMemo((): TxStep[] => {
+    if (!address || rows.length === 0) return [];
+    const chunks = chunkClaimCampaigns(rows, CLAIM_MULTICALL_BATCH_SIZE);
+    const multiBatch = chunks.length > 1;
+    return chunks.map((chunk, i) => {
+      const calls = chunk.map((row) =>
+        encodeCampaignClaimCall(row.address, address),
+      );
+      const from = i * CLAIM_MULTICALL_BATCH_SIZE + 1;
+      const to = i * CLAIM_MULTICALL_BATCH_SIZE + chunk.length;
+      const label = multiBatch
+        ? `Claim batch ${i + 1}/${chunks.length} (${from}–${to})`
+        : `Claim ${chunk.length} campaign${chunk.length === 1 ? "" : "s"}`;
+      return makeAddressWriteStep({
+        key: `claim-batch-${i}`,
+        label,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [calls],
+        },
+      });
+    });
+  }, [address, rows]);
+
+  const refreshClaims = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["campaigns-claims", chainId, address],
+    });
+  };
+
   if (!isConnected) {
     return (
       <div className="flex flex-col gap-3">
         <EmptyState
           eyebrow="Claims"
           title="Connect to see claimable yield"
-          body="We scan campaigns for your shareOf balance and let you claim from each campaign page."
+          body="We list every campaign where you hold a positive shareOf, then claim them in Multicall3 batches of 25."
         />
         <button
           type="button"
@@ -97,60 +137,54 @@ export function ClaimsList() {
           actionLabel="Discover campaigns"
         />
       ) : (
-        <Panel title="Ready to claim">
-          {rows.map((row) => {
-            const title = campaignDisplayName({
-              address: row.address,
-              metaName: row.meta?.name,
-            });
-            const steps = [
-              makeAddressWriteStep({
-                key: `claim-${row.address}`,
-                label: "Claim yield",
-                displayLabelBtn: true,
-                abi: campaignAbi as never,
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0 text-sm text-mute">
+              Claims run through Multicall3 in batches of{" "}
+              {CLAIM_MULTICALL_BATCH_SIZE}. A failed single claim is skipped
+              without reverting the rest of that batch.
+            </p>
+            <TransactionFlowButton
+              steps={claimAllSteps}
+              onComplete={refreshClaims}
+            >
+              {rows.length === 1
+                ? "Claim 1 campaign"
+                : `Claim all (${rows.length})`}
+            </TransactionFlowButton>
+          </div>
+
+          <Panel title="Ready to claim">
+            {rows.map((row) => {
+              const title = campaignDisplayName({
                 address: row.address,
-                variables: {
-                  functionName: "claim",
-                  args: [address!],
-                },
-              }),
-            ];
-            return (
-              <div
-                key={row.address}
-                className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr_auto] gap-3 sm:gap-4 items-center px-5 py-4 border-b border-forest/10 last:border-b-0"
-              >
-                <div className="min-w-0">
-                  <Link
-                    href={`/app/campaigns/${row.address}`}
-                    className="m-0 text-sm font-bold text-forest hover:underline"
-                  >
-                    {title}
-                  </Link>
-                  <p className="m-0 mt-1 text-xs text-mute">
-                    {row.marketLabel} · {shortAddress(row.address)}
-                  </p>
+                metaName: row.meta?.name,
+              });
+              return (
+                <div
+                  key={row.address}
+                  className="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_0.8fr] gap-3 sm:gap-4 items-center px-5 py-4 border-b border-forest/10 last:border-b-0"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      href={`/app/campaigns/${row.address}`}
+                      className="m-0 text-sm font-bold text-forest hover:underline"
+                    >
+                      {title}
+                    </Link>
+                    <p className="m-0 mt-1 text-xs text-mute">
+                      {row.marketLabel} · {shortAddress(row.address)}
+                    </p>
+                  </div>
+                  <StatusPill status="Claimable" />
+                  <span className="font-mono text-xs text-mute">
+                    {formatId20Amount(row.shareOf)}
+                  </span>
                 </div>
-                <StatusPill status="Claimable" />
-                <span className="font-mono text-xs text-mute">
-                  {formatId20Amount(row.shareOf)}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <TransactionFlowButton steps={steps}>
-                    Claim
-                  </TransactionFlowButton>
-                  <Link
-                    href={`/app/campaigns/${row.address}`}
-                    className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-[13px] font-semibold text-forest"
-                  >
-                    Open
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-        </Panel>
+              );
+            })}
+          </Panel>
+        </>
       )}
     </div>
   );

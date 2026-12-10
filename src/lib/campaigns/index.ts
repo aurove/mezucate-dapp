@@ -28,6 +28,13 @@ export {
   type CampaignLocalMeta,
 } from "./meta";
 export { campaignStatusFromFunds } from "./status";
+export {
+  CLAIM_MULTICALL_BATCH_SIZE,
+  chunkClaimCampaigns,
+  encodeCampaignClaimCall,
+  multicall3Abi,
+  type Multicall3Call3,
+} from "./claimBatch";
 export type {
   AllocationEvent,
   CampaignDetail,
