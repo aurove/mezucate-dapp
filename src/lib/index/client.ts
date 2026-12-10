@@ -313,3 +313,21 @@ export async function ensureYieldAllocatedIndexed(input: {
   }
   return true;
 }
+
+/** After creates exist, sync YieldClaimed for each campaign source. */
+export async function ensureYieldClaimedIndexed(input: {
+  publicClient: PublicClient;
+  chainId: number;
+}): Promise<boolean> {
+  const cursorsRes = await fetchIndexCursors(input.chainId);
+  if (!cursorsRes.configured) return false;
+  for (const cursor of cursorsRes.cursors) {
+    if (cursor.eventKey !== "yield_claimed") continue;
+    await syncCursorGap({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursor,
+    });
+  }
+  return true;
+}

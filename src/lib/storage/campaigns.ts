@@ -122,6 +122,8 @@ export async function listCampaignMetas(input: {
   chainId: number;
   creator?: string;
   limit?: number;
+  /** Include the Growth special campaign (default false — hidden from Discover / lists). */
+  includeGrowth?: boolean;
 }): Promise<ResolvedCampaignMeta[]> {
   requireDatabase();
   const limit = Math.min(Math.max(input.limit ?? 200, 1), 1000);
@@ -154,28 +156,39 @@ export async function listCampaignMetas(input: {
     .orderBy(desc(idxCampaignCreated.blockNumber))
     .limit(limit);
 
+  let growthAddress: string | null = null;
+  if (!input.includeGrowth) {
+    const { getActiveGrowthCampaignAddress } = await import("@/lib/growth");
+    growthAddress = await getActiveGrowthCampaignAddress(input.chainId);
+  }
+
   const now = new Date();
-  return rows.map(({ created, meta }) => {
-    if (meta) return mapResolved(meta, created);
-    return {
-      chainId: created.chainId,
-      address: created.campaign,
-      name: "",
-      description: "",
-      marketKey: null,
-      createTxHash: created.txHash,
-      createLogIndex: created.logIndex,
-      creator: created.creator,
-      id20: created.id20,
-      gauge: created.gauge,
-      maxRecipients: created.maxRecipients,
-      createBlockNumber: created.blockNumber,
-      createdTxHash: created.txHash,
-      createdAt: now,
-      updatedAt: now,
-      linked: true,
-    } satisfies ResolvedCampaignMeta;
-  });
+  return rows
+    .filter(
+      ({ created }) =>
+        !growthAddress || created.campaign !== growthAddress,
+    )
+    .map(({ created, meta }) => {
+      if (meta) return mapResolved(meta, created);
+      return {
+        chainId: created.chainId,
+        address: created.campaign,
+        name: "",
+        description: "",
+        marketKey: null,
+        createTxHash: created.txHash,
+        createLogIndex: created.logIndex,
+        creator: created.creator,
+        id20: created.id20,
+        gauge: created.gauge,
+        maxRecipients: created.maxRecipients,
+        createBlockNumber: created.blockNumber,
+        createdTxHash: created.txHash,
+        createdAt: now,
+        updatedAt: now,
+        linked: true,
+      } satisfies ResolvedCampaignMeta;
+    });
 }
 
 /**

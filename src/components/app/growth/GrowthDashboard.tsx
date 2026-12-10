@@ -1,0 +1,390 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAccount, usePublicClient, useSignMessage, useWalletClient } from "wagmi";
+import { AppStat } from "@/components/app/ui/AppStat";
+import { EmptyState } from "@/components/app/ui/EmptyState";
+import { useAuth } from "@/lib/auth/provider";
+import { formatId20Amount } from "@/lib/campaigns/format";
+import { currentEpoch } from "@/lib/epochs";
+import { ensureYieldClaimedIndexed } from "@/lib/index";
+import { buildGrowthReferralCodeMessage } from "@/lib/storage/wallet-auth";
+import { getAppChain } from "@/lib/web3/chains";
+import { shortAddress } from "@/lib/web3/format";
+import { useUserDrawer } from "../UserDrawerContext";
+import { GrowthCreatorPanel } from "./GrowthCreatorPanel";
+
+type DashboardResponse = {
+  configured: boolean;
+  campaign: {
+    id: string;
+    chainId: number;
+    campaignAddress: `0x${string}`;
+    creatorWallet: `0x${string}`;
+    marketKey: string;
+    name: string;
+    status: string;
+    discordMinDays: number;
+  } | null;
+  epoch: number;
+  epochWindow?: string;
+  eligibility?: {
+    eligible: boolean;
+    reason: string;
+    discordJoinedAt: string | null;
+    discordMinDays: number;
+    daysInDiscord: number | null;
+  };
+  referralCode?: { code: string; url: string } | null;
+  successfulReferrals?: number;
+  referralActivity?: string;
+  estimatedShareBps?: number;
+  referrals?: Array<{
+    referred: `0x${string}`;
+    mezomClaimed: string;
+    status: string;
+    attributedAt: string;
+  }>;
+  error?: string;
+};
+
+function eligibilityCopy(reason: string | undefined): string {
+  switch (reason) {
+    case "ok":
+      return "Eligible referrer — Discord membership verified.";
+    case "no_matchbox":
+      return "Link Matchbox in Settings so Mezucate can verify Mezo Discord membership.";
+    case "no_discord_join":
+      return "Matchbox is linked but Discord join date is missing. Re-link with discord scopes.";
+    case "discord_too_new":
+      return "Mezo Discord membership must be older than 30 days to refer.";
+    case "campaign_inactive":
+      return "Growth campaign is not active yet.";
+    case "storage_offline":
+      return "Campaign storage is offline.";
+    default:
+      return "Connect a wallet to check referrer eligibility.";
+  }
+}
+
+export function GrowthDashboard() {
+  const chain = getAppChain();
+  const { address, isConnected } = useAccount();
+  const { loginHref, authenticated } = useAuth();
+  const { openDrawer } = useUserDrawer();
+  const publicClient = usePublicClient({ chainId: chain.id });
+  const { data: walletClient } = useWalletClient({ chainId: chain.id });
+  const { signMessageAsync } = useSignMessage();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const dashboardQuery = useQuery({
+    queryKey: ["growth-dashboard", chain.id, address],
+    enabled: Boolean(address),
+    staleTime: 15_000,
+    queryFn: async (): Promise<DashboardResponse> => {
+      if (publicClient) {
+        void ensureYieldClaimedIndexed({
+          publicClient,
+          chainId: chain.id,
+        }).catch(() => {});
+      }
+      const res = await fetch(
+        `/api/growth/dashboard?chainId=${chain.id}&wallet=${address}`,
+        { cache: "no-store" },
+      );
+      const json = (await res.json()) as DashboardResponse;
+      if (!res.ok) throw new Error(json.error || "Failed to load dashboard");
+      return json;
+    },
+  });
+
+  const createCode = useCallback(async () => {
+    if (!address || !walletClient) {
+      openDrawer();
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const at = new Date().toISOString();
+      const message = buildGrowthReferralCodeMessage({
+        chainId: chain.id,
+        wallet: address,
+        at,
+      });
+      const signature = await signMessageAsync({ message });
+      const res = await fetch("/api/growth/code", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chainId: chain.id,
+          address,
+          at,
+          message,
+          signature,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Failed to create code");
+      await queryClient.invalidateQueries({ queryKey: ["growth-dashboard"] });
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Failed to create referral code",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    address,
+    chain.id,
+    openDrawer,
+    queryClient,
+    signMessageAsync,
+    walletClient,
+  ]);
+
+  const copyLink = useCallback(async () => {
+    const url = dashboardQuery.data?.referralCode?.url;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setActionError("Could not copy link");
+    }
+  }, [dashboardQuery.data?.referralCode?.url]);
+
+  const epochLabel = useMemo(() => {
+    const epoch = dashboardQuery.data?.epoch ?? currentEpoch();
+    return `#${epoch}`;
+  }, [dashboardQuery.data?.epoch]);
+
+  if (!isConnected || !address) {
+    return (
+      <div className="flex flex-col gap-4">
+        <EmptyState
+          title="Connect to join the Growth Campaign"
+          body="Eligible Mezo Discord members (30+ days) get a referral link. Rewards track avMEZOm claimed by the people you bring in."
+        />
+        <button
+          type="button"
+          onClick={openDrawer}
+          className="inline-flex self-start items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold"
+        >
+          Connect wallet
+        </button>
+      </div>
+    );
+  }
+
+  if (dashboardQuery.isLoading) {
+    return (
+      <div className="rounded-2xl border border-dashed border-forest/15 bg-white/60 p-8 text-sm text-mute">
+        Loading Growth Campaign…
+      </div>
+    );
+  }
+
+  if (dashboardQuery.isError) {
+    return (
+      <EmptyState
+        title="Could not load Growth Campaign"
+        body={
+          dashboardQuery.error instanceof Error
+            ? dashboardQuery.error.message
+            : "Try again in a moment."
+        }
+      />
+    );
+  }
+
+  const data = dashboardQuery.data;
+  if (!data?.configured) {
+    return (
+      <EmptyState
+        title="Campaign storage offline"
+        body="Set DATABASE_URL to enable the Growth Campaign referral registry."
+      />
+    );
+  }
+
+  if (!data.campaign) {
+    return (
+      <EmptyState
+        title="Growth Campaign not configured"
+        body="Deploy with `node scripts/deploy-growth-campaign.mjs --exec`, or set MEZUCATE_GROWTH_CAMPAIGN to an avMEZOm campaign address (creator is taken from the campaign)."
+      />
+    );
+  }
+
+  const eligible = data.eligibility?.eligible === true;
+  const activityDisplay = formatId20Amount(
+    BigInt(data.referralActivity ?? "0"),
+    18,
+  );
+  const sharePct = ((data.estimatedShareBps ?? 0) / 100).toFixed(2);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mono-label text-tan m-0 mb-1">Special campaign</p>
+          <h1 className="m-0 text-2xl font-bold tracking-tight text-forest">
+            {data.campaign.name}
+          </h1>
+          <p className="m-0 mt-1 text-sm text-mute">
+            Activity-based referrals · avMEZOm claims · epoch {epochLabel}
+          </p>
+        </div>
+        <span className="inline-flex items-center self-start min-h-7 px-2.5 rounded-full text-[11px] font-bold bg-sage/30 text-forest-deep">
+          {data.campaign.status === "active" ? "Active" : data.campaign.status}
+        </span>
+      </header>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <AppStat
+          label="Successful referrals"
+          value={data.successfulReferrals ?? 0}
+          meta="Attributed new users"
+        />
+        <AppStat
+          label="Referral activity"
+          value={activityDisplay}
+          meta="avMEZOm claimed this epoch"
+        />
+        <AppStat
+          label="Estimated share"
+          value={`${sharePct}%`}
+          meta="Of epoch referral pool"
+        />
+        <AppStat
+          label="Current epoch"
+          value={epochLabel}
+          meta={data.epochWindow ?? "RewardsBook week"}
+        />
+      </div>
+
+      <GrowthCreatorPanel
+        campaignAddress={data.campaign.campaignAddress}
+        creatorWallet={data.campaign.creatorWallet}
+      />
+
+      <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6">
+        <h2 className="m-0 mb-1 text-lg font-bold text-forest">Your referral link</h2>
+        <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
+          {eligibilityCopy(data.eligibility?.reason)}
+        </p>
+
+        {!authenticated && data.eligibility?.reason === "no_matchbox" ? (
+          <a
+            href={loginHref("/app/growth")}
+            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold mb-4"
+          >
+            Link Matchbox
+          </a>
+        ) : null}
+
+        {data.eligibility?.reason === "no_matchbox" && authenticated ? (
+          <a
+            href="/app/settings"
+            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-forest text-[13px] font-semibold mb-4"
+          >
+            Open Settings
+          </a>
+        ) : null}
+
+        {eligible && data.referralCode ? (
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-2">
+              <span className="mono-label text-tan">Referral URL</span>
+              <input
+                readOnly
+                value={data.referralCode.url}
+                className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream font-mono text-xs text-forest"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void copyLink()}
+                className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold"
+              >
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <span className="inline-flex items-center text-sm text-mute">
+                Code {data.referralCode.code}
+              </span>
+            </div>
+          </div>
+        ) : eligible ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void createCode()}
+            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold disabled:opacity-60"
+          >
+            {busy ? "Creating…" : "Get referral link"}
+          </button>
+        ) : null}
+
+        {actionError ? (
+          <p className="m-0 mt-3 text-sm text-red-700 break-words">{actionError}</p>
+        ) : null}
+      </section>
+
+      <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6 overflow-x-auto">
+        <h2 className="m-0 mb-1 text-lg font-bold text-forest">Referral activity</h2>
+        <p className="m-0 mb-4 text-sm text-mute">
+          avMEZOm claimed by your referrals in the current epoch.
+        </p>
+        {(data.referrals?.length ?? 0) === 0 ? (
+          <p className="m-0 text-sm text-mute">No referrals attributed yet.</p>
+        ) : (
+          <table className="w-full min-w-[480px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-forest/10 text-mute">
+                <th className="py-2 pr-3 font-semibold">Referred user</th>
+                <th className="py-2 pr-3 font-semibold">avMEZOm claimed</th>
+                <th className="py-2 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.referrals!.map((row) => (
+                <tr key={row.referred} className="border-b border-forest/5">
+                  <td className="py-3 pr-3 font-mono text-xs text-forest">
+                    {shortAddress(row.referred)}
+                  </td>
+                  <td className="py-3 pr-3 text-forest">
+                    {formatId20Amount(BigInt(row.mezomClaimed), 18)}
+                  </td>
+                  <td className="py-3">
+                    <span
+                      className={[
+                        "inline-flex items-center min-h-7 px-2.5 rounded-full text-[11px] font-bold",
+                        row.status === "Verified"
+                          ? "bg-sage/30 text-forest-deep"
+                          : "bg-tan/30 text-forest-deep",
+                      ].join(" ")}
+                    >
+                      {row.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <p className="m-0 text-xs text-mute">
+        Special campaign {shortAddress(data.campaign.campaignAddress)} · market{" "}
+        {data.campaign.marketKey} · hidden from Discover and campaign lists
+      </p>
+    </div>
+  );
+}

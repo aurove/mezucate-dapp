@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppSidebar } from "./AppSidebar";
 import { AppTabBar } from "./AppTabBar";
 import { AppTopbar } from "./AppTopbar";
+import { ReferralCapture } from "./growth/ReferralCapture";
 import { EventIndexSync } from "./EventIndexSync";
 import { MatchboxLinkBanner } from "./MatchboxLinkBanner";
 import { UserDrawer } from "./UserDrawer";
@@ -30,6 +31,9 @@ function AppShellFrame({ children }: { children: ReactNode }) {
           <AppTopbar />
           <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8">
             <MatchboxLinkBanner />
+            <Suspense fallback={null}>
+              <ReferralCapture />
+            </Suspense>
             {children}
           </main>
         </div>

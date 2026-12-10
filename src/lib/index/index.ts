@@ -1,6 +1,7 @@
 export {
   ensureContractEventsIndexed,
   ensureYieldAllocatedIndexed,
+  ensureYieldClaimedIndexed,
   fetchIndexCursors,
   fetchIndexedEventRows,
   listRegisteredEventKeys,

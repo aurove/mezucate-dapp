@@ -3,6 +3,7 @@ import type { Address, Hex } from "viem";
 export const INDEX_EVENT_KEYS = [
   "campaign_created",
   "yield_allocated",
+  "yield_claimed",
   "position_minted",
 ] as const;
 

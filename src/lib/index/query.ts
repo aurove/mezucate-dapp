@@ -7,9 +7,11 @@ import {
   idxCampaignCreated,
   idxPositionMinted,
   idxYieldAllocated,
+  idxYieldClaimed,
   type IdxCampaignCreatedRow,
   type IdxPositionMintedRow,
   type IdxYieldAllocatedRow,
+  type IdxYieldClaimedRow,
 } from "@/lib/db";
 import { storageAddressKey } from "@/lib/storage/addresses";
 import { requireIndexDatabase } from "./cursors";
@@ -126,6 +128,37 @@ export async function queryPositionMinted(input: {
     .limit(limit);
 }
 
+export async function queryYieldClaimed(input: {
+  chainId: number;
+  recipient?: string;
+  campaign?: string;
+  epoch?: number;
+  limit?: number;
+}): Promise<IdxYieldClaimedRow[]> {
+  requireIndexDatabase();
+  const limit = Math.min(Math.max(input.limit ?? 200, 1), 1000);
+  const filters = [eq(idxYieldClaimed.chainId, input.chainId)];
+  if (input.recipient) {
+    filters.push(
+      eq(idxYieldClaimed.recipient, storageAddressKey(input.recipient)),
+    );
+  }
+  if (input.campaign) {
+    filters.push(
+      eq(idxYieldClaimed.campaign, storageAddressKey(input.campaign)),
+    );
+  }
+  if (input.epoch != null) {
+    filters.push(eq(idxYieldClaimed.epoch, input.epoch));
+  }
+  return db
+    .select()
+    .from(idxYieldClaimed)
+    .where(and(...filters))
+    .orderBy(desc(idxYieldClaimed.blockNumber))
+    .limit(limit);
+}
+
 export async function queryIndexedEvents(
   eventKey: IndexedEventKey,
   input: {
@@ -136,6 +169,7 @@ export async function queryIndexedEvents(
     vault?: string;
     to?: string;
     id20?: string;
+    epoch?: number;
     limit?: number;
   },
 ) {
@@ -144,6 +178,9 @@ export async function queryIndexedEvents(
   }
   if (eventKey === "yield_allocated") {
     return queryYieldAllocated(input);
+  }
+  if (eventKey === "yield_claimed") {
+    return queryYieldClaimed(input);
   }
   if (eventKey === "position_minted") {
     return queryPositionMinted(input);
@@ -183,9 +220,14 @@ export async function indexRowCounts(chainId: number) {
     .select({ count: sql<number>`count(*)::int` })
     .from(idxPositionMinted)
     .where(eq(idxPositionMinted.chainId, chainId));
+  const [claimed] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(idxYieldClaimed)
+    .where(eq(idxYieldClaimed.chainId, chainId));
   return {
     campaign_created: created?.count ?? 0,
     yield_allocated: allocated?.count ?? 0,
+    yield_claimed: claimed?.count ?? 0,
     position_minted: minted?.count ?? 0,
   };
 }

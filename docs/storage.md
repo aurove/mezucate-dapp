@@ -39,6 +39,18 @@ Epoch matches Id20 `RewardsBook`:
 epoch = floor(unix_timestamp / 604800)   # 1 week
 ```
 
+### Growth Campaign (`growth_campaigns`, `referral_codes`, `referrals`)
+
+Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:
+
+- `growth_campaigns` — chain, campaign address, **whitelisted creator**, market key, Discord min days, status
+- `referral_codes` — unique code per eligible referrer
+- `referrals` — immutable referrer→referred attribution (new Mezucate users only)
+
+Register with `pnpm deploy:growth:testnet` (also runs after `deploy:testnet:sync`). Creator whitelist = the linked campaign’s on-chain creator. Optional bootstrap from `MEZUCATE_GROWTH_CAMPAIGN` when no active row exists. APIs under `/api/growth/*`. UI: `/app/growth`, invite links `/r/[code]`. **Hidden from Discover and campaign lists.**
+
+Activity metric: indexed `YieldClaimed` of avMEZOm Id20 campaigns per RewardsBook epoch. Creator allocates on-chain via proportional preview (`/api/growth/allocation-preview`) from Growth page drawers.
+
 ## Donate (on-chain)
 
 Unsolicited Id20 transfers into a campaign are treated as donations: they raise `accruedYield` / `unallocatedYield` and are **not** sponsor principal (no mPOS). Dapp Sponsor drawer → **Donate**:
@@ -74,6 +86,7 @@ pnpm db:migrate:deploy
 # or:
 psql "$DATABASE_URL" -f supabase/migrations/20260326120000_mezucate_schema.sql
 psql "$DATABASE_URL" -f supabase/migrations/20261210140000_matchbox_profiles.sql
+psql "$DATABASE_URL" -f supabase/migrations/20261210180000_growth_campaign.sql
 ```
 
 Without `DATABASE_URL`, the dapp still runs: meta falls back to `localStorage`, and the proofs panel shows storage offline. Vercel production builds require `DATABASE_URL` so migrations run.

@@ -1,4 +1,9 @@
-export type AppNavKey = "campaigns" | "discover" | "claims" | "settings";
+export type AppNavKey =
+  | "campaigns"
+  | "discover"
+  | "growth"
+  | "claims"
+  | "settings";
 
 export type AppNavItem = {
   key: AppNavKey;
@@ -25,6 +30,14 @@ export const APP_NAV: AppNavItem[] = [
     icon: "✧",
     eyebrow: "App · Browse",
     title: "Discover",
+  },
+  {
+    key: "growth",
+    href: "/app/growth",
+    label: "Growth",
+    icon: "↗",
+    eyebrow: "App · Special campaign",
+    title: "Growth Campaign",
   },
   {
     key: "claims",

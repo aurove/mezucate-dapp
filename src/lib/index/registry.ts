@@ -7,6 +7,7 @@ import {
   campaignCreatedEvent,
   positionMintedEvent,
   yieldAllocatedEvent,
+  yieldClaimedEvent,
 } from "@/lib/campaigns/abi";
 import type { IndexedEventKey } from "./types";
 
@@ -46,6 +47,13 @@ export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
     abiEvent: parseAbiItem(yieldAllocatedEvent) as AbiEvent,
     sourceKind: "indexed_campaigns",
     description: "Campaign.allocateRewards → YieldAllocated (per clone)",
+  },
+  {
+    key: "yield_claimed",
+    signature: yieldClaimedEvent,
+    abiEvent: parseAbiItem(yieldClaimedEvent) as AbiEvent,
+    sourceKind: "indexed_campaigns",
+    description: "Campaign.claim → YieldClaimed (per clone)",
   },
   {
     key: "position_minted",

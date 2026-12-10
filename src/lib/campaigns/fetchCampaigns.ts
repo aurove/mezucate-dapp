@@ -354,10 +354,32 @@ async function finalizeSummaries(
   return attachSummaryMeta(chainId, rows);
 }
 
+/** Growth special campaign is hidden from Discover / campaign lists. */
+async function excludeGrowthCampaigns<T extends { address: Address }>(
+  chainId: number,
+  rows: T[],
+): Promise<T[]> {
+  if (typeof window === "undefined" || rows.length === 0) return rows;
+  try {
+    const res = await fetch(`/api/growth?chainId=${chainId}`, {
+      cache: "no-store",
+    });
+    const json = (await res.json()) as {
+      campaign?: { campaignAddress?: string } | null;
+    };
+    const growth = json.campaign?.campaignAddress?.toLowerCase();
+    if (!growth) return rows;
+    return rows.filter((row) => row.address.toLowerCase() !== growth);
+  } catch {
+    return rows;
+  }
+}
+
 /**
  * Campaign list: Postgres (create ∪ meta) first, then index rows, then RPC.
  * Tipward sync is kicked in the background. Pass `funds: false` to paint
  * immediately and call `enrichCampaignFunds` afterward.
+ * The active Growth special campaign is excluded.
  */
 export async function fetchCampaignSummaries(
   publicClient: PublicClient,
@@ -370,8 +392,9 @@ export async function fetchCampaignSummaries(
   const fromDb = await fetchSummariesFromDb(chainId, opts?.creator);
   // null = storage unavailable → try index / RPC. [] is a successful empty DB.
   if (fromDb != null) {
-    if (!funds) return fromDb;
-    return enrichCampaignFunds(publicClient, fromDb);
+    const filtered = await excludeGrowthCampaigns(chainId, fromDb);
+    if (!funds) return filtered;
+    return enrichCampaignFunds(publicClient, filtered);
   }
 
   const fromIndex = await fetchCreatedRowsFromIndex(
@@ -380,7 +403,8 @@ export async function fetchCampaignSummaries(
     opts?.creator,
   );
   if (fromIndex != null) {
-    return finalizeSummaries(publicClient, chainId, fromIndex, funds);
+    const filtered = await excludeGrowthCampaigns(chainId, fromIndex);
+    return finalizeSummaries(publicClient, chainId, filtered, funds);
   }
 
   const factory = getContractAddress(chainId, "CampaignFactory");
@@ -394,12 +418,11 @@ export async function fetchCampaignSummaries(
     toBlock: "latest",
   });
 
-  return finalizeSummaries(
-    publicClient,
+  const parsed = await excludeGrowthCampaigns(
     chainId,
     parseCreatedLogs(logs as CreatedLog[], opts?.creator),
-    funds,
   );
+  return finalizeSummaries(publicClient, chainId, parsed, funds);
 }
 
 export async function fetchCampaignsCreatedBy(

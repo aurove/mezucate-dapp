@@ -71,3 +71,31 @@ export function assertSignerMatches(
     throw new Error(`${label} must be signed by ${expected}`);
   }
 }
+
+export function buildGrowthReferralCodeMessage(input: {
+  chainId: number;
+  wallet: string;
+  at: string;
+}): string {
+  return [
+    "Mezucate growth referral code",
+    `Chain: ${input.chainId}`,
+    `Wallet: ${normalizeAddress(input.wallet)}`,
+    `At: ${input.at}`,
+  ].join("\n");
+}
+
+export function buildGrowthAttributeMessage(input: {
+  chainId: number;
+  code: string;
+  wallet: string;
+  at: string;
+}): string {
+  return [
+    "Mezucate growth referral attribution",
+    `Chain: ${input.chainId}`,
+    `Code: ${input.code.trim().toUpperCase()}`,
+    `Wallet: ${normalizeAddress(input.wallet)}`,
+    `At: ${input.at}`,
+  ].join("\n");
+}

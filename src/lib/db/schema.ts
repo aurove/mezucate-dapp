@@ -292,6 +292,172 @@ export const matchboxProfiles = pgTable(
   ],
 );
 
+/**
+ * Special Growth Campaign config. Links an on-chain avMEZOm Campaign whose
+ * whitelisted creator allocates referral rewards via allocateRewards.
+ */
+export const growthCampaigns = pgTable(
+  "growth_campaigns",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    campaignAddress: text("campaign_address").notNull(),
+    creatorWallet: text("creator_wallet").notNull(),
+    marketKey: text("market_key").notNull().default("avMEZOm"),
+    name: text("name").notNull().default("Mezucate Growth Campaign"),
+    status: text("status").notNull().default("active"),
+    discordMinDays: integer("discord_min_days").notNull().default(30),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    uniqueIndex("growth_campaigns_chain_campaign_uidx").on(
+      table.chainId,
+      table.campaignAddress,
+    ),
+    index("growth_campaigns_creator_idx").on(
+      table.chainId,
+      table.creatorWallet,
+    ),
+    check(
+      "growth_campaigns_campaign_lowercase",
+      sql`${table.campaignAddress} = lower(${table.campaignAddress})`,
+    ),
+    check(
+      "growth_campaigns_creator_lowercase",
+      sql`${table.creatorWallet} = lower(${table.creatorWallet})`,
+    ),
+    check(
+      "growth_campaigns_status_check",
+      sql`${table.status} in ('draft', 'active', 'paused', 'ended')`,
+    ),
+    check(
+      "growth_campaigns_discord_min_days_pos",
+      sql`${table.discordMinDays} >= 1`,
+    ),
+  ],
+);
+
+export const referralCodes = pgTable(
+  "referral_codes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    growthCampaignId: uuid("growth_campaign_id")
+      .notNull()
+      .references(() => growthCampaigns.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    referrer: text("referrer").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    uniqueIndex("referral_codes_code_uidx").on(table.code),
+    uniqueIndex("referral_codes_campaign_referrer_uidx").on(
+      table.growthCampaignId,
+      table.referrer,
+    ),
+    index("referral_codes_referrer_idx").on(table.referrer),
+    check(
+      "referral_codes_referrer_lowercase",
+      sql`${table.referrer} = lower(${table.referrer})`,
+    ),
+  ],
+);
+
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    growthCampaignId: uuid("growth_campaign_id")
+      .notNull()
+      .references(() => growthCampaigns.id, { onDelete: "cascade" }),
+    referrer: text("referrer").notNull(),
+    referred: text("referred").notNull(),
+    referralCode: text("referral_code").notNull(),
+    status: text("status").notNull().default("verified"),
+    attributedAt: timestamp("attributed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    uniqueIndex("referrals_campaign_referred_uidx").on(
+      table.growthCampaignId,
+      table.referred,
+    ),
+    index("referrals_campaign_referrer_idx").on(
+      table.growthCampaignId,
+      table.referrer,
+    ),
+    index("referrals_referred_idx").on(table.referred),
+    check(
+      "referrals_referrer_lowercase",
+      sql`${table.referrer} = lower(${table.referrer})`,
+    ),
+    check(
+      "referrals_referred_lowercase",
+      sql`${table.referred} = lower(${table.referred})`,
+    ),
+    check(
+      "referrals_no_self",
+      sql`${table.referrer} <> ${table.referred}`,
+    ),
+    check(
+      "referrals_status_check",
+      sql`${table.status} in ('pending', 'verified', 'rejected')`,
+    ),
+  ],
+);
+
+/** Wide projection: Campaign.YieldClaimed (source = campaign clone) */
+export const idxYieldClaimed = pgTable(
+  "idx_yield_claimed",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    blockTimestamp: bigint("block_timestamp", { mode: "number" }).notNull(),
+    epoch: integer("epoch").notNull(),
+    campaign: text("campaign").notNull(),
+    recipient: text("recipient").notNull(),
+    amount: numeric("amount").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_yield_claimed_recipient_epoch_idx").on(
+      table.chainId,
+      table.recipient,
+      table.epoch,
+    ),
+    index("idx_yield_claimed_campaign_idx").on(
+      table.chainId,
+      table.campaign,
+    ),
+    index("idx_yield_claimed_epoch_idx").on(table.chainId, table.epoch),
+    index("idx_yield_claimed_block_idx").on(table.chainId, table.blockNumber),
+    check(
+      "idx_yield_claimed_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_yield_claimed_recipient_lowercase",
+      sql`${table.recipient} = lower(${table.recipient})`,
+    ),
+    check("idx_yield_claimed_epoch_nonneg", sql`${table.epoch} >= 0`),
+  ],
+);
+
 export type CampaignRow = typeof campaigns.$inferSelect;
 export type NewCampaignRow = typeof campaigns.$inferInsert;
 export type ContributionProofRow = typeof contributionProofs.$inferSelect;
@@ -302,3 +468,8 @@ export type IdxYieldAllocatedRow = typeof idxYieldAllocated.$inferSelect;
 export type IdxPositionMintedRow = typeof idxPositionMinted.$inferSelect;
 export type MatchboxProfileRow = typeof matchboxProfiles.$inferSelect;
 export type NewMatchboxProfileRow = typeof matchboxProfiles.$inferInsert;
+export type GrowthCampaignRow = typeof growthCampaigns.$inferSelect;
+export type NewGrowthCampaignRow = typeof growthCampaigns.$inferInsert;
+export type ReferralCodeRow = typeof referralCodes.$inferSelect;
+export type ReferralRow = typeof referrals.$inferSelect;
+export type IdxYieldClaimedRow = typeof idxYieldClaimed.$inferSelect;

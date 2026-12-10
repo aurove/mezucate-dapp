@@ -15,7 +15,9 @@ import {
   idxCampaignCreated,
   idxPositionMinted,
   idxYieldAllocated,
+  idxYieldClaimed,
 } from "@/lib/db";
+import { currentEpoch } from "@/lib/epochs";
 import { storageAddressKey } from "@/lib/storage/addresses";
 import { linkCampaignMetaToCreateEvent } from "@/lib/storage/campaigns";
 import { mezoMainnetChain, mezoTestnetChain } from "@/lib/web3/chains";
@@ -99,7 +101,7 @@ function normalizedEventArgs(
       salt: requireHex(args.salt, "args.salt").toLowerCase(),
     };
   }
-  if (eventKey === "yield_allocated") {
+  if (eventKey === "yield_allocated" || eventKey === "yield_claimed") {
     return {
       recipient: storageAddressKey(requireAddress(args.recipient, "args.recipient")),
       amount: uintToNumericString(args.amount, "args.amount"),
@@ -343,6 +345,74 @@ async function upsertYieldAllocated(
   return inserted;
 }
 
+async function loadBlockTimestamps(
+  chainId: number,
+  blockNumbers: number[],
+): Promise<Map<number, number>> {
+  const unique = [...new Set(blockNumbers)].sort((a, b) => a - b);
+  const out = new Map<number, number>();
+  if (unique.length === 0) return out;
+
+  const chain = chainId === mezoTestnetChain.id ? mezoTestnetChain : mezoMainnetChain;
+  const publicClient = createPublicClient({
+    chain,
+    transport: http(chain.rpcUrls.default.http[0]),
+  });
+
+  for (const blockNumber of unique) {
+    const block = await publicClient.getBlock({
+      blockNumber: BigInt(blockNumber),
+    });
+    out.set(blockNumber, Number(block.timestamp));
+  }
+  return out;
+}
+
+async function upsertYieldClaimed(
+  chainId: number,
+  sourceAddress: string,
+  rows: ReturnType<typeof normalizeIngestLogs>,
+) {
+  const timestamps = await loadBlockTimestamps(
+    chainId,
+    rows.map((row) => row.blockNumber),
+  );
+
+  let inserted = 0;
+  for (const row of rows) {
+    if (row.address !== sourceAddress) {
+      throw new Error("YieldClaimed log.address must match sourceAddress");
+    }
+    const recipient = storageAddressKey(
+      requireAddress(row.args.recipient, "args.recipient"),
+    );
+    const amount = uintToNumericString(row.args.amount, "args.amount");
+    const blockTimestamp = timestamps.get(row.blockNumber);
+    if (blockTimestamp == null) {
+      throw new Error(`Missing block timestamp for block ${row.blockNumber}`);
+    }
+    const epoch = currentEpoch(blockTimestamp);
+
+    const result = await db
+      .insert(idxYieldClaimed)
+      .values({
+        chainId,
+        txHash: row.txHash,
+        logIndex: row.logIndex,
+        blockNumber: row.blockNumber,
+        blockTimestamp,
+        epoch,
+        campaign: sourceAddress,
+        recipient,
+        amount,
+      })
+      .onConflictDoNothing()
+      .returning({ txHash: idxYieldClaimed.txHash });
+    if (result.length > 0) inserted += 1;
+  }
+  return inserted;
+}
+
 async function upsertPositionMinted(
   chainId: number,
   sourceAddress: string,
@@ -443,6 +513,8 @@ export async function ingestEventBatch(
     inserted = await upsertCampaignCreated(body.chainId, sourceKey, rows);
   } else if (body.eventKey === "yield_allocated") {
     inserted = await upsertYieldAllocated(body.chainId, sourceKey, rows);
+  } else if (body.eventKey === "yield_claimed") {
+    inserted = await upsertYieldClaimed(body.chainId, sourceKey, rows);
   } else if (body.eventKey === "position_minted") {
     inserted = await upsertPositionMinted(body.chainId, sourceKey, rows);
   } else {

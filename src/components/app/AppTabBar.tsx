@@ -10,7 +10,7 @@ export function AppTabBar() {
   return (
     <nav
       aria-label="Primary"
-      className="md:hidden fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-forest/10 bg-cream-2/95 backdrop-blur-md px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
+      className="md:hidden fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-0.5 border-t border-forest/10 bg-cream-2/95 backdrop-blur-md px-1.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
     >
       {APP_NAV.map((item) => {
         const active =

@@ -34,6 +34,12 @@ export async function GET(request: Request, ctx: Ctx) {
     const chainId = parseChainId(url.searchParams.get("chainId"));
     const limitRaw = url.searchParams.get("limit");
     const limit = limitRaw ? Number(limitRaw) : undefined;
+    const epochRaw = url.searchParams.get("epoch");
+    const epoch =
+      epochRaw == null || epochRaw === "" ? undefined : Number(epochRaw);
+    if (epoch != null && (!Number.isInteger(epoch) || epoch < 0)) {
+      return NextResponse.json({ error: "Invalid epoch" }, { status: 400 });
+    }
 
     const rows = await queryIndexedEvents(eventKey, {
       chainId,
@@ -43,6 +49,7 @@ export async function GET(request: Request, ctx: Ctx) {
       vault: url.searchParams.get("vault") ?? undefined,
       to: url.searchParams.get("to") ?? undefined,
       id20: url.searchParams.get("id20") ?? undefined,
+      epoch,
       limit,
     });
 

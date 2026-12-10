@@ -45,6 +45,7 @@ This is cheaper than storing every scanned range.
 |-------|--------|-----------------|
 | `idx_campaign_created` | `CampaignCreated` | `creator`, `id20` |
 | `idx_yield_allocated` | `YieldAllocated` | `recipient`, `campaign` |
+| `idx_yield_claimed` | `YieldClaimed` | `recipient`, `campaign`, `epoch` |
 | `idx_position_minted` | `PositionMinted` | `vault`+`to`, `to` |
 
 No raw `topics` / calldata blobs. Amounts are `numeric` (wei). Addresses are
@@ -60,8 +61,10 @@ lowercase text with CHECK constraints.
    meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
 
-`yield_allocated` is **per campaign clone**: after `campaign_created` is indexed,
-cursors appear for each campaign address.
+`yield_allocated` and `yield_claimed` are **per campaign clone**: after
+`campaign_created` is indexed, cursors appear for each campaign address.
+`idx_yield_claimed` also stores `block_timestamp` and RewardsBook `epoch` for
+Growth Campaign referral activity.
 
 ## Apply migration
 
