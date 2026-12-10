@@ -15,6 +15,7 @@ export {
 export {
   campaignDisplayName,
   formatId20Amount,
+  formatId20AmountExact,
   parseId20Amount,
 } from "./format";
 export {

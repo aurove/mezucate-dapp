@@ -35,6 +35,18 @@ export function parseId20Amount(
   }
 }
 
+/**
+ * Exact decimal string for Max / amount inputs.
+ * Prefer this over `formatId20Amount`, which rounds for display and can
+ * round above the wallet balance (greying out deposit/withdraw).
+ */
+export function formatId20AmountExact(
+  value: bigint,
+  decimals = 18,
+): string {
+  return formatUnits(value, decimals);
+}
+
 export function campaignDisplayName(input: {
   address: string;
   metaName?: string | null;

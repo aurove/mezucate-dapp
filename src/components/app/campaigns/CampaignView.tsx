@@ -21,7 +21,7 @@ import {
   campaignStatusFromFunds,
   erc20Abi,
   fetchCampaignDetail,
-  formatId20Amount,
+  formatId20AmountExact,
   formatRpcError,
   parseId20Amount,
   type CampaignDetail,
@@ -200,11 +200,10 @@ function SponsorPanel({
             className="min-h-11 px-3 rounded-full border border-forest/12 text-xs font-semibold text-mute hover:text-forest"
             onClick={() =>
               setDepositAmount(
-                formatId20Amount(
+                formatId20AmountExact(
                   detail.viewerId20Balance,
                   detail.id20Decimals,
-                  8,
-                ).replace(/,/g, ""),
+                ),
               )
             }
           >
@@ -305,11 +304,10 @@ function SponsorPanel({
                         onClick={() =>
                           setWithdrawAmounts((prev) => ({
                             ...prev,
-                            [key]: formatId20Amount(
+                            [key]: formatId20AmountExact(
                               pos.amount,
                               detail.id20Decimals,
-                              8,
-                            ).replace(/,/g, ""),
+                            ),
                           }))
                         }
                       >
