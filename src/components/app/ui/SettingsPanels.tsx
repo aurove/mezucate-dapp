@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAccount, useChainId } from "wagmi";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
+import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
@@ -23,6 +24,7 @@ export function SettingsPanels() {
   const { user, authenticated, configured, loading, loginHref, logoutHref } =
     useAuth();
   const { address, isConnected } = useAccount();
+  const { isMismatch, matchboxWallet } = useMatchboxWalletGate();
   const chainId = useChainId();
   const { openDrawer } = useUserDrawer();
   const appChain = getAppChain();
@@ -48,8 +50,22 @@ export function SettingsPanels() {
           <h2 className="m-0 mb-1 text-lg font-bold text-forest">Wallet</h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Connect a wallet to create campaigns, sponsor, allocate, and claim.
-            Matchbox is optional and separate.
+            Matchbox is optional; once linked, this wallet must match the
+            Matchbox-linked address.
           </p>
+          {isMismatch && matchboxWallet ? (
+            <p
+              role="alert"
+              className="m-0 mb-4 rounded-xl bg-tan/25 px-3.5 py-3 text-sm text-forest-deep leading-relaxed"
+            >
+              Connected wallet differs from Matchbox{" "}
+              <span className="font-mono text-xs">
+                {shortAddress(matchboxWallet)}
+              </span>
+              . Switch wallet or unlink Matchbox below before signing or
+              sending transactions.
+            </p>
+          ) : null}
           <div className="flex flex-col gap-3.5 mb-4">
             <label className="flex flex-col gap-2">
               <span className="mono-label text-tan">Address</span>
@@ -88,7 +104,8 @@ export function SettingsPanels() {
           </h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Link Matchbox when you want Mezucate to store your Discord ID,
-            wallet address, and Mezo Discord join date.
+            wallet address, and Mezo Discord join date. After linking, actions
+            require the connected wallet to match that address.
           </p>
 
           {loading ? (

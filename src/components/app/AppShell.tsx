@@ -7,6 +7,7 @@ import { AppTopbar } from "./AppTopbar";
 import { ReferralCapture } from "./growth/ReferralCapture";
 import { EventIndexSync } from "./EventIndexSync";
 import { MatchboxLinkBanner } from "./MatchboxLinkBanner";
+import { MatchboxWalletMismatchBanner } from "./MatchboxWalletMismatchBanner";
 import { UserDrawer } from "./UserDrawer";
 import { UserDrawerProvider } from "./UserDrawerContext";
 
@@ -30,6 +31,7 @@ function AppShellFrame({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_50%_40%_at_80%_0%,color-mix(in_srgb,var(--sage)_18%,transparent),transparent_70%),var(--cream)]">
           <AppTopbar />
           <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8">
+            <MatchboxWalletMismatchBanner />
             <MatchboxLinkBanner />
             <Suspense fallback={null}>
               <ReferralCapture />

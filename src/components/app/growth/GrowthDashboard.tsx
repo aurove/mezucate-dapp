@@ -5,10 +5,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useWalletClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
+import {
+  matchboxMismatchNotifyBody,
+  useMatchboxWalletGate,
+} from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { formatId20Amount } from "@/lib/campaigns/format";
 import { currentEpoch } from "@/lib/epochs";
 import { ensureYieldClaimedIndexed } from "@/lib/index";
+import { notify } from "@/lib/notifications";
 import { buildGrowthReferralCodeMessage } from "@/lib/storage/wallet-auth";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
@@ -73,6 +78,7 @@ export function GrowthDashboard() {
   const chain = getAppChain();
   const { address, isConnected } = useAccount();
   const { loginHref, authenticated } = useAuth();
+  const { isMismatch, matchboxWallet } = useMatchboxWalletGate();
   const { openDrawer } = useUserDrawer();
   const publicClient = usePublicClient({ chainId: chain.id });
   const { data: walletClient } = useWalletClient({ chainId: chain.id });
@@ -106,6 +112,14 @@ export function GrowthDashboard() {
   const createCode = useCallback(async () => {
     if (!address || !walletClient) {
       openDrawer();
+      return;
+    }
+    if (isMismatch && matchboxWallet) {
+      openDrawer();
+      notify.info(
+        "Wallet must match Matchbox",
+        matchboxMismatchNotifyBody(shortAddress(matchboxWallet)),
+      );
       return;
     }
     setBusy(true);
@@ -142,6 +156,8 @@ export function GrowthDashboard() {
   }, [
     address,
     chain.id,
+    isMismatch,
+    matchboxWallet,
     openDrawer,
     queryClient,
     signMessageAsync,
@@ -328,10 +344,20 @@ export function GrowthDashboard() {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void createCode()}
+            onClick={() => {
+              if (isMismatch) {
+                openDrawer();
+                return;
+              }
+              void createCode();
+            }}
             className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold disabled:opacity-60"
           >
-            {busy ? "Creating…" : "Get referral link"}
+            {busy
+              ? "Creating…"
+              : isMismatch
+                ? "Switch to Matchbox wallet"
+                : "Get referral link"}
           </button>
         ) : null}
 

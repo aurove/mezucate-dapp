@@ -6,6 +6,10 @@ import { useAccount, useChainId, useWalletClient } from "wagmi";
 import { Panel } from "@/components/app/ui/Panel";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import {
+  matchboxMismatchNotifyBody,
+  useMatchboxWalletGate,
+} from "@/lib/auth/matchbox-wallet";
+import {
   currentEpoch,
   formatEpochWindow,
 } from "@/lib/epochs";
@@ -14,6 +18,7 @@ import {
   submitContributionProof,
 } from "@/lib/storage/client";
 import { notify } from "@/lib/notifications";
+import { shortAddress } from "@/lib/web3/format";
 import type { Address } from "viem";
 import { ProofThread } from "./ProofThread";
 
@@ -32,6 +37,7 @@ export function ContributionPanel({
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { openDrawer } = useUserDrawer();
+  const { isMismatch, matchboxWallet, allowsActions } = useMatchboxWalletGate();
   const queryClient = useQueryClient();
   const epoch = currentEpoch();
 
@@ -61,6 +67,7 @@ export function ContributionPanel({
 
   const canSubmit =
     isConnected &&
+    allowsActions &&
     Boolean(walletClient && address) &&
     !myProof &&
     Boolean(title.trim()) &&
@@ -69,6 +76,14 @@ export function ContributionPanel({
 
   const onSubmit = async () => {
     if (!walletClient || !address) return;
+    if (isMismatch && matchboxWallet) {
+      openDrawer();
+      notify.info(
+        "Wallet must match Matchbox",
+        matchboxMismatchNotifyBody(shortAddress(matchboxWallet)),
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       await submitContributionProof({
@@ -181,6 +196,14 @@ export function ContributionPanel({
                 className="self-start inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold"
               >
                 Connect wallet
+              </button>
+            ) : isMismatch ? (
+              <button
+                type="button"
+                onClick={openDrawer}
+                className="self-start inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold"
+              >
+                Switch to Matchbox wallet
               </button>
             ) : (
               <button

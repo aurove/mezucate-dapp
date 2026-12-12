@@ -10,6 +10,7 @@ import {
   useSwitchChain,
   useChainId,
 } from "wagmi";
+import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
@@ -26,6 +27,11 @@ function connectorLabel(id: string, name: string) {
 export function UserDrawer() {
   const { open, closeDrawer } = useUserDrawer();
   const { user, authenticated, loading: authLoading } = useAuth();
+  const {
+    matchboxWallet,
+    isMismatch,
+    allowsActions,
+  } = useMatchboxWalletGate();
 
   const { address, isConnected, connector } = useAccount();
   const chainId = useChainId();
@@ -46,8 +52,8 @@ export function UserDrawer() {
     "idle" | "ok" | "mismatch" | "error"
   >("idle");
 
-  const matchboxWallet = user?.walletAddress ?? null;
-  const walletAligned = addressesMatch(address, matchboxWallet);
+  const walletAligned =
+    Boolean(matchboxWallet) && addressesMatch(address, matchboxWallet);
   const onWrongNetwork = isConnected && chainId !== appChain.id;
 
   // Connectors (esp. burner + injected discovery) differ between SSR and client.
@@ -75,6 +81,10 @@ export function UserDrawer() {
 
   const verifyWallet = useCallback(async () => {
     if (!address) return;
+    if (isMismatch) {
+      setSignStatus("mismatch");
+      return;
+    }
     setSignStatus("idle");
     try {
       const message = [
@@ -92,7 +102,7 @@ export function UserDrawer() {
     } catch {
       setSignStatus("error");
     }
-  }, [address, matchboxWallet, signMessageAsync]);
+  }, [address, isMismatch, matchboxWallet, signMessageAsync]);
 
   return (
     <>
@@ -211,7 +221,7 @@ export function UserDrawer() {
                   >
                     {walletAligned
                       ? "Connected wallet matches Matchbox identity."
-                      : `Connected wallet differs from Matchbox (${shortAddress(matchboxWallet)}).`}
+                      : `Actions blocked: switch to Matchbox wallet ${shortAddress(matchboxWallet)}, or unlink in Settings.`}
                   </p>
                 ) : null}
 
@@ -230,11 +240,15 @@ export function UserDrawer() {
 
                 <button
                   type="button"
-                  disabled={isSigning}
+                  disabled={isSigning || !allowsActions}
                   onClick={() => void verifyWallet()}
                   className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 bg-cream text-sm font-semibold text-forest hover:border-forest/30 disabled:opacity-60"
                 >
-                  {isSigning ? "Waiting for signature…" : "Verify with signature"}
+                  {isSigning
+                    ? "Waiting for signature…"
+                    : isMismatch
+                      ? "Switch wallet to verify"
+                      : "Verify with signature"}
                 </button>
 
                 {signStatus === "ok" ? (
@@ -242,9 +256,10 @@ export function UserDrawer() {
                     Signature confirmed.
                   </p>
                 ) : null}
-                {signStatus === "mismatch" ? (
+                {signStatus === "mismatch" || isMismatch ? (
                   <p className="m-0 text-xs font-semibold text-tan">
-                    Signed, but address does not match Matchbox.
+                    Connected address does not match Matchbox. Disconnect and
+                    reconnect the linked wallet, or unlink Matchbox in Settings.
                   </p>
                 ) : null}
                 {signStatus === "error" || signError ? (
