@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { LegalLinks } from "./LegalLinks";
 
@@ -34,9 +35,10 @@ export function LegalDocument({
         <p className="mt-12">
           <Link
             href="/"
-            className="text-sm font-semibold text-forest hover:underline underline-offset-2"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest hover:underline underline-offset-2"
           >
-            ← Back to Mezucate
+            <ArrowLeft className="size-3.5" aria-hidden />
+            Back to Mezucate
           </Link>
         </p>
       </main>

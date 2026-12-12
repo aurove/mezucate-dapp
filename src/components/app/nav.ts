@@ -1,3 +1,12 @@
+import {
+  Compass,
+  HandCoins,
+  Megaphone,
+  Settings,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
+
 export type AppNavKey =
   | "campaigns"
   | "discover"
@@ -9,7 +18,7 @@ export type AppNavItem = {
   key: AppNavKey;
   href: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   eyebrow: string;
   title: string;
 };
@@ -19,7 +28,7 @@ export const APP_NAV: AppNavItem[] = [
     key: "campaigns",
     href: "/app/campaigns",
     label: "Campaigns",
-    icon: "◎",
+    icon: Megaphone,
     eyebrow: "App · Your campaigns",
     title: "Campaigns",
   },
@@ -27,7 +36,7 @@ export const APP_NAV: AppNavItem[] = [
     key: "discover",
     href: "/app/discover",
     label: "Discover",
-    icon: "✧",
+    icon: Compass,
     eyebrow: "App · Browse",
     title: "Discover",
   },
@@ -35,7 +44,7 @@ export const APP_NAV: AppNavItem[] = [
     key: "growth",
     href: "/app/growth",
     label: "Growth",
-    icon: "↗",
+    icon: TrendingUp,
     eyebrow: "App · Special campaign",
     title: "Growth Campaign",
   },
@@ -43,7 +52,7 @@ export const APP_NAV: AppNavItem[] = [
     key: "claims",
     href: "/app/claims",
     label: "Cash out",
-    icon: "↓",
+    icon: HandCoins,
     eyebrow: "App · Rewards",
     title: "Cash out",
   },
@@ -51,7 +60,7 @@ export const APP_NAV: AppNavItem[] = [
     key: "settings",
     href: "/app/settings",
     label: "Settings",
-    icon: "⚙",
+    icon: Settings,
     eyebrow: "App · Account",
     title: "Settings",
   },

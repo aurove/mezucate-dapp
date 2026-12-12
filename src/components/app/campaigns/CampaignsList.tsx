@@ -281,7 +281,7 @@ export function CampaignsList() {
             <Panel
               title="Your campaigns"
               href="/app/campaigns/new"
-              linkLabel="New →"
+              linkLabel="New"
             >
               <div className="hidden sm:grid grid-cols-[1.4fr_0.8fr_0.7fr_0.6fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
                 <span>Campaign</span>

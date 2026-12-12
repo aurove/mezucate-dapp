@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { getExplorerTxUrl, shortHash } from "./urls";
 import { useNotifyStore } from "./store";
 
@@ -115,7 +116,8 @@ function Toast({ id, onClose }: { id: string; onClose: () => void }) {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 rounded-lg border border-forest/15 px-2 py-1 text-xs text-mute transition hover:bg-forest/5 hover:text-forest"
                 >
-                  View tx {shortHash(item.txHash)} ↗
+                  View tx {shortHash(item.txHash)}
+                  <ExternalLink className="size-3 shrink-0" aria-hidden />
                 </a>
               ) : (
                 <span className="rounded-lg border border-forest/15 px-2 py-1 text-xs text-mute">

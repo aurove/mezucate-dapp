@@ -15,6 +15,7 @@ export function AppTabBar() {
       {APP_NAV.map((item) => {
         const active =
           pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const Icon = item.icon;
         return (
           <Link
             key={item.key}
@@ -27,9 +28,7 @@ export function AppTabBar() {
                 : "text-mute hover:text-forest",
             ].join(" ")}
           >
-            <span className="text-base leading-none" aria-hidden>
-              {item.icon}
-            </span>
+            <Icon className="size-5" aria-hidden />
             <span>{item.label}</span>
           </Link>
         );

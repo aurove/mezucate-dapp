@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Address, getAddress, isAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
@@ -135,7 +136,8 @@ export function CampaignClaimView({
             href={campaignBack}
             className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
           >
-            ← Campaign
+            <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
+            Campaign
           </Link>
           <Link
             href="/app/claims"
