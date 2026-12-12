@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { GitHubIcon, XIcon } from "@/components/icons/BrandIcons";
+import { links } from "@/lib/links";
 import { APP_NAV } from "./nav";
 
 type AppSidebarProps = {
@@ -59,9 +62,13 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand" : "Collapse"}
           onClick={() => setCollapsed((v) => !v)}
-          className="grid place-items-center size-7 rounded-full border border-forest/12 bg-white text-mute text-base leading-none hover:border-forest/25"
+          className="grid place-items-center size-7 rounded-full border border-forest/12 bg-white text-mute hover:border-forest/25"
         >
-          <span aria-hidden>{collapsed ? "›" : "‹"}</span>
+          {collapsed ? (
+            <ChevronRight className="size-4" aria-hidden />
+          ) : (
+            <ChevronLeft className="size-4" aria-hidden />
+          )}
         </button>
       </div>
 
@@ -73,6 +80,7 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
         {APP_NAV.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
           return (
             <Link
               key={item.key}
@@ -87,9 +95,7 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
                   : "text-mute hover:bg-sage/20 hover:text-forest",
               ].join(" ")}
             >
-              <span className="w-5 text-center text-sm opacity-90" aria-hidden>
-                {item.icon}
-              </span>
+              <Icon className="size-[18px] shrink-0 opacity-90" aria-hidden />
               {!collapsed ? <span>{item.label}</span> : null}
             </Link>
           );
@@ -107,18 +113,41 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
             <p className="px-2 text-xs text-mute m-0">Yield → attention</p>
             <Link
               href="/"
-              className="px-2 text-xs font-semibold text-forest hover:underline underline-offset-2"
+              className="px-2 inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline underline-offset-2"
             >
-              Marketing site →
+              Marketing site <ArrowRight className="size-3.5" aria-hidden />
             </Link>
+            <div className="flex items-center gap-1 px-1">
+              <a
+                href={links.x}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow @Mezucate on X"
+                title="Follow @Mezucate on X"
+                className="grid place-items-center size-8 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
+              >
+                <XIcon />
+              </a>
+              <a
+                href={links.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Mezucate on GitHub"
+                title="Mezucate on GitHub"
+                className="grid place-items-center size-8 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
+              >
+                <GitHubIcon />
+              </a>
+            </div>
           </>
         ) : (
           <Link
             href="/"
             title="Marketing site"
-            className="grid place-items-center size-9 rounded-full text-mute hover:bg-sage/20 hover:text-forest text-sm"
+            className="grid place-items-center size-9 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
+            aria-label="Marketing site"
           >
-            ←
+            <ArrowLeft className="size-4" aria-hidden />
           </Link>
         )}
       </div>

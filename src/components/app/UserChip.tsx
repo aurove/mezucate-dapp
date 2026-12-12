@@ -3,6 +3,7 @@
 import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { shortAddress } from "@/lib/web3/format";
+import { ChevronDown } from "lucide-react";
 import { useAccount } from "wagmi";
 import { useUserDrawer } from "./UserDrawerContext";
 
@@ -81,9 +82,7 @@ export function UserChip() {
               : "Connect wallet"}
         </span>
       </span>
-      <span className="text-mute text-[11px]" aria-hidden>
-        ▾
-      </span>
+      <ChevronDown className="size-4 text-mute" aria-hidden />
     </button>
   );
 }

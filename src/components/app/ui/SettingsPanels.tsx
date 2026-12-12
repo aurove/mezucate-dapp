@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, ExternalLink as ExternalLinkIcon } from "lucide-react";
 import { useAccount, useChainId } from "wagmi";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
+import { GitHubIcon, XIcon } from "@/components/icons/BrandIcons";
+import { ExternalLink } from "@/components/ui/ExternalLink";
+import { links } from "@/lib/links";
 import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
@@ -51,7 +55,7 @@ export function SettingsPanels() {
           <h2 className="m-0 mb-1 text-lg font-bold text-forest">Wallet</h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Connect a wallet to create campaigns, sponsor, allocate, and claim.
-            Matchbox is optional; once linked, this wallet must match the
+            <ExternalLink href={links.matchbox}> Matchbox</ExternalLink> is optional; once linked, this wallet must match the
             Matchbox-linked address.
           </p>
           {isMismatch && matchboxWallet ? (
@@ -105,7 +109,8 @@ export function SettingsPanels() {
           </h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Link Matchbox when you want Mezucate to store your Discord ID,
-            wallet address, and Mezo Discord join date. After linking, actions
+            wallet address, and <ExternalLink href={links.mezo}>Mezo</ExternalLink>{" "}
+            Discord join date. After linking, actions
             require the connected wallet to match that address.
           </p>
 
@@ -185,27 +190,52 @@ export function SettingsPanels() {
               <span className="font-semibold text-forest">Privacy policy</span>
               <Link
                 href="/privacy"
-                className="font-semibold text-forest hover:underline underline-offset-2"
+                className="inline-flex items-center gap-1 font-semibold text-forest hover:underline underline-offset-2"
               >
-                Open →
+                Open <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             </li>
             <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
               <span className="font-semibold text-forest">Cookie policy</span>
               <Link
                 href="/cookies"
-                className="font-semibold text-forest hover:underline underline-offset-2"
+                className="inline-flex items-center gap-1 font-semibold text-forest hover:underline underline-offset-2"
               >
-                Open →
+                Open <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             </li>
             <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
               <span className="font-semibold text-forest">Analytics choice</span>
               <CookieSettingsButton className="font-semibold text-forest hover:underline underline-offset-2" />
             </li>
-            <li className="flex justify-between gap-3 py-3 text-sm">
+            <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
               <span className="font-semibold text-forest">Email alerts</span>
               <span className="font-mono text-xs text-mute">Coming soon</span>
+            </li>
+            <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
+              <span className="font-semibold text-forest">Updates on X</span>
+              <a
+                href={links.x}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-forest hover:underline underline-offset-2"
+              >
+                <XIcon className="size-3.5 shrink-0" />
+                {links.xHandle}
+              </a>
+            </li>
+            <li className="flex justify-between gap-3 py-3 text-sm">
+              <span className="font-semibold text-forest">Open source</span>
+              <a
+                href={links.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-forest hover:underline underline-offset-2"
+              >
+                <GitHubIcon className="size-3.5 shrink-0" />
+                GitHub
+                <ExternalLinkIcon className="size-3 shrink-0" aria-hidden />
+              </a>
             </li>
           </ul>
         </section>

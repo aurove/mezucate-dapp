@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useChainId, useWalletClient } from "wagmi";
 import { Panel } from "@/components/app/ui/Panel";
@@ -143,9 +144,9 @@ export function ContributionPanel({
                 href={myProof.proofUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex mt-2 text-xs font-semibold text-forest hover:underline"
+                className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-forest hover:underline"
               >
-                Open proof ↗
+                Open proof <ExternalLink className="size-3.5 shrink-0" aria-hidden />
               </a>
             ) : null}
           </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
@@ -58,9 +59,9 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
         </div>
         <Link
           href={`/app/campaigns/${campaign.address}`}
-          className="text-sm font-bold text-forest hover:underline underline-offset-2"
+          className="inline-flex items-center gap-1 text-sm font-bold text-forest hover:underline underline-offset-2"
         >
-          View →
+          View <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
     </article>

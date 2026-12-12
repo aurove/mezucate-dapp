@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useAccount,
@@ -168,9 +169,9 @@ export function UserDrawer() {
                 <Link
                   href="/app/settings"
                   onClick={closeDrawer}
-                  className="text-[13px] font-semibold text-forest hover:underline underline-offset-2"
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-forest hover:underline underline-offset-2"
                 >
-                  Manage in Settings →
+                  Manage in Settings <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
               </div>
             ) : (

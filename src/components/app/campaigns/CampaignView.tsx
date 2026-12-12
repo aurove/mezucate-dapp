@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ArrowLeft, ArrowRight, ExternalLink, X as CloseIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type Address,
@@ -75,8 +76,14 @@ function HeroActionButton({
           {hint}
         </span>
       </span>
-      <span className="shrink-0 text-sm opacity-70" aria-hidden>
-        {href ? "↗" : active ? "×" : "→"}
+      <span className="shrink-0 opacity-70" aria-hidden>
+        {href ? (
+          <ExternalLink className="size-4" aria-hidden />
+        ) : active ? (
+          <CloseIcon className="size-4" aria-hidden />
+        ) : (
+          <ArrowRight className="size-4" aria-hidden />
+        )}
       </span>
     </>
   );
@@ -265,9 +272,9 @@ export function CampaignView({
                         href={explorer}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-semibold text-forest hover:underline"
+                        className="inline-flex items-center gap-1 font-semibold text-forest hover:underline"
                       >
-                        Explorer ↗
+                        Explorer <ExternalLink className="size-3.5 shrink-0" aria-hidden />
                       </a>
                     </>
                   ) : null}
@@ -301,7 +308,8 @@ export function CampaignView({
                 href={backHref}
                 className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
               >
-                ← Back
+                <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
+                Back
               </Link>
             </div>
           </div>

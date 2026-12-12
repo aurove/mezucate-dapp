@@ -1,7 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
+import { GitHubIcon, XIcon } from "@/components/icons/BrandIcons";
 import { LegalLinks } from "@/components/legal/LegalLinks";
+import { ExternalLink } from "@/components/ui/ExternalLink";
+import { links } from "@/lib/links";
 import { Button } from "./Button";
 import { HeroConstellation } from "./HeroConstellation";
 import { SiteHeader } from "./SiteHeader";
@@ -28,7 +32,15 @@ const steps = [
   {
     n: "01",
     title: "Put assets to work",
-    body: "Access liquid locked Mezo Earn positions with BTC or MEZO through Aurove. Yield accrues. Principal stays accessible.",
+    body: (
+      <>
+        Access liquid locked{" "}
+        <ExternalLink href={links.mezoEarn}>Mezo Earn</ExternalLink> positions
+        with BTC or MEZO through{" "}
+        <ExternalLink href={links.aurove}>Aurove</ExternalLink>. Yield accrues.
+        Principal stays accessible.
+      </>
+    ),
     tag: "Earn · Aurove",
   },
   {
@@ -112,7 +124,8 @@ export function LandingPage() {
           Turn yield into <em className="not-italic text-sage-deep">attention</em>
         </h1>
         <p className="mx-auto mt-4 md:mt-5 max-w-[42ch] text-sm md:text-[17px] font-medium leading-relaxed text-mute">
-          A community-powered marketing platform where Mezo dApps get people
+          A community-powered marketing platform where{" "}
+          <ExternalLink href={links.mezo}>Mezo</ExternalLink> dApps get people
           talking — funded by yield, not by burning principal.
         </p>
         <div className="mt-6 md:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
@@ -144,9 +157,11 @@ export function LandingPage() {
             Marketing powered by yield. Driven by people.
           </h2>
           <p className="mt-5 max-w-[36ch] text-[15px] md:text-[17px] font-medium leading-relaxed text-mute">
-            Mezucate connects Mezo dApps with contributors through campaigns
-            funded by yield from BTC and MEZO Earn positions — accessed through
-            Aurove.
+            Mezucate connects <ExternalLink href={links.mezo}>Mezo</ExternalLink>{" "}
+            dApps with contributors through campaigns funded by yield from BTC
+            and <ExternalLink href={links.mezoEarn}>MEZO Earn</ExternalLink>{" "}
+            positions — accessed through{" "}
+            <ExternalLink href={links.aurove}>Aurove</ExternalLink>.
           </p>
         </div>
         <div>
@@ -179,8 +194,9 @@ export function LandingPage() {
         <p className="mt-5 max-w-[42ch] text-[13px] md:text-base font-medium leading-relaxed text-mute">
           Instead of spending down capital on marketing, sponsors put liquid
           Mezo Earn positions to work — and anyone can donate BTC/MEZO through
-          Earn wrap, or MUSD via swap, straight into campaign yield — so surplus
-          funds community rewards.
+          Earn wrap, or <ExternalLink href={links.musd}>MUSD</ExternalLink> via
+          swap, straight into campaign yield — so surplus funds community
+          rewards.
         </p>
       </section>
 
@@ -267,7 +283,7 @@ export function LandingPage() {
               href={a.href}
               className="mt-auto pt-7 text-[13px] font-bold inline-flex items-center gap-2"
             >
-              {a.cta} <span aria-hidden>→</span>
+              {a.cta} <ArrowRight className="size-4" aria-hidden />
             </Link>
           </article>
         ))}
@@ -324,6 +340,18 @@ export function LandingPage() {
             Get started
           </Button>
         </div>
+        <p className="mt-6 text-[13px] text-mute">
+          Updates, new campaigns and proofs:{" "}
+          <a
+            href={links.x}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-forest underline decoration-forest/30 underline-offset-2 hover:decoration-forest"
+          >
+            <XIcon className="size-3.5 shrink-0" />
+            Follow {links.xHandle} on X
+          </a>
+        </p>
       </section>
 
       </main>
@@ -339,9 +367,46 @@ export function LandingPage() {
           />
           <span>Mezucate · yield → attention</span>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <a
+            href={links.x}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-forest hover:underline underline-offset-2"
+          >
+            <XIcon className="size-3.5 shrink-0" />
+            {links.xHandle}
+          </a>
+          <a
+            href={links.github}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 hover:text-forest transition-colors"
+          >
+            <GitHubIcon className="size-3.5 shrink-0" />
+            GitHub
+          </a>
           <LegalLinks />
-          <span>Built for Mezo · powered by Aurove Earn</span>
+          <span>
+            Built for{" "}
+            <a
+              href={links.mezo}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-forest"
+            >
+              Mezo
+            </a>{" "}
+            · powered by{" "}
+            <a
+              href={links.aurove}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-forest"
+            >
+              Aurove Earn
+            </a>
+          </span>
         </div>
       </footer>
     </div>

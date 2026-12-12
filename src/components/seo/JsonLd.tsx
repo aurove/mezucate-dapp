@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { siteConfig } from "@/lib/site";
 
 export function JsonLd() {
@@ -20,7 +21,7 @@ export function JsonLd() {
         url: siteConfig.url,
         description: siteConfig.description,
         logo: `${siteConfig.url}/brand/logo.png`,
-        sameAs: [] as string[],
+        sameAs: [links.x, links.github] as string[],
       },
       {
         "@type": "WebPage",

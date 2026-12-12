@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 export function Panel({
   title,
   href,
-  linkLabel = "View all →",
+  linkLabel = "View all",
   children,
   className = "",
 }: {
@@ -26,9 +27,10 @@ export function Panel({
         {href ? (
           <Link
             href={href}
-            className="text-sm font-semibold text-forest hover:underline underline-offset-2"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-forest hover:underline underline-offset-2"
           >
             {linkLabel}
+            <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         ) : null}
       </div>

@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { XIcon } from "@/components/icons/BrandIcons";
+import { links as siteLinks } from "@/lib/links";
 import { Button } from "./Button";
 
 const links = [
@@ -39,6 +41,17 @@ export function SiteHeader() {
       </nav>
 
       <div className="justify-self-end flex items-center gap-3">
+        <a
+          href={siteLinks.x}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Follow @Mezucate on X"
+          title="Follow @Mezucate on X"
+          className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-3 sm:px-4 rounded-full border border-forest/15 bg-white text-[13px] font-semibold text-forest shadow-sm transition-colors hover:border-forest/30"
+        >
+          <XIcon />
+          <span className="hidden sm:inline">Follow {siteLinks.xHandle}</span>
+        </a>
         <Button href="/app/discover">Open app</Button>
       </div>
     </header>

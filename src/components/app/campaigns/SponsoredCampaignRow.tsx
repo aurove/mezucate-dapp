@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import {
   campaignDisplayName,
   type SponsoredCampaign,
@@ -39,8 +40,8 @@ export function SponsoredCampaignRow({
           layout="inline"
         />
       </div>
-      <span className="min-w-0 text-sm font-bold text-forest sm:text-right">
-        Open →
+      <span className="inline-flex min-w-0 items-center gap-1 text-sm font-bold text-forest sm:justify-end">
+        Open <ArrowRight className="size-3.5" aria-hidden />
       </span>
     </Link>
   );

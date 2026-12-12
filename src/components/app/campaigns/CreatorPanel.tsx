@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getAddress, type Address } from "viem";
 import { useAccount, useChainId } from "wagmi";
@@ -458,7 +459,8 @@ export function CreatorPanel({
                   onClick={() => setStep(1)}
                   className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-[13px] font-semibold text-forest"
                 >
-                  ← Back
+                  <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
+                  Back
                 </button>
                 <button
                   type="button"
@@ -525,7 +527,8 @@ export function CreatorPanel({
                   onClick={() => setStep(2)}
                   className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-[13px] font-semibold text-forest"
                 >
-                  ← Back
+                  <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
+                  Back
                 </button>
                 <TransactionFlowButton
                   steps={allocateSteps}

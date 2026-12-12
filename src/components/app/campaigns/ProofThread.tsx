@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, useChainId } from "wagmi";
 import type { Address } from "viem";
@@ -95,9 +96,9 @@ function ProofCard({
           href={proof.proofUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex mt-2 text-xs font-semibold text-forest hover:underline"
+          className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-forest hover:underline"
         >
-          Open proof ↗
+          Open proof <ExternalLink className="size-3.5 shrink-0" aria-hidden />
         </a>
       ) : null}
     </article>
