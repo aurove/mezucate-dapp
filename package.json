@@ -8,6 +8,7 @@
     "start": "next start --hostname 127.0.0.1 --port 3002",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "legal:sync": "node scripts/sync-legal.mjs",
     "smoke:contracts": "npx --yes tsx@4.19.2 scripts/smoke-contracts-registry.ts",
     "sync:contracts": "pnpm --dir .. sync:dapp-registry testnet --exec",
     "deploy:growth:testnet": "node scripts/deploy-growth-campaign.mjs --exec",

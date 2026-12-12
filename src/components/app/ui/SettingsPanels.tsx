@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAccount, useChainId } from "wagmi";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
+import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
@@ -188,6 +189,19 @@ export function SettingsPanels() {
               >
                 Open →
               </Link>
+            </li>
+            <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
+              <span className="font-semibold text-forest">Cookie policy</span>
+              <Link
+                href="/cookies"
+                className="font-semibold text-forest hover:underline underline-offset-2"
+              >
+                Open →
+              </Link>
+            </li>
+            <li className="flex justify-between gap-3 py-3 border-b border-forest/10 text-sm">
+              <span className="font-semibold text-forest">Analytics choice</span>
+              <CookieSettingsButton className="font-semibold text-forest hover:underline underline-offset-2" />
             </li>
             <li className="flex justify-between gap-3 py-3 text-sm">
               <span className="font-semibold text-forest">Email alerts</span>
