@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { AppSidebar } from "./AppSidebar";
 import { AppTabBar } from "./AppTabBar";
 import { AppTopbar } from "./AppTopbar";
@@ -37,6 +38,9 @@ function AppShellFrame({ children }: { children: ReactNode }) {
               <ReferralCapture />
             </Suspense>
             {children}
+            <footer className="mt-10 border-t border-forest/10 pt-4 text-[12px] text-mute">
+              <LegalLinks />
+            </footer>
           </main>
         </div>
         <AppTabBar />

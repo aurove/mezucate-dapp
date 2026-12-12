@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AuthStatusBanner } from "@/components/auth/AuthStatusBanner";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { Button } from "./Button";
 import { HeroConstellation } from "./HeroConstellation";
 import { SiteHeader } from "./SiteHeader";
@@ -338,10 +339,8 @@ export function LandingPage() {
           />
           <span>Mezucate · yield → attention</span>
         </div>
-        <div className="flex items-center gap-4">
-          <Link href="/privacy" className="hover:text-forest transition-colors">
-            Privacy
-          </Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <LegalLinks />
           <span>Built for Mezo · powered by Aurove Earn</span>
         </div>
       </footer>

@@ -6,6 +6,11 @@ export const siteConfig = {
   url: "https://mezucate.vercel.app",
   locale: "en_US",
   twitterHandle: "", // add @handle when ready
+  /** Google Search Console HTML-tag verification token (public by design). */
+  googleSiteVerification: "UteaC2uxje4YxtkABSz3RfCRqgq0WECse2rInWYJduE",
+  /** GA4 web data stream for https://mezucate.vercel.app (public by design). */
+  gaMeasurementId:
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "G-EMMXRLC1KN",
   keywords: [
     "Mezucate",
     "Mezo",

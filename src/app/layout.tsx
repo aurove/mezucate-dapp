@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
+import Script from "next/script";
+import { ConsentManager } from "@/components/consent/ConsentManager";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { AuthProvider } from "@/lib/auth/provider";
+import { CONSENT_DEFAULTS_SCRIPT } from "@/lib/consent/consent";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
@@ -60,6 +63,9 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
+  // Search Console ownership: renders <meta name="google-site-verification">
+  // unconditionally (not behind consent).
+  verification: { google: siteConfig.googleSiteVerification },
   formatDetection: {
     telephone: false,
     email: false,
@@ -84,10 +90,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${spaceGrotesk.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cream text-forest">
+        {/* Consent Mode v2: every signal denied before any Google code loads. */}
+        <Script
+          id="consent-defaults"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULTS_SCRIPT }}
+        />
         <AuthProvider>
           <JsonLd />
           {children}
         </AuthProvider>
+        <ConsentManager />
       </body>
     </html>
   );
