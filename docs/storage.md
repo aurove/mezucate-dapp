@@ -70,10 +70,12 @@ Donate remains the non-withdrawable surplus path (no mPOS).
 
 ## Auth
 
-Writes require a wallet `personal_sign` over a canonical message (`src/lib/storage/wallet-auth.ts`).
+Writes and private Growth reads require a wallet `personal_sign` over a canonical message (`src/lib/storage/wallet-auth.ts`).
 
 - Metadata PUT: signer must be the on-chain campaign `creator`
 - Proof POST: signer is the contributor; only current epoch accepted
+- Growth referral code / attribute POST: signer is the referrer or new user
+- Growth dashboard / eligibility POST: signer must own the wallet; `at` must be fresh (15 minutes). Open GET with `?wallet=` is rejected (401).
 
 ## Local setup
 

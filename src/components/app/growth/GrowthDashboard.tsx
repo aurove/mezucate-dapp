@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useWalletClient } from "wagmi";
+import type { Hex } from "viem";
 import { AppStat } from "@/components/app/ui/AppStat";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import {
@@ -14,12 +15,26 @@ import { formatId20Amount } from "@/lib/campaigns/format";
 import { currentEpoch } from "@/lib/epochs";
 import { ensureYieldClaimedIndexed } from "@/lib/index";
 import { notify } from "@/lib/notifications";
-import { buildGrowthReferralCodeMessage } from "@/lib/storage/wallet-auth";
+import {
+  buildGrowthDashboardMessage,
+  buildGrowthReferralCodeMessage,
+  GROWTH_READ_SIGNATURE_MAX_AGE_MS,
+} from "@/lib/storage/wallet-auth";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 import { useUserDrawer } from "../UserDrawerContext";
 import { GrowthCreatorPanel } from "./GrowthCreatorPanel";
 import { GrowthFundPanel } from "./GrowthFundPanel";
+
+type DashboardAuth = {
+  address: `0x${string}`;
+  at: string;
+  message: string;
+  signature: Hex;
+};
+
+/** Refresh the signed proof a minute before server max-age. */
+const DASHBOARD_AUTH_REFRESH_MS = GROWTH_READ_SIGNATURE_MAX_AGE_MS - 60_000;
 
 type DashboardResponse = {
   configured: boolean;
@@ -87,6 +102,40 @@ export function GrowthDashboard() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const dashboardAuthRef = useRef<DashboardAuth | null>(null);
+
+  useEffect(() => {
+    dashboardAuthRef.current = null;
+  }, [address, chain.id]);
+
+  const ensureDashboardAuth = useCallback(async (): Promise<DashboardAuth> => {
+    if (!address) {
+      throw new Error("Connect a wallet to load the Growth dashboard");
+    }
+    const cached = dashboardAuthRef.current;
+    if (
+      cached &&
+      cached.address.toLowerCase() === address.toLowerCase() &&
+      Date.now() - Date.parse(cached.at) < DASHBOARD_AUTH_REFRESH_MS
+    ) {
+      return cached;
+    }
+    const at = new Date().toISOString();
+    const message = buildGrowthDashboardMessage({
+      chainId: chain.id,
+      wallet: address,
+      at,
+    });
+    const signature = await signMessageAsync({ message });
+    const auth: DashboardAuth = {
+      address,
+      at,
+      message,
+      signature,
+    };
+    dashboardAuthRef.current = auth;
+    return auth;
+  }, [address, chain.id, signMessageAsync]);
 
   const dashboardQuery = useQuery({
     queryKey: ["growth-dashboard", chain.id, address],
@@ -99,12 +148,26 @@ export function GrowthDashboard() {
           chainId: chain.id,
         }).catch(() => {});
       }
-      const res = await fetch(
-        `/api/growth/dashboard?chainId=${chain.id}&wallet=${address}`,
-        { cache: "no-store" },
-      );
+      const auth = await ensureDashboardAuth();
+      const res = await fetch("/api/growth/dashboard", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          chainId: chain.id,
+          address: auth.address,
+          at: auth.at,
+          message: auth.message,
+          signature: auth.signature,
+        }),
+      });
       const json = (await res.json()) as DashboardResponse;
-      if (!res.ok) throw new Error(json.error || "Failed to load dashboard");
+      if (!res.ok) {
+        if (res.status === 401) {
+          dashboardAuthRef.current = null;
+        }
+        throw new Error(json.error || "Failed to load dashboard");
+      }
       return json;
     },
   });

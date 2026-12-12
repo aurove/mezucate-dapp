@@ -99,3 +99,40 @@ export function buildGrowthAttributeMessage(input: {
     `At: ${input.at}`,
   ].join("\n");
 }
+
+export function buildGrowthDashboardMessage(input: {
+  chainId: number;
+  wallet: string;
+  at: string;
+}): string {
+  return [
+    "Mezucate growth dashboard",
+    `Chain: ${input.chainId}`,
+    `Wallet: ${normalizeAddress(input.wallet)}`,
+    `At: ${input.at}`,
+  ].join("\n");
+}
+
+/** Default max age for signed growth dashboard / eligibility reads. */
+export const GROWTH_READ_SIGNATURE_MAX_AGE_MS = 15 * 60 * 1000;
+
+/**
+ * Reject stale or future `at` timestamps on signed read requests.
+ * Allows 60s clock skew into the future.
+ */
+export function assertSignedAtFresh(
+  at: string,
+  maxAgeMs = GROWTH_READ_SIGNATURE_MAX_AGE_MS,
+) {
+  const ts = Date.parse(at);
+  if (!Number.isFinite(ts)) {
+    throw new Error("Invalid signature timestamp");
+  }
+  const now = Date.now();
+  if (ts > now + 60_000) {
+    throw new Error("Signature timestamp is in the future");
+  }
+  if (now - ts > maxAgeMs) {
+    throw new Error("Signature expired; sign again");
+  }
+}

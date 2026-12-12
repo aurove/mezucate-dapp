@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAddress } from "viem";
+import { isAddress, type Hex } from "viem";
 import { isDatabaseConfigured } from "@/lib/db";
 import { currentEpoch, formatEpochWindow } from "@/lib/epochs";
 import {
@@ -10,10 +10,15 @@ import {
   referrerActivityTotals,
 } from "@/lib/growth";
 import { siteConfig } from "@/lib/site";
+import {
+  assertSignedAtFresh,
+  buildGrowthDashboardMessage,
+  verifyWalletSignature,
+} from "@/lib/storage/wallet-auth";
 import { getAppChain } from "@/lib/web3/chains";
 
-function parseChainId(raw: string | null): number {
-  if (!raw) return getAppChain().id;
+function parseChainId(raw: unknown): number {
+  if (raw == null || raw === "") return getAppChain().id;
   const n = Number(raw);
   if (!Number.isInteger(n) || n <= 0) throw new Error("Invalid chainId");
   return n;
@@ -25,10 +30,25 @@ function referralUrl(code: string): string {
 }
 
 /**
- * GET /api/growth/dashboard?wallet=&chainId=&epoch=
- * Referrer dashboard stats for the Growth Campaign.
+ * GET /api/growth/dashboard — rejected.
+ * Private referrer stats require a wallet-signed POST.
  */
-export async function GET(request: Request) {
+export async function GET() {
+  return NextResponse.json(
+    {
+      error:
+        "Growth dashboard requires a wallet-signed POST (address, signature, message, at)",
+    },
+    { status: 401 },
+  );
+}
+
+/**
+ * POST /api/growth/dashboard
+ * Referrer dashboard stats for the Growth Campaign (wallet-signed).
+ * Body: { chainId?, epoch?, address, signature, message, at }
+ */
+export async function POST(request: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json({
@@ -38,13 +58,62 @@ export async function GET(request: Request) {
       });
     }
 
-    const url = new URL(request.url);
-    const wallet = url.searchParams.get("wallet")?.trim() ?? "";
-    if (!isAddress(wallet)) {
-      return NextResponse.json({ error: "Invalid wallet" }, { status: 400 });
+    const body = (await request.json()) as {
+      chainId?: number;
+      epoch?: number | string;
+      at?: string;
+      address?: string;
+      signature?: Hex;
+      message?: string;
+    };
+
+    const chainId = parseChainId(body.chainId);
+    const address = body.address?.trim() ?? "";
+    const signature = body.signature;
+    const message = body.message?.trim() ?? "";
+    const at = body.at?.trim() ?? "";
+
+    if (!isAddress(address)) {
+      return NextResponse.json({ error: "Invalid address" }, { status: 400 });
     }
-    const chainId = parseChainId(url.searchParams.get("chainId"));
-    const epochRaw = url.searchParams.get("epoch");
+    if (!signature || !message || !at) {
+      return NextResponse.json(
+        { error: "address, signature, message, and at are required" },
+        { status: 400 },
+      );
+    }
+
+    const expected = buildGrowthDashboardMessage({
+      chainId,
+      wallet: address,
+      at,
+    });
+    if (message !== expected) {
+      return NextResponse.json(
+        { error: "Signed message does not match payload" },
+        { status: 400 },
+      );
+    }
+
+    try {
+      assertSignedAtFresh(at);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Signature expired",
+        },
+        { status: 401 },
+      );
+    }
+
+    const wallet = await verifyWalletSignature({
+      address,
+      signature,
+      message,
+    });
+
+    const epochRaw = body.epoch;
     const epoch =
       epochRaw == null || epochRaw === ""
         ? currentEpoch()
@@ -87,14 +156,11 @@ export async function GET(request: Request) {
       referrals: activity.referrals,
     });
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to load growth dashboard",
-      },
-      { status: 500 },
-    );
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Failed to load growth dashboard";
+    const status = /signature|expired|timestamp/i.test(message) ? 401 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

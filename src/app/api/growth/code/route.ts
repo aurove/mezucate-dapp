@@ -4,7 +4,6 @@ import { isDatabaseConfigured } from "@/lib/db";
 import {
   getActiveGrowthCampaign,
   getOrCreateReferralCode,
-  getReferralCodeForReferrer,
 } from "@/lib/growth";
 import { siteConfig } from "@/lib/site";
 import {
@@ -26,36 +25,18 @@ function referralUrl(code: string): string {
   return `${base.replace(/\/$/, "")}/r/${code}`;
 }
 
-/** GET /api/growth/code?wallet=&chainId= — existing code only (no create). */
-export async function GET(request: Request) {
-  try {
-    if (!isDatabaseConfigured()) {
-      return NextResponse.json({ configured: false, code: null });
-    }
-    const url = new URL(request.url);
-    const wallet = url.searchParams.get("wallet")?.trim() ?? "";
-    if (!isAddress(wallet)) {
-      return NextResponse.json({ error: "Invalid wallet" }, { status: 400 });
-    }
-    const chainId = parseChainId(url.searchParams.get("chainId"));
-    const row = await getReferralCodeForReferrer(wallet, chainId);
-    if (!row) {
-      return NextResponse.json({ configured: true, code: null });
-    }
-    return NextResponse.json({
-      configured: true,
-      code: row.code,
-      url: referralUrl(row.code),
-    });
-  } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to load referral code",
-      },
-      { status: 500 },
-    );
-  }
+/**
+ * GET /api/growth/code — rejected.
+ * Referral codes are private; load via signed dashboard POST or create via POST.
+ */
+export async function GET() {
+  return NextResponse.json(
+    {
+      error:
+        "Referral codes require a wallet-signed request (POST /api/growth/code or /api/growth/dashboard)",
+    },
+    { status: 401 },
+  );
 }
 
 /** POST /api/growth/code — create or return referral code (wallet-signed). */
