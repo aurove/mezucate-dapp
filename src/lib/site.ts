@@ -3,12 +3,12 @@ export const siteConfig = {
   tagline: "Turn yield into attention",
   description:
     "A community-powered marketing platform where Mezo dApps get people talking. Campaigns are funded by yield from BTC and MEZO Earn positions — keep your principal, grow the ecosystem.",
-  url: "https://mezucate.vercel.app",
+  url: "https://mezucate.me",
   locale: "en_US",
   twitterHandle: "@Mezucate",
   /** Google Search Console HTML-tag verification token (public by design). */
   googleSiteVerification: "UteaC2uxje4YxtkABSz3RfCRqgq0WECse2rInWYJduE",
-  /** GA4 web data stream for https://mezucate.vercel.app (public by design). */
+  /** GA4 web data stream for https://mezucate.me (public by design). */
   gaMeasurementId:
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "G-EMMXRLC1KN",
   keywords: [

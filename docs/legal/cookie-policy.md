@@ -1,10 +1,10 @@
 # Cookie Policy
 
-**Last updated:** 12 December 2026
+**Last updated:** 14 December 2026
 
 ## 1. What this policy covers
 
-This policy explains the cookies and similar browser storage (such as local storage) used on https://mezucate.vercel.app, why we use them, and how you can control them. It supplements our Privacy Policy.
+This policy explains the cookies and similar browser storage (such as local storage) used on https://mezucate.me, why we use them, and how you can control them. It supplements our Privacy Policy.
 
 We use two categories:
 

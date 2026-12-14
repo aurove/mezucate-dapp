@@ -70,10 +70,10 @@ Scaffold follows aurove root `docs/id.matchbox.md` and `@matchbox-dev/sdk/oidc` 
 ### Setup
 
 1. Create an app at [developer.matchbox.markets](https://developer.matchbox.markets) (test = Matsnet, live = mainnet).
-2. Settings → privacy policy URL: `https://mezucate.vercel.app/privacy` (and local if needed).
+2. Settings → privacy policy URL: `https://mezucate.me/privacy` (and local if needed).
 3. OAuth tab → redirect URIs (exact):
    - `http://127.0.0.1:3002/api/auth/callback`
-   - `https://mezucate.vercel.app/api/auth/callback`
+   - `https://mezucate.me/api/auth/callback`
 4. Client secrets tab: create a secret **or** switch to **Public · PKCE**.
 5. Scopes on the Matchbox OAuth tab: enable `openid` and `wallet` first. For Discord, mark `discord:id` Optional, Save, Submit for review — keep Mezucate on `openid,wallet` until approval, then set `MATCHBOX_SCOPES=openid,wallet,discord:id`.
 6. Copy `.env.example` → `.env.local` and set:
@@ -121,7 +121,7 @@ Set `DATABASE_URL` in `.env.local` (see `.env.example`). Without it, the app fal
 
 - Team: **eldra** (`eldra-efc19f6f`)
 - Project: **mezucate**
-- Production: [https://mezucate.vercel.app](https://mezucate.vercel.app)
+- Production: [https://mezucate.me](https://mezucate.me) (legacy `mezucate.vercel.app` permanently redirects)
 
 `pnpm run build` (Vercel `buildCommand`) runs `scripts/migrate.mjs` before `next build`. Requires `DATABASE_URL` on the Vercel project (optional `DIRECT_URL` / `DATABASE_URL_UNPOOLED` for session-mode DDL). Applied files are recorded in `schema_migrations`.
 

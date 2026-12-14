@@ -51,8 +51,8 @@ const connectors = [
             description: "Turn yield into attention",
             url:
               process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-              "https://mezucate.vercel.app",
-            icons: ["https://mezucate.vercel.app/brand/logo.png"],
+              "https://mezucate.me",
+            icons: ["https://mezucate.me/brand/logo.png"],
           },
         }),
       ]

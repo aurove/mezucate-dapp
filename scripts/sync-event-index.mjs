@@ -4,7 +4,7 @@
  *
  * Usage:
  *   INDEX_API_BASE=http://127.0.0.1:3002 CHAIN_ID=31611 node scripts/sync-event-index.mjs
- *   INDEX_API_BASE=https://mezucate.vercel.app CHAIN_ID=31611 node scripts/sync-event-index.mjs
+ *   INDEX_API_BASE=https://mezucate.me CHAIN_ID=31611 node scripts/sync-event-index.mjs
  *
  * Requires DATABASE_URL on the target so /api/index/* is configured.
  */
