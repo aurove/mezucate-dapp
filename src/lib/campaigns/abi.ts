@@ -7,6 +7,12 @@ export const yieldAllocatedEvent =
 export const yieldClaimedEvent =
   "event YieldClaimed(address indexed recipient, uint256 amount)" as const;
 
+export const gaugeRewardsClaimedEvent =
+  "event GaugeRewardsClaimed(address indexed caller, uint256 claimed, uint256 unallocatedYield)" as const;
+
+export const erc20TransferEvent =
+  "event Transfer(address indexed from, address indexed to, uint256 value)" as const;
+
 export const positionMintedEvent =
   "event PositionMinted(uint256 indexed tokenId, address indexed vault, address indexed to, uint256 amount)" as const;
 

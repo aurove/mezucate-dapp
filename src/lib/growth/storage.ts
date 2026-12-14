@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getAddress, type Address } from "viem";
 import {
   contributionProofs,
@@ -18,26 +18,21 @@ import {
   type ReferralRow,
 } from "@/lib/db";
 import { currentEpoch } from "@/lib/epochs";
-import { getId20Market } from "@/lib/markets/id20";
 import { storageAddressKey } from "@/lib/storage/addresses";
-import { getMatchboxProfileByWallet } from "@/lib/storage/matchbox-profiles";
+import { getAppChain } from "@/lib/web3/chains";
 import {
-  getAppChain,
-  mezoMainnetChain,
-  mezoTestnetChain,
-  type AppChainEnv,
-} from "@/lib/web3/chains";
+  getWalletRank,
+  listRewardEligibleWallets,
+  weightedClaimedForWallet,
+} from "./activity";
 import {
+  canEarnReferralRewards,
+  canGenerateReflink,
   growthEnvConfig,
+  growthLevelConfig,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
 } from "./config";
-
-function chainEnv(chainId: number): AppChainEnv {
-  if (chainId === mezoTestnetChain.id) return "testnet";
-  if (chainId === mezoMainnetChain.id) return "mainnet";
-  throw new Error(`Unsupported chainId ${chainId}`);
-}
 
 export type GrowthCampaignPublic = {
   id: string;
@@ -47,21 +42,24 @@ export type GrowthCampaignPublic = {
   marketKey: string;
   name: string;
   status: string;
-  discordMinDays: number;
 };
 
 export type ReferrerEligibility = {
+  /** True when the wallet may generate a referral code (percentile ≥ reflink). */
   eligible: boolean;
   reason:
     | "ok"
-    | "no_matchbox"
-    | "no_discord_join"
-    | "discord_too_new"
+    | "no_activity"
+    | "below_reflink_level"
     | "campaign_inactive"
     | "storage_offline";
-  discordJoinedAt: string | null;
-  discordMinDays: number;
-  daysInDiscord: number | null;
+  level: number | null;
+  levelName: string | null;
+  percentile: number | null;
+  lifetimeScore: string | null;
+  canEarnRewards: boolean;
+  reflinkPercentile: number;
+  rewardPercentile: number;
 };
 
 export type ReferralActivityRow = {
@@ -80,7 +78,6 @@ function toPublic(row: GrowthCampaignRow): GrowthCampaignPublic {
     marketKey: row.marketKey,
     name: row.name,
     status: row.status,
-    discordMinDays: row.discordMinDays,
   };
 }
 
@@ -250,64 +247,41 @@ export async function evaluateReferrerEligibility(
   wallet: string,
   chainId = getAppChain().id,
 ): Promise<ReferrerEligibility> {
+  const levels = growthLevelConfig();
+  const base = {
+    level: null as number | null,
+    levelName: null as string | null,
+    percentile: null as number | null,
+    lifetimeScore: null as string | null,
+    canEarnRewards: false,
+    reflinkPercentile: levels.reflinkPercentile,
+    rewardPercentile: levels.rewardPercentile,
+  };
+
   const campaign = await ensureGrowthCampaign(chainId);
   if (!isDatabaseConfigured()) {
-    return {
-      eligible: false,
-      reason: "storage_offline",
-      discordJoinedAt: null,
-      discordMinDays: 30,
-      daysInDiscord: null,
-    };
+    return { eligible: false, reason: "storage_offline", ...base };
   }
   if (!campaign || campaign.status !== "active") {
-    return {
-      eligible: false,
-      reason: "campaign_inactive",
-      discordJoinedAt: null,
-      discordMinDays: campaign?.discordMinDays ?? 30,
-      daysInDiscord: null,
-    };
+    return { eligible: false, reason: "campaign_inactive", ...base };
   }
 
-  const profile = await getMatchboxProfileByWallet(wallet);
-  if (!profile) {
-    return {
-      eligible: false,
-      reason: "no_matchbox",
-      discordJoinedAt: null,
-      discordMinDays: campaign.discordMinDays,
-      daysInDiscord: null,
-    };
-  }
-  if (!profile.discordJoinedAt) {
-    return {
-      eligible: false,
-      reason: "no_discord_join",
-      discordJoinedAt: null,
-      discordMinDays: campaign.discordMinDays,
-      daysInDiscord: null,
-    };
+  const rank = await getWalletRank(wallet, chainId);
+  if (!rank) {
+    return { eligible: false, reason: "no_activity", ...base };
   }
 
-  const joinedMs = profile.discordJoinedAt.getTime();
-  const daysInDiscord = Math.floor((Date.now() - joinedMs) / (24 * 60 * 60 * 1000));
-  if (daysInDiscord < campaign.discordMinDays) {
-    return {
-      eligible: false,
-      reason: "discord_too_new",
-      discordJoinedAt: profile.discordJoinedAt.toISOString(),
-      discordMinDays: campaign.discordMinDays,
-      daysInDiscord,
-    };
-  }
-
+  const eligible = canGenerateReflink(rank.percentile);
   return {
-    eligible: true,
-    reason: "ok",
-    discordJoinedAt: profile.discordJoinedAt.toISOString(),
-    discordMinDays: campaign.discordMinDays,
-    daysInDiscord,
+    eligible,
+    reason: eligible ? "ok" : "below_reflink_level",
+    level: rank.level,
+    levelName: rank.levelName,
+    percentile: rank.percentile,
+    lifetimeScore: rank.lifetimeScore,
+    canEarnRewards: canEarnReferralRewards(rank.percentile),
+    reflinkPercentile: levels.reflinkPercentile,
+    rewardPercentile: levels.rewardPercentile,
   };
 }
 
@@ -521,48 +495,13 @@ export async function attributeReferral(input: {
   return inserted;
 }
 
-async function avMezomCampaignAddresses(chainId: number): Promise<string[]> {
-  const market = getId20Market("avMEZOm", chainEnv(chainId));
-  const id20 = storageAddressKey(market.id20);
-  const rows = await db
-    .select({ campaign: idxCampaignCreated.campaign })
-    .from(idxCampaignCreated)
-    .where(
-      and(
-        eq(idxCampaignCreated.chainId, chainId),
-        eq(idxCampaignCreated.id20, id20),
-      ),
-    );
-  return rows.map((r) => r.campaign);
-}
-
-/** Sum avMEZOm YieldClaimed for a wallet in an epoch. */
+/** Sum donation-haircut-weighted avMEZOm YieldClaimed for a wallet in an epoch. */
 export async function claimedAvMezomForWallet(input: {
   chainId: number;
   wallet: string;
   epoch: number;
 }): Promise<bigint> {
-  if (!isDatabaseConfigured()) return BigInt(0);
-  const campaigns = await avMezomCampaignAddresses(input.chainId);
-  if (campaigns.length === 0) return BigInt(0);
-
-  const rows = await db
-    .select({ amount: idxYieldClaimed.amount })
-    .from(idxYieldClaimed)
-    .where(
-      and(
-        eq(idxYieldClaimed.chainId, input.chainId),
-        eq(idxYieldClaimed.recipient, storageAddressKey(input.wallet)),
-        eq(idxYieldClaimed.epoch, input.epoch),
-        inArray(idxYieldClaimed.campaign, campaigns),
-      ),
-    );
-
-  let total = BigInt(0);
-  for (const row of rows) {
-    total += BigInt(row.amount);
-  }
-  return total;
+  return weightedClaimedForWallet(input);
 }
 
 export async function listReferralsForReferrer(input: {
@@ -636,6 +575,9 @@ export async function referrerActivityTotals(input: {
   const campaign = await ensureGrowthCampaign(chainId);
   if (!campaign) return [];
 
+  const rewardEligible = await listRewardEligibleWallets(chainId);
+  if (rewardEligible.size === 0) return [];
+
   const rows = await db
     .select()
     .from(referrals)
@@ -648,6 +590,7 @@ export async function referrerActivityTotals(input: {
 
   const byReferrer = new Map<string, { activity: bigint; count: number }>();
   for (const row of rows) {
+    if (!rewardEligible.has(row.referrer)) continue;
     const claimed = await claimedAvMezomForWallet({
       chainId,
       wallet: row.referred,

@@ -264,6 +264,14 @@ export async function syncRegisteredEvents(input: {
   });
   await pass(second);
 
+  // After campaign clones exist, sync Id20 → campaign transfers (Growth donate Y/D).
+  const afterCampaigns = await fetchIndexCursors(input.chainId);
+  const third = (afterCampaigns.cursors ?? []).filter((c) => {
+    const def = getIndexedEvent(c.eventKey);
+    return def?.sourceKind === "id20_avmezom";
+  });
+  await pass(third);
+
   return { configured: true, synced };
 }
 
@@ -330,4 +338,51 @@ export async function ensureYieldClaimedIndexed(input: {
     });
   }
   return true;
+}
+
+/** Sync GaugeRewardsClaimed for each indexed campaign. */
+export async function ensureGaugeRewardsClaimedIndexed(input: {
+  publicClient: PublicClient;
+  chainId: number;
+}): Promise<boolean> {
+  const cursorsRes = await fetchIndexCursors(input.chainId);
+  if (!cursorsRes.configured) return false;
+  for (const cursor of cursorsRes.cursors) {
+    if (cursor.eventKey !== "gauge_rewards_claimed") continue;
+    await syncCursorGap({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursor,
+    });
+  }
+  return true;
+}
+
+/** Sync avMEZOm Id20 Transfer → campaign (donate classification at score time). */
+export async function ensureCampaignInboundTransferIndexed(input: {
+  publicClient: PublicClient;
+  chainId: number;
+}): Promise<boolean> {
+  const cursorsRes = await fetchIndexCursors(input.chainId);
+  if (!cursorsRes.configured) return false;
+  for (const cursor of cursorsRes.cursors) {
+    if (cursor.eventKey !== "campaign_inbound_transfer") continue;
+    await syncCursorGap({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursor,
+    });
+  }
+  return true;
+}
+
+/** Sync all Growth scoring inputs (claims, gauge harvests, inbound transfers). */
+export async function ensureGrowthActivityIndexed(input: {
+  publicClient: PublicClient;
+  chainId: number;
+}): Promise<boolean> {
+  const a = await ensureYieldClaimedIndexed(input);
+  const b = await ensureGaugeRewardsClaimedIndexed(input);
+  const c = await ensureCampaignInboundTransferIndexed(input);
+  return a && b && c;
 }

@@ -1,4 +1,20 @@
-export { growthEnvConfig, REFERRAL_COOKIE } from "./config";
+export {
+  applyHaircut,
+  computeLifetimeRanks,
+  donationHaircutWeight,
+  ensureLifetimeRanks,
+  getWalletRank,
+  weightedClaimedForWallet,
+  type WalletRank,
+} from "./activity";
+export {
+  canEarnReferralRewards,
+  canGenerateReflink,
+  growthEnvConfig,
+  growthLevelConfig,
+  levelFromPercentile,
+  REFERRAL_COOKIE,
+} from "./config";
 export {
   attributeReferral,
   buildProportionalAllocation,

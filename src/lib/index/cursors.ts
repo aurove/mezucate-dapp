@@ -3,13 +3,23 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getAddress, type Address } from "viem";
 import {
+  getContractAddress,
+  getContractDeploymentBlock,
+} from "@/contracts";
+import {
   db,
   idxCampaignCreated,
   isDatabaseConfigured,
   scanCursors,
   type ScanCursorRow,
 } from "@/lib/db";
+import { getId20Market } from "@/lib/markets/id20";
 import { storageAddressKey } from "@/lib/storage/addresses";
+import {
+  mezoMainnetChain,
+  mezoTestnetChain,
+  type AppChainEnv,
+} from "@/lib/web3/chains";
 import {
   getIndexedEvent,
   INDEXED_EVENTS,
@@ -17,6 +27,12 @@ import {
   type IndexedEventDefinition,
 } from "./registry";
 import type { IndexCursor, IndexedEventKey } from "./types";
+
+function chainEnv(chainId: number): AppChainEnv {
+  if (chainId === mezoTestnetChain.id) return "testnet";
+  if (chainId === mezoMainnetChain.id) return "mainnet";
+  throw new Error(`Unsupported chainId ${chainId}`);
+}
 
 export function requireIndexDatabase() {
   if (!isDatabaseConfigured()) {
@@ -61,6 +77,35 @@ async function listIndexedCampaignSources(chainId: number): Promise<
   }));
 }
 
+async function resolveAvMezomId20Source(
+  chainId: number,
+): Promise<{ address: Address; fromBlock: number } | null> {
+  const market = getId20Market("avMEZOm", chainEnv(chainId));
+  const id20Key = storageAddressKey(market.id20);
+  const rows = await db
+    .select({ blockNumber: idxCampaignCreated.blockNumber })
+    .from(idxCampaignCreated)
+    .where(
+      and(
+        eq(idxCampaignCreated.chainId, chainId),
+        eq(idxCampaignCreated.id20, id20Key),
+      ),
+    );
+  let fromBlock: number | null = null;
+  for (const row of rows) {
+    if (fromBlock == null || row.blockNumber < fromBlock) {
+      fromBlock = row.blockNumber;
+    }
+  }
+  if (fromBlock == null) {
+    const factoryFrom = getContractDeploymentBlock(chainId, "CampaignFactory");
+    const factoryAddr = getContractAddress(chainId, "CampaignFactory");
+    if (factoryAddr && factoryFrom != null) fromBlock = factoryFrom;
+  }
+  if (fromBlock == null) return null;
+  return { address: getAddress(market.id20), fromBlock };
+}
+
 async function resolveSources(
   chainId: number,
   def: IndexedEventDefinition,
@@ -71,6 +116,10 @@ async function resolveSources(
   }
   if (def.sourceKind === "indexed_campaigns") {
     return listIndexedCampaignSources(chainId);
+  }
+  if (def.sourceKind === "id20_avmezom") {
+    const one = await resolveAvMezomId20Source(chainId);
+    return one ? [one] : [];
   }
   return [];
 }

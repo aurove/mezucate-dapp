@@ -1,5 +1,8 @@
 export {
+  ensureCampaignInboundTransferIndexed,
   ensureContractEventsIndexed,
+  ensureGaugeRewardsClaimedIndexed,
+  ensureGrowthActivityIndexed,
   ensureYieldAllocatedIndexed,
   ensureYieldClaimedIndexed,
   fetchIndexCursors,

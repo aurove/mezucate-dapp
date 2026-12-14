@@ -4,6 +4,8 @@ export const INDEX_EVENT_KEYS = [
   "campaign_created",
   "yield_allocated",
   "yield_claimed",
+  "gauge_rewards_claimed",
+  "campaign_inbound_transfer",
   "position_minted",
 ] as const;
 

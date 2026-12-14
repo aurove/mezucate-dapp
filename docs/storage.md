@@ -39,17 +39,29 @@ Epoch matches Id20 `RewardsBook`:
 epoch = floor(unix_timestamp / 604800)   # 1 week
 ```
 
-### Growth Campaign (`growth_campaigns`, `referral_codes`, `referrals`)
+### Growth Campaign (`growth_campaigns`, `referral_codes`, `referrals`, `growth_activity_ranks`)
 
 Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:
 
-- `growth_campaigns` — chain, campaign address, **whitelisted creator**, market key, Discord min days, status
-- `referral_codes` — unique code per eligible referrer
+- `growth_campaigns` — chain, campaign address, **whitelisted creator**, market key, status
+- `referral_codes` — unique code per eligible referrer (Amateur+ / ≥20th percentile)
 - `referrals` — immutable referrer→referred attribution (new Mezucate users only)
+- `growth_activity_ranks` — materialized lifetime weighted score, percentile, level (1–5)
 
 Register with `pnpm deploy:growth:testnet` (also runs after `deploy:testnet:sync`). Creator whitelist = the linked campaign’s on-chain creator. Optional bootstrap from `MEZUCATE_GROWTH_CAMPAIGN` when no active row exists. APIs under `/api/growth/*`. UI: `/app/growth`, invite links `/r/[code]`. **Hidden from Discover and campaign lists.**
 
-Activity metric: indexed `YieldClaimed` of avMEZOm Id20 campaigns per RewardsBook epoch. Creator allocates on-chain via proportional preview (`/api/growth/allocation-preview`) from Growth page drawers.
+**Activity score:** donation-haircut-weighted `YieldClaimed` on avMEZOm campaigns.
+`weighted = claim × Y / (Y + D)` for the claim’s RewardsBook epoch, where **Y** =
+sum of `GaugeRewardsClaimed` and **D** = classified Id20 donations (inbound
+Transfer → campaign excluding same-tx deposit or gauge harvest) in that same epoch.
+
+**Levels (2go-style):** Novice → Amateur → Senior → Professional → Master by
+lifetime percentile among wallets with score &gt; 0. Env knobs:
+`MEZUCATE_GROWTH_REFLINK_PERCENTILE` (default 20), `MEZUCATE_GROWTH_REWARD_PERCENTILE`
+(default 60). Matchbox/Discord is **not** a Growth gate. Daily cron
+`/api/cron/growth-ranks` plus on-demand refresh. Creator allocates via
+`/api/growth/allocation-preview` using **per-epoch weighted** activity of referrals
+of Professional/Master referrers only.
 
 ## Donate (on-chain)
 

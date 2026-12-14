@@ -5,13 +5,15 @@ import {
 } from "@/contracts";
 import {
   campaignCreatedEvent,
+  erc20TransferEvent,
+  gaugeRewardsClaimedEvent,
   positionMintedEvent,
   yieldAllocatedEvent,
   yieldClaimedEvent,
 } from "@/lib/campaigns/abi";
 import type { IndexedEventKey } from "./types";
 
-export type SourceKind = "contract" | "indexed_campaigns";
+export type SourceKind = "contract" | "indexed_campaigns" | "id20_avmezom";
 
 export type IndexedEventDefinition = {
   key: IndexedEventKey;
@@ -54,6 +56,21 @@ export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
     abiEvent: parseAbiItem(yieldClaimedEvent) as AbiEvent,
     sourceKind: "indexed_campaigns",
     description: "Campaign.claim → YieldClaimed (per clone)",
+  },
+  {
+    key: "gauge_rewards_claimed",
+    signature: gaugeRewardsClaimedEvent,
+    abiEvent: parseAbiItem(gaugeRewardsClaimedEvent) as AbiEvent,
+    sourceKind: "indexed_campaigns",
+    description: "Campaign.claimGaugeRewards → GaugeRewardsClaimed (per clone)",
+  },
+  {
+    key: "campaign_inbound_transfer",
+    signature: erc20TransferEvent,
+    abiEvent: parseAbiItem(erc20TransferEvent) as AbiEvent,
+    sourceKind: "id20_avmezom",
+    description:
+      "avMEZOm Id20 Transfer → campaign (donates classified at score time)",
   },
   {
     key: "position_minted",

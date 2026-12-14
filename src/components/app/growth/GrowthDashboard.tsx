@@ -10,10 +10,9 @@ import {
   matchboxMismatchNotifyBody,
   useMatchboxWalletGate,
 } from "@/lib/auth/matchbox-wallet";
-import { useAuth } from "@/lib/auth/provider";
 import { formatId20Amount } from "@/lib/campaigns/format";
 import { currentEpoch } from "@/lib/epochs";
-import { ensureYieldClaimedIndexed } from "@/lib/index";
+import { ensureGrowthActivityIndexed } from "@/lib/index";
 import { notify } from "@/lib/notifications";
 import {
   buildGrowthDashboardMessage,
@@ -46,16 +45,19 @@ type DashboardResponse = {
     marketKey: string;
     name: string;
     status: string;
-    discordMinDays: number;
   } | null;
   epoch: number;
   epochWindow?: string;
   eligibility?: {
     eligible: boolean;
     reason: string;
-    discordJoinedAt: string | null;
-    discordMinDays: number;
-    daysInDiscord: number | null;
+    level: number | null;
+    levelName: string | null;
+    percentile: number | null;
+    lifetimeScore: string | null;
+    canEarnRewards: boolean;
+    reflinkPercentile: number;
+    rewardPercentile: number;
   };
   referralCode?: { code: string; url: string } | null;
   successfulReferrals?: number;
@@ -70,29 +72,39 @@ type DashboardResponse = {
   error?: string;
 };
 
-function eligibilityCopy(reason: string | undefined): string {
-  switch (reason) {
-    case "ok":
-      return "Eligible referrer — Discord membership verified.";
-    case "no_matchbox":
-      return "Link Matchbox in Settings so Mezucate can verify Mezo Discord membership.";
-    case "no_discord_join":
-      return "Matchbox is linked but Discord join date is missing. Re-link with discord scopes.";
-    case "discord_too_new":
-      return "Mezo Discord membership must be older than 30 days to refer.";
+function eligibilityCopy(
+  eligibility: DashboardResponse["eligibility"] | undefined,
+): string {
+  switch (eligibility?.reason) {
+    case "ok": {
+      const level = eligibility.levelName ?? "ranked";
+      const pct =
+        eligibility.percentile != null ? `${eligibility.percentile}th` : "—";
+      const earn = eligibility.canEarnRewards
+        ? "Your referrals count toward the reward pool."
+        : `Reach the ${eligibility.rewardPercentile}th percentile (Professional+) for reward attribution.`;
+      return `You are ${level} (${pct} percentile). You can share a referral link. ${earn}`;
+    }
+    case "no_activity":
+      return "Claim avMEZOm campaign rewards to build an activity score and unlock a referral link (Amateur+, 20th percentile).";
+    case "below_reflink_level": {
+      const level = eligibility.levelName ?? "Novice";
+      const pct =
+        eligibility.percentile != null ? `${eligibility.percentile}th` : "—";
+      return `You are ${level} (${pct} percentile). Reach the ${eligibility.reflinkPercentile}th percentile (Amateur+) to generate a referral link.`;
+    }
     case "campaign_inactive":
       return "Growth campaign is not active yet.";
     case "storage_offline":
       return "Campaign storage is offline.";
     default:
-      return "Connect a wallet to check referrer eligibility.";
+      return "Connect a wallet to check your activity level.";
   }
 }
 
 export function GrowthDashboard() {
   const chain = getAppChain();
   const { address, isConnected } = useAccount();
-  const { loginHref, authenticated } = useAuth();
   const { isMismatch, matchboxWallet } = useMatchboxWalletGate();
   const { openDrawer } = useUserDrawer();
   const publicClient = usePublicClient({ chainId: chain.id });
@@ -143,7 +155,7 @@ export function GrowthDashboard() {
     staleTime: 15_000,
     queryFn: async (): Promise<DashboardResponse> => {
       if (publicClient) {
-        void ensureYieldClaimedIndexed({
+        void ensureGrowthActivityIndexed({
           publicClient,
           chainId: chain.id,
         }).catch(() => {});
@@ -249,7 +261,7 @@ export function GrowthDashboard() {
       <div className="flex flex-col gap-4">
         <EmptyState
           title="Connect to join the Growth Campaign"
-          body="Eligible Mezo Discord members (30+ days) get a referral link. Rewards track avMEZOm claimed by the people you bring in."
+          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track donation-adjusted avMEZOm claims by people you bring in."
         />
         <button
           type="button"
@@ -326,7 +338,16 @@ export function GrowthDashboard() {
         </span>
       </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+        <AppStat
+          label="Your level"
+          value={data.eligibility?.levelName ?? "—"}
+          meta={
+            data.eligibility?.percentile != null
+              ? `${data.eligibility.percentile}th percentile`
+              : "No scored activity yet"
+          }
+        />
         <AppStat
           label="Successful referrals"
           value={data.successfulReferrals ?? 0}
@@ -335,7 +356,7 @@ export function GrowthDashboard() {
         <AppStat
           label="Referral activity"
           value={activityDisplay}
-          meta="avMEZOm claimed this epoch"
+          meta="Weighted avMEZOm claims this epoch"
         />
         <AppStat
           label="Estimated share"
@@ -359,26 +380,8 @@ export function GrowthDashboard() {
       <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6">
         <h2 className="m-0 mb-1 text-lg font-bold text-forest">Your referral link</h2>
         <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-          {eligibilityCopy(data.eligibility?.reason)}
+          {eligibilityCopy(data.eligibility)}
         </p>
-
-        {!authenticated && data.eligibility?.reason === "no_matchbox" ? (
-          <a
-            href={loginHref("/app/growth")}
-            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-forest text-cream text-[13px] font-semibold mb-4"
-          >
-            Link Matchbox
-          </a>
-        ) : null}
-
-        {data.eligibility?.reason === "no_matchbox" && authenticated ? (
-          <a
-            href="/app/settings"
-            className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-forest text-[13px] font-semibold mb-4"
-          >
-            Open Settings
-          </a>
-        ) : null}
 
         {eligible && data.referralCode ? (
           <div className="flex flex-col gap-3">
@@ -432,7 +435,8 @@ export function GrowthDashboard() {
       <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6 overflow-x-auto">
         <h2 className="m-0 mb-1 text-lg font-bold text-forest">Referral activity</h2>
         <p className="m-0 mb-4 text-sm text-mute">
-          avMEZOm claimed by your referrals in the current epoch.
+          Donation-adjusted avMEZOm claims by your referrals in the current epoch.
+          Reward-pool credit applies when you are Professional or Master.
         </p>
         {(data.referrals?.length ?? 0) === 0 ? (
           <p className="m-0 text-sm text-mute">No referrals attributed yet.</p>

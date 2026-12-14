@@ -18,7 +18,7 @@ function parseChainId(raw: unknown): number {
 
 /**
  * GET /api/growth/eligibility — rejected.
- * Eligibility includes Discord membership details; require a wallet-signed POST.
+ * Eligibility includes activity level / percentile; require a wallet-signed POST.
  */
 export async function GET() {
   return NextResponse.json(

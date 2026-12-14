@@ -458,6 +458,139 @@ export const idxYieldClaimed = pgTable(
   ],
 );
 
+/** Wide projection: Campaign.GaugeRewardsClaimed (source = campaign clone) */
+export const idxGaugeRewardsClaimed = pgTable(
+  "idx_gauge_rewards_claimed",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    blockTimestamp: bigint("block_timestamp", { mode: "number" }).notNull(),
+    epoch: integer("epoch").notNull(),
+    campaign: text("campaign").notNull(),
+    caller: text("caller").notNull(),
+    claimed: numeric("claimed").notNull(),
+    unallocatedYield: numeric("unallocated_yield").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_gauge_rewards_claimed_campaign_epoch_idx").on(
+      table.chainId,
+      table.campaign,
+      table.epoch,
+    ),
+    index("idx_gauge_rewards_claimed_epoch_idx").on(table.chainId, table.epoch),
+    index("idx_gauge_rewards_claimed_block_idx").on(
+      table.chainId,
+      table.blockNumber,
+    ),
+    check(
+      "idx_gauge_rewards_claimed_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_gauge_rewards_claimed_caller_lowercase",
+      sql`${table.caller} = lower(${table.caller})`,
+    ),
+    check("idx_gauge_rewards_claimed_epoch_nonneg", sql`${table.epoch} >= 0`),
+  ],
+);
+
+/**
+ * Id20 Transfer → campaign. Donate rows are those whose tx is not also a
+ * PositionMinted (vault=campaign) or GaugeRewardsClaimed for that campaign.
+ */
+export const idxCampaignInboundTransfer = pgTable(
+  "idx_campaign_inbound_transfer",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    blockTimestamp: bigint("block_timestamp", { mode: "number" }).notNull(),
+    epoch: integer("epoch").notNull(),
+    campaign: text("campaign").notNull(),
+    fromWallet: text("from_wallet").notNull(),
+    amount: numeric("amount").notNull(),
+    token: text("token").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_campaign_inbound_transfer_campaign_epoch_idx").on(
+      table.chainId,
+      table.campaign,
+      table.epoch,
+    ),
+    index("idx_campaign_inbound_transfer_epoch_idx").on(
+      table.chainId,
+      table.epoch,
+    ),
+    index("idx_campaign_inbound_transfer_block_idx").on(
+      table.chainId,
+      table.blockNumber,
+    ),
+    check(
+      "idx_campaign_inbound_transfer_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_campaign_inbound_transfer_from_lowercase",
+      sql`${table.fromWallet} = lower(${table.fromWallet})`,
+    ),
+    check(
+      "idx_campaign_inbound_transfer_token_lowercase",
+      sql`${table.token} = lower(${table.token})`,
+    ),
+    check(
+      "idx_campaign_inbound_transfer_epoch_nonneg",
+      sql`${table.epoch} >= 0`,
+    ),
+  ],
+);
+
+/** Materialized lifetime activity ranks for Growth referral gates. */
+export const growthActivityRanks = pgTable(
+  "growth_activity_ranks",
+  {
+    chainId: integer("chain_id").notNull(),
+    wallet: text("wallet").notNull(),
+    lifetimeScore: numeric("lifetime_score").notNull(),
+    percentile: integer("percentile").notNull(),
+    level: integer("level").notNull(),
+    levelName: text("level_name").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.wallet] }),
+    index("growth_activity_ranks_level_idx").on(table.chainId, table.level),
+    index("growth_activity_ranks_percentile_idx").on(
+      table.chainId,
+      table.percentile,
+    ),
+    check(
+      "growth_activity_ranks_wallet_lowercase",
+      sql`${table.wallet} = lower(${table.wallet})`,
+    ),
+    check(
+      "growth_activity_ranks_percentile_range",
+      sql`${table.percentile} >= 0 and ${table.percentile} <= 100`,
+    ),
+    check(
+      "growth_activity_ranks_level_range",
+      sql`${table.level} >= 1 and ${table.level} <= 5`,
+    ),
+  ],
+);
+
 export type CampaignRow = typeof campaigns.$inferSelect;
 export type NewCampaignRow = typeof campaigns.$inferInsert;
 export type ContributionProofRow = typeof contributionProofs.$inferSelect;
@@ -473,3 +606,8 @@ export type NewGrowthCampaignRow = typeof growthCampaigns.$inferInsert;
 export type ReferralCodeRow = typeof referralCodes.$inferSelect;
 export type ReferralRow = typeof referrals.$inferSelect;
 export type IdxYieldClaimedRow = typeof idxYieldClaimed.$inferSelect;
+export type IdxGaugeRewardsClaimedRow =
+  typeof idxGaugeRewardsClaimed.$inferSelect;
+export type IdxCampaignInboundTransferRow =
+  typeof idxCampaignInboundTransfer.$inferSelect;
+export type GrowthActivityRankRow = typeof growthActivityRanks.$inferSelect;

@@ -5,10 +5,14 @@ import { getAddress, type Address } from "viem";
 import {
   db,
   idxCampaignCreated,
+  idxCampaignInboundTransfer,
+  idxGaugeRewardsClaimed,
   idxPositionMinted,
   idxYieldAllocated,
   idxYieldClaimed,
   type IdxCampaignCreatedRow,
+  type IdxCampaignInboundTransferRow,
+  type IdxGaugeRewardsClaimedRow,
   type IdxPositionMintedRow,
   type IdxYieldAllocatedRow,
   type IdxYieldClaimedRow,
@@ -159,6 +163,59 @@ export async function queryYieldClaimed(input: {
     .limit(limit);
 }
 
+export async function queryGaugeRewardsClaimed(input: {
+  chainId: number;
+  campaign?: string;
+  epoch?: number;
+  limit?: number;
+}): Promise<IdxGaugeRewardsClaimedRow[]> {
+  requireIndexDatabase();
+  const limit = Math.min(Math.max(input.limit ?? 200, 1), 1000);
+  const filters = [eq(idxGaugeRewardsClaimed.chainId, input.chainId)];
+  if (input.campaign) {
+    filters.push(
+      eq(idxGaugeRewardsClaimed.campaign, storageAddressKey(input.campaign)),
+    );
+  }
+  if (input.epoch != null) {
+    filters.push(eq(idxGaugeRewardsClaimed.epoch, input.epoch));
+  }
+  return db
+    .select()
+    .from(idxGaugeRewardsClaimed)
+    .where(and(...filters))
+    .orderBy(desc(idxGaugeRewardsClaimed.blockNumber))
+    .limit(limit);
+}
+
+export async function queryCampaignInboundTransfer(input: {
+  chainId: number;
+  campaign?: string;
+  epoch?: number;
+  limit?: number;
+}): Promise<IdxCampaignInboundTransferRow[]> {
+  requireIndexDatabase();
+  const limit = Math.min(Math.max(input.limit ?? 200, 1), 1000);
+  const filters = [eq(idxCampaignInboundTransfer.chainId, input.chainId)];
+  if (input.campaign) {
+    filters.push(
+      eq(
+        idxCampaignInboundTransfer.campaign,
+        storageAddressKey(input.campaign),
+      ),
+    );
+  }
+  if (input.epoch != null) {
+    filters.push(eq(idxCampaignInboundTransfer.epoch, input.epoch));
+  }
+  return db
+    .select()
+    .from(idxCampaignInboundTransfer)
+    .where(and(...filters))
+    .orderBy(desc(idxCampaignInboundTransfer.blockNumber))
+    .limit(limit);
+}
+
 export async function queryIndexedEvents(
   eventKey: IndexedEventKey,
   input: {
@@ -181,6 +238,12 @@ export async function queryIndexedEvents(
   }
   if (eventKey === "yield_claimed") {
     return queryYieldClaimed(input);
+  }
+  if (eventKey === "gauge_rewards_claimed") {
+    return queryGaugeRewardsClaimed(input);
+  }
+  if (eventKey === "campaign_inbound_transfer") {
+    return queryCampaignInboundTransfer(input);
   }
   if (eventKey === "position_minted") {
     return queryPositionMinted(input);
@@ -224,10 +287,20 @@ export async function indexRowCounts(chainId: number) {
     .select({ count: sql<number>`count(*)::int` })
     .from(idxYieldClaimed)
     .where(eq(idxYieldClaimed.chainId, chainId));
+  const [gaugeClaimed] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(idxGaugeRewardsClaimed)
+    .where(eq(idxGaugeRewardsClaimed.chainId, chainId));
+  const [inbound] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(idxCampaignInboundTransfer)
+    .where(eq(idxCampaignInboundTransfer.chainId, chainId));
   return {
     campaign_created: created?.count ?? 0,
     yield_allocated: allocated?.count ?? 0,
     yield_claimed: claimed?.count ?? 0,
+    gauge_rewards_claimed: gaugeClaimed?.count ?? 0,
+    campaign_inbound_transfer: inbound?.count ?? 0,
     position_minted: minted?.count ?? 0,
   };
 }

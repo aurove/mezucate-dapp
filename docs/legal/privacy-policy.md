@@ -63,7 +63,7 @@ We do not knowingly collect special categories of personal data, government iden
 | Purpose | Data | Legal basis (NDPA 2023 s. 25 / GDPR Art. 6) |
 | --- | --- | --- |
 | Run the application: show campaigns, record proofs, calculate points and rewards, process referrals | Wallet address, proofs, referral data, indexed blockchain data | Providing the features you ask for when you connect a wallet and use the Service, and legitimate interests in operating it |
-| Link your Matchbox / Discord identity for eligibility checks | Matchbox and Discord data | Your consent, which you can withdraw by unlinking |
+| Optionally link your Matchbox / Discord identity (Settings) | Matchbox and Discord data | Your consent, which you can withdraw by unlinking |
 | Keep the Service secure, prevent abuse and fraudulent referrals | Wallet address, IP address, logs | Legitimate interests |
 | Measure and improve how the Service is used (reach, pages, device types) | Analytics data | Your consent (cookie banner) |
 | Respond to your messages and requests | Contact details and message content | Legitimate interests |
@@ -129,7 +129,7 @@ Depending on where you live, you may have the right to:
 - restrict or object to processing, including processing based on legitimate interests and direct marketing;
 - data portability;
 - withdraw consent at any time (for example through "Cookie settings" or by unlinking Matchbox); withdrawal does not affect earlier lawful processing;
-- not be subject to decisions based solely on automated processing that significantly affect you. Reward allocations are chosen and submitted by campaign creators. Referral eligibility for the Growth Campaign is checked automatically against a published rule (for example how long an account has been in the Mezo Discord), and you can ask us to review the result;
+- not be subject to decisions based solely on automated processing that significantly affect you. Reward allocations are chosen and submitted by campaign creators. Referral eligibility for the Growth Campaign is checked automatically against a published activity-percentile rule (lifetime donation-adjusted avMEZOm claims among scored wallets), and you can ask us to review the result;
 - lodge a complaint with a regulator.
 
 **How to exercise them.** We have no email address yet, so use one of our public channels, and keep personal data out of public view:

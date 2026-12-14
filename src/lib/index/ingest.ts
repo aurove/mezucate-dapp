@@ -1,5 +1,6 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import {
   createPublicClient,
   getAddress,
@@ -13,6 +14,8 @@ import {
 import {
   db,
   idxCampaignCreated,
+  idxCampaignInboundTransfer,
+  idxGaugeRewardsClaimed,
   idxPositionMinted,
   idxYieldAllocated,
   idxYieldClaimed,
@@ -105,6 +108,23 @@ function normalizedEventArgs(
     return {
       recipient: storageAddressKey(requireAddress(args.recipient, "args.recipient")),
       amount: uintToNumericString(args.amount, "args.amount"),
+    };
+  }
+  if (eventKey === "gauge_rewards_claimed") {
+    return {
+      caller: storageAddressKey(requireAddress(args.caller, "args.caller")),
+      claimed: uintToNumericString(args.claimed, "args.claimed"),
+      unallocatedYield: uintToNumericString(
+        args.unallocatedYield,
+        "args.unallocatedYield",
+      ),
+    };
+  }
+  if (eventKey === "campaign_inbound_transfer") {
+    return {
+      from: storageAddressKey(requireAddress(args.from, "args.from")),
+      to: storageAddressKey(requireAddress(args.to, "args.to")),
+      value: uintToNumericString(args.value, "args.value"),
     };
   }
   return {
@@ -450,6 +470,119 @@ async function upsertPositionMinted(
   return inserted;
 }
 
+async function upsertGaugeRewardsClaimed(
+  chainId: number,
+  sourceAddress: string,
+  rows: ReturnType<typeof normalizeIngestLogs>,
+) {
+  const timestamps = await loadBlockTimestamps(
+    chainId,
+    rows.map((row) => row.blockNumber),
+  );
+
+  let inserted = 0;
+  for (const row of rows) {
+    if (row.address !== sourceAddress) {
+      throw new Error("GaugeRewardsClaimed log.address must match sourceAddress");
+    }
+    const caller = storageAddressKey(
+      requireAddress(row.args.caller, "args.caller"),
+    );
+    const claimed = uintToNumericString(row.args.claimed, "args.claimed");
+    const unallocatedYield = uintToNumericString(
+      row.args.unallocatedYield,
+      "args.unallocatedYield",
+    );
+    const blockTimestamp = timestamps.get(row.blockNumber);
+    if (blockTimestamp == null) {
+      throw new Error(`Missing block timestamp for block ${row.blockNumber}`);
+    }
+    const epoch = currentEpoch(blockTimestamp);
+
+    const result = await db
+      .insert(idxGaugeRewardsClaimed)
+      .values({
+        chainId,
+        txHash: row.txHash,
+        logIndex: row.logIndex,
+        blockNumber: row.blockNumber,
+        blockTimestamp,
+        epoch,
+        campaign: sourceAddress,
+        caller,
+        claimed,
+        unallocatedYield,
+      })
+      .onConflictDoNothing()
+      .returning({ txHash: idxGaugeRewardsClaimed.txHash });
+    if (result.length > 0) inserted += 1;
+  }
+  return inserted;
+}
+
+async function loadIndexedCampaignSet(chainId: number): Promise<Set<string>> {
+  const rows = await db
+    .select({ campaign: idxCampaignCreated.campaign })
+    .from(idxCampaignCreated)
+    .where(eq(idxCampaignCreated.chainId, chainId));
+  return new Set(rows.map((r) => r.campaign));
+}
+
+async function upsertCampaignInboundTransfer(
+  chainId: number,
+  sourceAddress: string,
+  rows: ReturnType<typeof normalizeIngestLogs>,
+) {
+  const campaigns = await loadIndexedCampaignSet(chainId);
+  const candidateRows = rows.filter((row) => {
+    if (row.address !== sourceAddress) {
+      throw new Error(
+        "Transfer log.address must match sourceAddress (avMEZOm Id20)",
+      );
+    }
+    const to = storageAddressKey(requireAddress(row.args.to, "args.to"));
+    return campaigns.has(to);
+  });
+
+  const timestamps = await loadBlockTimestamps(
+    chainId,
+    candidateRows.map((row) => row.blockNumber),
+  );
+
+  let inserted = 0;
+  for (const row of candidateRows) {
+    const campaign = storageAddressKey(requireAddress(row.args.to, "args.to"));
+    const fromWallet = storageAddressKey(
+      requireAddress(row.args.from, "args.from"),
+    );
+    const amount = uintToNumericString(row.args.value, "args.value");
+    const blockTimestamp = timestamps.get(row.blockNumber);
+    if (blockTimestamp == null) {
+      throw new Error(`Missing block timestamp for block ${row.blockNumber}`);
+    }
+    const epoch = currentEpoch(blockTimestamp);
+
+    const result = await db
+      .insert(idxCampaignInboundTransfer)
+      .values({
+        chainId,
+        txHash: row.txHash,
+        logIndex: row.logIndex,
+        blockNumber: row.blockNumber,
+        blockTimestamp,
+        epoch,
+        campaign,
+        fromWallet,
+        amount,
+        token: sourceAddress,
+      })
+      .onConflictDoNothing()
+      .returning({ txHash: idxCampaignInboundTransfer.txHash });
+    if (result.length > 0) inserted += 1;
+  }
+  return inserted;
+}
+
 export async function ingestEventBatch(
   body: IngestRequest,
 ): Promise<IngestResult> {
@@ -515,6 +648,14 @@ export async function ingestEventBatch(
     inserted = await upsertYieldAllocated(body.chainId, sourceKey, rows);
   } else if (body.eventKey === "yield_claimed") {
     inserted = await upsertYieldClaimed(body.chainId, sourceKey, rows);
+  } else if (body.eventKey === "gauge_rewards_claimed") {
+    inserted = await upsertGaugeRewardsClaimed(body.chainId, sourceKey, rows);
+  } else if (body.eventKey === "campaign_inbound_transfer") {
+    inserted = await upsertCampaignInboundTransfer(
+      body.chainId,
+      sourceKey,
+      rows,
+    );
   } else if (body.eventKey === "position_minted") {
     inserted = await upsertPositionMinted(body.chainId, sourceKey, rows);
   } else {

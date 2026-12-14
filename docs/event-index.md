@@ -46,6 +46,8 @@ This is cheaper than storing every scanned range.
 | `idx_campaign_created` | `CampaignCreated` | `creator`, `id20` |
 | `idx_yield_allocated` | `YieldAllocated` | `recipient`, `campaign` |
 | `idx_yield_claimed` | `YieldClaimed` | `recipient`, `campaign`, `epoch` |
+| `idx_gauge_rewards_claimed` | `GaugeRewardsClaimed` | `campaign`, `epoch` |
+| `idx_campaign_inbound_transfer` | Id20 `Transfer` → campaign | `campaign`, `epoch` (donate classified at score time) |
 | `idx_position_minted` | `PositionMinted` | `vault`+`to`, `to` |
 
 No raw `topics` / calldata blobs. Amounts are `numeric` (wei). Addresses are
@@ -61,10 +63,13 @@ lowercase text with CHECK constraints.
    meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
 
-`yield_allocated` and `yield_claimed` are **per campaign clone**: after
-`campaign_created` is indexed, cursors appear for each campaign address.
-`idx_yield_claimed` also stores `block_timestamp` and RewardsBook `epoch` for
-Growth Campaign referral activity.
+`yield_allocated`, `yield_claimed`, and `gauge_rewards_claimed` are **per
+campaign clone**: after `campaign_created` is indexed, cursors appear for each
+campaign address. `campaign_inbound_transfer` scans the avMEZOm Id20 token and
+stores Transfer rows whose `to` is an indexed campaign. Growth scoring treats a
+transfer as a **donation** when its tx is not also a `PositionMinted`
+(vault=campaign) or `GaugeRewardsClaimed` for that campaign. Claim / gauge /
+inbound tables store `block_timestamp` and RewardsBook `epoch`.
 
 ## Apply migration
 
