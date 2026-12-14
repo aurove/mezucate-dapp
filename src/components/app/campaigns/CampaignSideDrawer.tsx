@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { X as CloseIcon } from "lucide-react";
 
 export type CampaignDrawerTab = {
   id: string;
@@ -86,7 +87,7 @@ export function CampaignSideDrawer({
               aria-label={`Close ${title}`}
               className="grid place-items-center size-9 shrink-0 rounded-full border border-forest/12 bg-white text-mute hover:border-forest/25 hover:text-forest"
             >
-              ×
+              <CloseIcon className="size-4" aria-hidden />
             </button>
           </div>
           {tabs && tabs.length > 0 && onTabChange ? (

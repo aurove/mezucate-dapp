@@ -46,7 +46,14 @@ const steps = [
   {
     n: "02",
     title: "Sponsor or donate",
-    body: "Deposit Id20 principal (withdrawable) or donate BTC/MEZO via Aurove Earn wrap, or MUSD via swap, as Id20 into the campaign. Donations raise yield for creators to allocate.",
+    body: (
+      <>
+        Deposit Id20 principal (withdrawable) or donate BTC/MEZO via{" "}
+        <ExternalLink href={links.aurove}>Aurove</ExternalLink> Earn wrap, or{" "}
+        <ExternalLink href={links.musd}>MUSD</ExternalLink> via swap, as Id20
+        into the campaign. Donations raise yield for creators to allocate.
+      </>
+    ),
     tag: "Deposit · Donate",
   },
   {
@@ -115,7 +122,13 @@ export function LandingPage() {
       {/* Hero — Epic Social structure */}
       <section className="relative overflow-hidden px-5 pb-0 pt-8 text-center md:px-10 lg:px-14 md:pt-14 bg-[radial-gradient(ellipse_55%_40%_at_50%_18%,rgba(173,196,130,0.18),transparent_70%),radial-gradient(ellipse_40%_30%_at_15%_70%,rgba(191,155,105,0.12),transparent_60%),var(--cream)]" aria-labelledby="hero-heading">
         <p className="mono-label text-tan mb-4 md:mb-5">
-          Mezo · yield-funded marketing
+          <ExternalLink
+            href={links.mezo}
+            className="mono-label text-tan font-semibold underline decoration-tan/40 underline-offset-2 hover:decoration-tan"
+          >
+            Mezo
+          </ExternalLink>{" "}
+          · yield-funded marketing
         </p>
         <h1
           id="hero-heading"
@@ -192,11 +205,12 @@ export function LandingPage() {
           <span className="text-tan">Your yield gets people talking.</span>
         </h2>
         <p className="mt-5 max-w-[42ch] text-[13px] md:text-base font-medium leading-relaxed text-mute">
-          Instead of spending down capital on marketing, sponsors put liquid
-          Mezo Earn positions to work — and anyone can donate BTC/MEZO through
-          Earn wrap, or <ExternalLink href={links.musd}>MUSD</ExternalLink> via
-          swap, straight into campaign yield — so surplus funds community
-          rewards.
+          Instead of spending down capital on marketing, sponsors put liquid{" "}
+          <ExternalLink href={links.mezoEarn}>Mezo Earn</ExternalLink> positions
+          to work — and anyone can donate BTC/MEZO through{" "}
+          <ExternalLink href={links.aurove}>Aurove</ExternalLink> Earn wrap, or{" "}
+          <ExternalLink href={links.musd}>MUSD</ExternalLink> via swap, straight
+          into campaign yield — so surplus funds community rewards.
         </p>
       </section>
 

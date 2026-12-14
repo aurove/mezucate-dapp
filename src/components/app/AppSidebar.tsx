@@ -141,14 +141,26 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
             </div>
           </>
         ) : (
-          <Link
-            href="/"
-            title="Marketing site"
-            className="grid place-items-center size-9 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
-            aria-label="Marketing site"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
+          <>
+            <a
+              href={links.x}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Follow @Mezucate on X"
+              aria-label="Follow @Mezucate on X"
+              className="grid place-items-center size-9 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
+            >
+              <XIcon className="size-3.5" />
+            </a>
+            <Link
+              href="/"
+              title="Marketing site"
+              className="grid place-items-center size-9 rounded-full text-mute hover:bg-sage/20 hover:text-forest"
+              aria-label="Marketing site"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+            </Link>
+          </>
         )}
       </div>
     </aside>

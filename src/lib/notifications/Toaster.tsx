@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, X as CloseIcon } from "lucide-react";
 import { getExplorerTxUrl, shortHash } from "./urls";
 import { useNotifyStore } from "./store";
 
@@ -155,7 +155,7 @@ function Toast({ id, onClose }: { id: string; onClose: () => void }) {
           className="inline-flex size-6 items-center justify-center rounded-md text-mute transition hover:bg-forest/5 hover:text-forest"
           aria-label="Close notification"
         >
-          ×
+          <CloseIcon className="size-3.5" aria-hidden />
         </button>
       </div>
 

@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { XIcon } from "@/components/icons/BrandIcons";
-import { links as siteLinks } from "@/lib/links";
+import { links } from "@/lib/links";
 import { Button } from "./Button";
 
-const links = [
+const navLinks = [
   { href: "#ideas", label: "Ideas" },
   { href: "#how", label: "How" },
   { href: "#for", label: "Who it's for" },
@@ -29,7 +29,7 @@ export function SiteHeader() {
         aria-label="Primary"
         className="hidden lg:flex items-center gap-7 text-sm font-medium text-mute"
       >
-        {links.map((link) => (
+        {navLinks.map((link) => (
           <Link
             key={link.href}
             href={link.href}
@@ -42,7 +42,7 @@ export function SiteHeader() {
 
       <div className="justify-self-end flex items-center gap-3">
         <a
-          href={siteLinks.x}
+          href={links.x}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Follow @Mezucate on X"
@@ -50,7 +50,7 @@ export function SiteHeader() {
           className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-3 sm:px-4 rounded-full border border-forest/15 bg-white text-[13px] font-semibold text-forest shadow-sm transition-colors hover:border-forest/30"
         >
           <XIcon />
-          <span className="hidden sm:inline">Follow {siteLinks.xHandle}</span>
+          <span className="hidden sm:inline">Follow {links.xHandle}</span>
         </a>
         <Button href="/app/discover">Open app</Button>
       </div>

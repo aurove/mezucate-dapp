@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X as CloseIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useAccount,
@@ -147,7 +147,7 @@ export function UserDrawer() {
             aria-label="Close account drawer"
             className="grid place-items-center size-9 rounded-full border border-forest/12 bg-white text-mute hover:border-forest/25 hover:text-forest"
           >
-            <span aria-hidden>×</span>
+            <CloseIcon className="size-4" aria-hidden />
           </button>
         </header>
 
