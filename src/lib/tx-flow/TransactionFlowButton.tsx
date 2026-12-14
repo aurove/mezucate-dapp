@@ -13,12 +13,7 @@ import type { Address } from "viem";
 import contracts from "@/contracts/registry";
 import { notify } from "@/lib/notifications";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
-import {
-  matchboxMismatchNotifyBody,
-  useMatchboxWalletGate,
-} from "@/lib/auth/matchbox-wallet";
 import { getAppChain } from "@/lib/web3/chains";
-import { shortAddress } from "@/lib/web3/format";
 import { bindStepResultsStore, executePreparedWriteStep } from "./execute";
 import { getParsedError } from "./getParsedError";
 import type { TxFlowBuilder, TxStep, TxStepResult } from "./types";
@@ -62,7 +57,6 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
     const queryClient = useQueryClient();
     const { openDrawer } = useUserDrawer();
     const appChain = getAppChain();
-    const { isMismatch, matchboxWallet } = useMatchboxWalletGate();
 
     const [running, setRunning] = useState(false);
     const [activeLabel, setActiveLabel] = useState<string | null>(null);
@@ -73,14 +67,6 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
       if (!isConnected || !address) {
         openDrawer();
         notify.info("Connect wallet", "Connect a signing wallet to continue.");
-        return;
-      }
-      if (isMismatch && matchboxWallet) {
-        openDrawer();
-        notify.info(
-          "Wallet must match Matchbox",
-          matchboxMismatchNotifyBody(shortAddress(matchboxWallet)),
-        );
         return;
       }
       if (onWrongNetwork) {
@@ -163,11 +149,9 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
       >
         {!isConnected
           ? "Connect wallet"
-          : isMismatch
-            ? "Switch to Matchbox wallet"
-            : onWrongNetwork
-              ? `Switch to ${appChain.name}`
-              : label}
+          : onWrongNetwork
+            ? `Switch to ${appChain.name}`
+            : label}
       </button>
     );
   },

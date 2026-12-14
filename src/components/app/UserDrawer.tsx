@@ -11,10 +11,9 @@ import {
   useSwitchChain,
   useChainId,
 } from "wagmi";
-import { useMatchboxWalletGate } from "@/lib/auth/matchbox-wallet";
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
-import { addressesMatch, shortAddress } from "@/lib/web3/format";
+import { shortAddress } from "@/lib/web3/format";
 import { hasWalletConnect } from "@/lib/web3/wagmi";
 import { useUserDrawer } from "./UserDrawerContext";
 
@@ -28,11 +27,9 @@ function connectorLabel(id: string, name: string) {
 export function UserDrawer() {
   const { open, closeDrawer } = useUserDrawer();
   const { user, authenticated, loading: authLoading } = useAuth();
-  const {
-    matchboxWallet,
-    isMismatch,
-    allowsActions,
-  } = useMatchboxWalletGate();
+  const matchboxWallet = authenticated
+    ? (user?.walletAddress ?? null)
+    : null;
 
   const { address, isConnected, connector } = useAccount();
   const chainId = useChainId();
@@ -49,12 +46,8 @@ export function UserDrawer() {
 
   const appChain = getAppChain();
   const [mounted, setMounted] = useState(false);
-  const [signStatus, setSignStatus] = useState<
-    "idle" | "ok" | "mismatch" | "error"
-  >("idle");
+  const [signStatus, setSignStatus] = useState<"idle" | "ok" | "error">("idle");
 
-  const walletAligned =
-    Boolean(matchboxWallet) && addressesMatch(address, matchboxWallet);
   const onWrongNetwork = isConnected && chainId !== appChain.id;
 
   // Connectors (esp. burner + injected discovery) differ between SSR and client.
@@ -82,28 +75,19 @@ export function UserDrawer() {
 
   const verifyWallet = useCallback(async () => {
     if (!address) return;
-    if (isMismatch) {
-      setSignStatus("mismatch");
-      return;
-    }
     setSignStatus("idle");
     try {
       const message = [
         "Mezucate wallet verification",
         `Address: ${address}`,
-        `Matchbox: ${matchboxWallet ?? "(none)"}`,
         `At: ${new Date().toISOString()}`,
       ].join("\n");
       await signMessageAsync({ message });
-      if (matchboxWallet && !addressesMatch(address, matchboxWallet)) {
-        setSignStatus("mismatch");
-      } else {
-        setSignStatus("ok");
-      }
+      setSignStatus("ok");
     } catch {
       setSignStatus("error");
     }
-  }, [address, isMismatch, matchboxWallet, signMessageAsync]);
+  }, [address, signMessageAsync]);
 
   return (
     <>
@@ -211,21 +195,6 @@ export function UserDrawer() {
                   </p>
                 </div>
 
-                {authenticated && matchboxWallet ? (
-                  <p
-                    className={[
-                      "m-0 text-xs font-semibold rounded-xl px-3 py-2",
-                      walletAligned
-                        ? "bg-sage/25 text-forest-deep"
-                        : "bg-tan/25 text-forest-deep",
-                    ].join(" ")}
-                  >
-                    {walletAligned
-                      ? "Connected wallet matches Matchbox identity."
-                      : `Actions blocked: switch to Matchbox wallet ${shortAddress(matchboxWallet)}, or unlink in Settings.`}
-                  </p>
-                ) : null}
-
                 {onWrongNetwork ? (
                   <button
                     type="button"
@@ -241,26 +210,16 @@ export function UserDrawer() {
 
                 <button
                   type="button"
-                  disabled={isSigning || !allowsActions}
+                  disabled={isSigning}
                   onClick={() => void verifyWallet()}
                   className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 bg-cream text-sm font-semibold text-forest hover:border-forest/30 disabled:opacity-60"
                 >
-                  {isSigning
-                    ? "Waiting for signature…"
-                    : isMismatch
-                      ? "Switch wallet to verify"
-                      : "Verify with signature"}
+                  {isSigning ? "Waiting for signature…" : "Verify with signature"}
                 </button>
 
                 {signStatus === "ok" ? (
                   <p className="m-0 text-xs font-semibold text-sage-deep">
                     Signature confirmed.
-                  </p>
-                ) : null}
-                {signStatus === "mismatch" || isMismatch ? (
-                  <p className="m-0 text-xs font-semibold text-tan">
-                    Connected address does not match Matchbox. Disconnect and
-                    reconnect the linked wallet, or unlink Matchbox in Settings.
                   </p>
                 ) : null}
                 {signStatus === "error" || signError ? (

@@ -3,15 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAccount, useSignMessage, useWalletClient } from "wagmi";
-import {
-  matchboxMismatchNotifyBody,
-  useMatchboxWalletGate,
-} from "@/lib/auth/matchbox-wallet";
 import { REFERRAL_COOKIE } from "@/lib/growth/config";
-import { notify } from "@/lib/notifications";
 import { buildGrowthAttributeMessage } from "@/lib/storage/wallet-auth";
 import { getAppChain } from "@/lib/web3/chains";
-import { shortAddress } from "@/lib/web3/format";
 import { useUserDrawer } from "../UserDrawerContext";
 
 const STORAGE_KEY = "mz_ref_code";
@@ -63,7 +57,6 @@ export function ReferralCapture() {
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient({ chainId: chain.id });
   const { signMessageAsync } = useSignMessage();
-  const { isMismatch, matchboxWallet } = useMatchboxWalletGate();
   const { openDrawer } = useUserDrawer();
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [status, setStatus] = useState<
@@ -116,14 +109,6 @@ export function ReferralCapture() {
       openDrawer();
       return;
     }
-    if (isMismatch && matchboxWallet) {
-      openDrawer();
-      notify.info(
-        "Wallet must match Matchbox",
-        matchboxMismatchNotifyBody(shortAddress(matchboxWallet)),
-      );
-      return;
-    }
     setStatus("working");
     setError(null);
     try {
@@ -172,8 +157,6 @@ export function ReferralCapture() {
     address,
     chain.id,
     isConnected,
-    isMismatch,
-    matchboxWallet,
     openDrawer,
     pendingCode,
     signMessageAsync,
@@ -201,20 +184,10 @@ export function ReferralCapture() {
       <button
         type="button"
         disabled={status === "working"}
-        onClick={() => {
-          if (isMismatch) {
-            openDrawer();
-            return;
-          }
-          void attribute();
-        }}
+        onClick={() => void attribute()}
         className="inline-flex shrink-0 items-center justify-center min-h-10 px-4 rounded-full bg-forest text-cream text-[12px] font-semibold disabled:opacity-60"
       >
-        {status === "working"
-          ? "Signing…"
-          : isMismatch
-            ? "Switch wallet"
-            : "Confirm referral"}
+        {status === "working" ? "Signing…" : "Confirm referral"}
       </button>
     </div>
   );
