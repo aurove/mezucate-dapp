@@ -11,6 +11,7 @@ import {
   type ContributionProofRow,
   type IdxCampaignCreatedRow,
 } from "@/lib/db";
+import { getAppChain } from "@/lib/web3/chains";
 import { storageAddressKey } from "./addresses";
 
 export function requireDatabase() {
@@ -106,6 +107,42 @@ export async function getCampaignMeta(
       ),
     )
     .where(and(eq(campaigns.chainId, chainId), eq(campaigns.address, address)))
+    .limit(1);
+
+  const hit = rows[0];
+  if (!hit) return null;
+  return mapResolved(hit.meta, hit.created);
+}
+
+/**
+ * Prefer the app chain, then any chain that has off-chain meta for this address.
+ * Used for page SEO so share cards still resolve when chain env differs.
+ */
+export async function getCampaignMetaPreferAppChain(
+  campaign: string,
+  chainId = getAppChain().id,
+): Promise<ResolvedCampaignMeta | null> {
+  if (!isDatabaseConfigured()) return null;
+  const preferred = await getCampaignMeta(chainId, campaign);
+  if (preferred) return preferred;
+
+  const address = storageAddressKey(campaign);
+  const rows = await db
+    .select({
+      meta: campaigns,
+      created: idxCampaignCreated,
+    })
+    .from(campaigns)
+    .leftJoin(
+      idxCampaignCreated,
+      and(
+        eq(campaigns.chainId, idxCampaignCreated.chainId),
+        eq(campaigns.createTxHash, idxCampaignCreated.txHash),
+        eq(campaigns.createLogIndex, idxCampaignCreated.logIndex),
+      ),
+    )
+    .where(eq(campaigns.address, address))
+    .orderBy(desc(campaigns.updatedAt))
     .limit(1);
 
   const hit = rows[0];

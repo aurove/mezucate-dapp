@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { isAddress } from "viem";
 import { CampaignView } from "@/components/app/campaigns/CampaignView";
+import { campaignPageMetadata } from "@/lib/campaigns/page-metadata";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -19,10 +20,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  if (isAddress(id)) {
-    return { title: `Campaign ${id.slice(0, 6)}…${id.slice(-4)}` };
-  }
-  return { title: "Campaign" };
+  return campaignPageMetadata(id, "detail");
 }
 
 async function CampaignDetailBody({ params }: PageProps) {

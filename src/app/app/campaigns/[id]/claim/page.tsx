@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { isAddress } from "viem";
 import { CampaignClaimView } from "@/components/app/campaigns/CampaignClaimView";
+import { campaignPageMetadata } from "@/lib/campaigns/page-metadata";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -16,10 +17,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  if (isAddress(id)) {
-    return { title: `Claim ${id.slice(0, 6)}…${id.slice(-4)}` };
-  }
-  return { title: "Claim" };
+  return campaignPageMetadata(id, "claim");
 }
 
 async function ClaimBody({ params }: PageProps) {
