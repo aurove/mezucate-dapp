@@ -3,8 +3,6 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { ensureLifetimeRanks } from "@/lib/growth";
 import { getAppChain, mezoMainnetChain, mezoTestnetChain } from "@/lib/web3/chains";
 
-export const runtime = "nodejs";
-
 function authorize(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
