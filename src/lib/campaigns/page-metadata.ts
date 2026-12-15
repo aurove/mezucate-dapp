@@ -83,7 +83,8 @@ export function buildCampaignPageMetadata(input: {
 
 /**
  * Unique document + social metadata for a campaign detail or claim page.
- * Uses off-chain campaign name/description when present; keeps site brand OG image.
+ * Uses off-chain campaign name/description when present.
+ * Preview image comes from colocated `opengraph-image.tsx` (omit `images` here).
  */
 export async function campaignPageMetadata(
   id: string,

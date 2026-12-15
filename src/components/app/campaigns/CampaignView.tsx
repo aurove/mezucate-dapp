@@ -26,6 +26,8 @@ import { fetchCampaignMeta } from "@/lib/storage/client";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { absoluteUrl } from "@/lib/site";
 import { CampaignSideDrawer } from "./CampaignSideDrawer";
 import { ContributionPanel } from "./ContributionPanel";
 import { CreatorPanel } from "./CreatorPanel";
@@ -303,7 +305,7 @@ export function CampaignView({
                 <dd className="inline m-0">{appChain.name}</dd>
               </div>
             </dl>
-            <div className="mt-5">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <Link
                 href={backHref}
                 className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
@@ -311,6 +313,10 @@ export function CampaignView({
                 <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
                 Back
               </Link>
+              <ShareButton
+                url={absoluteUrl(`/app/campaigns/${detail.address}`)}
+                title={title}
+              />
             </div>
           </div>
 
