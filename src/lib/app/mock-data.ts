@@ -96,8 +96,8 @@ export const MOCK_CLAIMS_HISTORY: ClaimItem[] = [
 ];
 
 export const DISCOVER_FILTERS = [
-  "All",
   "Live",
+  "All",
   "New",
   "High pool",
 ] as const;

@@ -58,7 +58,7 @@ function filterCampaigns(
 
 export function DiscoverFilters() {
   const [query, setQuery] = useState("");
-  const [chip, setChip] = useState<string>(DISCOVER_FILTERS[0]);
+  const [chip, setChip] = useState<string>("Live");
   const appChain = getAppChain();
   const chainId = appChain.id;
   const contractsReady = contractsDeployedOn(chainId);
