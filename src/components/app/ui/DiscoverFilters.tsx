@@ -16,15 +16,52 @@ import {
   formatRpcError,
   type CampaignSummary,
 } from "@/lib/campaigns";
+import type { DiscoverSeedCampaign } from "@/lib/campaigns/discover-types";
 import { formatUsd, sumAmountUsd, useSpotPrices } from "@/lib/prices";
 import { DISCOVER_FILTERS } from "@/lib/app/mock-data";
 import { getAppChain } from "@/lib/web3/chains";
 import { CampaignCard } from "./CampaignCard";
 
+function seedToSummary(seed: DiscoverSeedCampaign): CampaignSummary {
+  return {
+    address: seed.address as CampaignSummary["address"],
+    creator: seed.creator as CampaignSummary["creator"],
+    id20: seed.id20 as CampaignSummary["id20"],
+    gauge: seed.gauge as CampaignSummary["gauge"],
+    maxRecipients: seed.maxRecipients,
+    blockNumber: BigInt(seed.createBlockNumber),
+    transactionHash: (seed.createdTxHash as `0x${string}` | null) ?? null,
+    totalPrincipal: BigInt(0),
+    allocatedYield: BigInt(0),
+    unallocatedYield: BigInt(0),
+    marketLabel: seed.marketLabel,
+    marketKey: seed.marketKey,
+    meta: seed.name
+      ? {
+          name: seed.name,
+          description: seed.description,
+          market: seed.marketKey ?? "",
+          createdAt: Date.now(),
+          txHash: seed.createdTxHash,
+        }
+      : seed.description
+        ? {
+            name: "",
+            description: seed.description,
+            market: seed.marketKey ?? "",
+            createdAt: Date.now(),
+            txHash: seed.createdTxHash,
+          }
+        : null,
+  };
+}
+
 function filterCampaigns(
   campaigns: CampaignSummary[],
   query: string,
   chip: string,
+  /** Until on-chain funds land, Live/New would hide every SSR card. */
+  fundsReady: boolean,
 ): CampaignSummary[] {
   const q = query.trim().toLowerCase();
   return campaigns.filter((c) => {
@@ -45,6 +82,10 @@ function filterCampaigns(
       c.creator.toLowerCase().includes(q);
     if (!matchesQuery) return false;
 
+    if (!fundsReady && (chip === "Live" || chip === "New" || chip === "High pool")) {
+      return true;
+    }
+
     const status = campaignStatusFromFunds(c.totalPrincipal);
     if (chip === "All") return true;
     if (chip === "Live") return status === "Live";
@@ -56,7 +97,11 @@ function filterCampaigns(
   });
 }
 
-export function DiscoverFilters() {
+export function DiscoverFilters({
+  initialSeed = [],
+}: {
+  initialSeed?: DiscoverSeedCampaign[];
+}) {
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<string>("Live");
   const appChain = getAppChain();
@@ -66,6 +111,11 @@ export function DiscoverFilters() {
   const queryClient = useQueryClient();
   const pricesQuery = useSpotPrices();
 
+  const seededSummaries = useMemo(
+    () => initialSeed.map(seedToSummary),
+    [initialSeed],
+  );
+
   const listQuery = useQuery({
     queryKey: ["campaigns-discover", chainId],
     enabled: Boolean(publicClient && contractsReady),
@@ -74,6 +124,7 @@ export function DiscoverFilters() {
       // Paint from Postgres immediately; funds enrich below.
       return fetchCampaignSummaries(publicClient, chainId, { funds: false });
     },
+    initialData: seededSummaries.length > 0 ? seededSummaries : undefined,
     staleTime: 15_000,
   });
 
@@ -111,9 +162,11 @@ export function DiscoverFilters() {
     }
   }, [fundsQuery.isError, fundsQuery.error]);
 
+  const fundsReady = fundsQuery.isSuccess || fundsQuery.isError;
   const results = useMemo(
-    () => filterCampaigns(listQuery.data ?? [], query, chip),
-    [listQuery.data, query, chip],
+    () =>
+      filterCampaigns(listQuery.data ?? [], query, chip, fundsReady),
+    [listQuery.data, query, chip, fundsReady],
   );
 
   const poolsUsd = sumAmountUsd(
@@ -165,8 +218,19 @@ export function DiscoverFilters() {
         })}
       </div>
 
-      {listQuery.isLoading ? (
-        <p className="m-0 text-sm text-mute">{loadingLabel}</p>
+      {listQuery.isLoading && seededSummaries.length === 0 ? (
+        <section
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[28rem]"
+          aria-busy
+        >
+          <p className="m-0 text-sm text-mute md:col-span-2">{loadingLabel}</p>
+          {[0, 1].map((i) => (
+            <div
+              key={i}
+              className="min-h-[14rem] rounded-2xl border border-dashed border-forest/15 bg-white/60"
+            />
+          ))}
+        </section>
       ) : listQuery.isError ? (
         <EmptyState
           eyebrow="Discover"
@@ -186,7 +250,7 @@ export function DiscoverFilters() {
           actionLabel="New campaign"
         />
       ) : (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[28rem]">
           {results.map((campaign) => (
             <CampaignCard key={campaign.address} campaign={campaign} />
           ))}

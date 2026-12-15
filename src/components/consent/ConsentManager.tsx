@@ -81,19 +81,29 @@ export function ConsentManager() {
 
   const showBanner = hydrated && !record && !gpc;
   const view = manage ? "manage" : showBanner ? "banner" : "closed";
+  // Reserve the fixed slot until consent is known so the banner does not
+  // invent a new layout box after hydration (desktop CLS ~0.13–0.18).
+  const showConsentSlot = !hydrated || view !== "closed";
 
   return (
     <>
       <Suspense fallback={null}>
         <PageViews enabled={enabled} />
       </Suspense>
-      {view !== "closed" ? (
+      {showConsentSlot ? (
         <div
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="mz-consent-title"
+          role={view !== "closed" ? "dialog" : undefined}
+          aria-modal={view !== "closed" ? false : undefined}
+          aria-labelledby={view !== "closed" ? "mz-consent-title" : undefined}
+          aria-hidden={view === "closed"}
           className="fixed inset-x-0 bottom-0 z-[80] p-3 sm:p-5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:pb-5"
         >
+          {view === "closed" ? (
+            <div
+              className="mx-auto max-w-3xl min-h-[10.5rem] rounded-2xl border border-transparent"
+              aria-hidden
+            />
+          ) : (
           <div className="mx-auto max-w-3xl rounded-2xl border border-forest/15 bg-white p-5 shadow-[0_8px_40px_rgba(36,60,53,0.18)]">
             <h2
               id="mz-consent-title"
@@ -186,6 +196,7 @@ export function ConsentManager() {
               </div>
             )}
           </div>
+          )}
         </div>
       ) : null}
     </>

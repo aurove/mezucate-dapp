@@ -155,7 +155,7 @@ export function NewCampaignForm() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-h-[min(70vh,40rem)] flex-col gap-5">
       <section className="rounded-2xl border border-forest/10 bg-white p-6">
         <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest">
           Launch a campaign
