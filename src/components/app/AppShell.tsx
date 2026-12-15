@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Suspense, type ReactNode } from "react";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { AppSidebar } from "./AppSidebar";
@@ -8,8 +9,13 @@ import { AppTopbar } from "./AppTopbar";
 import { ReferralCapture } from "./growth/ReferralCapture";
 import { EventIndexSync } from "./EventIndexSync";
 import { MatchboxLinkBanner } from "./MatchboxLinkBanner";
-import { UserDrawer } from "./UserDrawer";
 import { UserDrawerProvider } from "./UserDrawerContext";
+
+/** Client-only: keeps WalletConnect lazy-import off the SSR graph (#25 / preview build). */
+const UserDrawer = dynamic(
+  () => import("./UserDrawer").then((m) => m.UserDrawer),
+  { ssr: false },
+);
 
 function ShellFallback() {
   return (

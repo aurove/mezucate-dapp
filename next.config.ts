@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+    // Optional peers pulled by the wagmi connectors barrel (Base Account / CDP).
+    // Stub so lazy WalletConnect import analysis does not fail the build (#25).
+    resolveAlias: {
+      "@x402/evm/upto/client": "./src/lib/web3/empty-module.ts",
+      "@x402/evm/exact/client": "./src/lib/web3/empty-module.ts",
+      "@x402/svm/exact/client": "./src/lib/web3/empty-module.ts",
+      "@x402/core/client": "./src/lib/web3/empty-module.ts",
+    },
   },
   async redirects() {
     return LEGACY_HOSTS.map((host) => ({

@@ -1,3 +1,4 @@
+import { getExplorerTxUrl } from "@/lib/notifications/urls";
 import { createTxNotificationLifecycle } from "@/lib/notifications/txLifecycle";
 import { getParsedError } from "./getParsedError";
 import type {
@@ -8,6 +9,9 @@ import type {
 } from "./types";
 
 export const ctxPrevResultsStore = new WeakMap<object, TxStepResult[]>();
+
+const RECEIPT_WAIT_ATTEMPTS = 4;
+const RECEIPT_WAIT_RETRY_MS = 4_000;
 
 export function bindStepResultsStore(ctx: object, results: TxStepResult[]) {
   ctxPrevResultsStore.set(ctx, results);
@@ -35,6 +39,41 @@ async function simulateWriteCall(ctx: TxFlowRuntimeContext, call: TxWriteCall) {
     args: normalizeArgs(request.args) as never,
     ...(request.value != null ? { value: request.value } : {}),
   });
+}
+
+/**
+ * Mezo RPCs sometimes lag behind inclusion. Retry receipt waits before treating
+ * a submitted hash as failed; if still missing, point at the explorer (#17).
+ */
+async function waitForReceiptResilient(
+  ctx: TxFlowRuntimeContext,
+  hash: `0x${string}`,
+  confirmations: number,
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < RECEIPT_WAIT_ATTEMPTS; attempt++) {
+    try {
+      return await ctx.publicClient.waitForTransactionReceipt({
+        hash,
+        confirmations,
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < RECEIPT_WAIT_ATTEMPTS - 1) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, RECEIPT_WAIT_RETRY_MS),
+        );
+      }
+    }
+  }
+
+  const explorer = getExplorerTxUrl(ctx.chainId, hash);
+  throw new Error(
+    explorer
+      ? `Sent, but confirmation is still pending. Check ${explorer} — if it succeeded there, refresh this page.`
+      : `Sent, but confirmation is still pending for ${hash}. If it succeeded on the explorer, refresh this page.`,
+    { cause: lastError },
+  );
 }
 
 export async function executePreparedWriteStep(
@@ -81,10 +120,11 @@ export async function executePreparedWriteStep(
       });
     }
 
-    const receipt = await ctx.publicClient.waitForTransactionReceipt({
+    const receipt = await waitForReceiptResilient(
+      ctx,
       hash,
-      confirmations: call.confirmations ?? 1,
-    });
+      call.confirmations ?? 1,
+    );
 
     if (lifecycle.onTransactionConfirmed) {
       await lifecycle.onTransactionConfirmed({

@@ -8,6 +8,25 @@ const WC_PROJECT_ID =
 let loading: Promise<void> | null = null;
 let loaded = false;
 
+type WalletConnectFactory = typeof import("wagmi/connectors").walletConnect;
+
+async function loadWalletConnectFactory(): Promise<WalletConnectFactory> {
+  // Prefer the single-file entry so analysis does not walk the full
+  // `@wagmi/connectors` barrel (Base Account → optional @x402). Falls back to
+  // the barrel when the deep path is blocked by package exports.
+  try {
+    const deep = "@wagmi/connectors/dist/esm/walletConnect.js";
+    const mod = (await import(
+      /* webpackIgnore: true */
+      deep
+    )) as { walletConnect: WalletConnectFactory };
+    return mod.walletConnect;
+  } catch {
+    const { walletConnect } = await import("wagmi/connectors");
+    return walletConnect;
+  }
+}
+
 /**
  * Dynamically import and register the WalletConnect connector the first time
  * the connect drawer needs it. Keeps Reown/WC out of the initial app JS.
@@ -23,7 +42,7 @@ export async function ensureWalletConnectConnector(): Promise<void> {
       return;
     }
 
-    const { walletConnect } = await import("wagmi/connectors");
+    const walletConnect = await loadWalletConnectFactory();
     const connectorFn = walletConnect({
       projectId: WC_PROJECT_ID,
       showQrModal: true,

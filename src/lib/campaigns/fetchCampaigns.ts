@@ -442,10 +442,15 @@ async function fetchMintedTokenIdsFromIndex(
   chainId: number,
   campaign: Address,
   sponsor: Address,
+  opts?: { kickSync?: boolean },
 ): Promise<bigint[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    kickContractEventSync(publicClient, chainId, ["position_minted"]);
+    // Tipward sync belongs to EventIndexSync. Kicking it on every detail paint
+    // doubled signed-in RPC/API traffic (#23 / #24 wallet evidence).
+    if (opts?.kickSync) {
+      kickContractEventSync(publicClient, chainId, ["position_minted"]);
+    }
     const { configured, rows } = await fetchIndexedEventRows<{
       tokenId: string;
     }>("position_minted", {
@@ -463,26 +468,55 @@ async function fetchMintedTokenIdsFromIndex(
   }
 }
 
+async function amountsForTokenIds(
+  publicClient: PublicClient,
+  registry: Address,
+  tokenIds: bigint[],
+): Promise<SponsorPosition[]> {
+  if (tokenIds.length === 0) return [];
+  const amounts = await publicClient.multicall({
+    contracts: tokenIds.map((tokenId) => ({
+      address: registry,
+      abi: positionRegistryAbi,
+      functionName: "amountOf" as const,
+      args: [tokenId] as const,
+    })),
+    allowFailure: true,
+  });
+
+  const positions: SponsorPosition[] = [];
+  for (let i = 0; i < tokenIds.length; i++) {
+    if (amounts[i]?.status !== "success") continue;
+    const amount = amounts[i].result as bigint;
+    if (amount === BigInt(0)) continue;
+    positions.push({ tokenId: tokenIds[i], amount });
+  }
+  return positions.sort((a, b) => (a.tokenId > b.tokenId ? -1 : 1));
+}
+
 export async function fetchSponsorPositions(
   publicClient: PublicClient,
   chainId: number,
   campaign: Address,
   sponsor: Address,
+  opts?: { allowRpcFallback?: boolean },
 ): Promise<SponsorPosition[]> {
   const registry = getContractAddress(chainId, "PositionRegistry");
   const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
   if (!registry || fromBlock == null) return [];
 
+  const allowRpcFallback = opts?.allowRpcFallback !== false;
   let tokenIds: bigint[] = [];
   const fromIndex = await fetchMintedTokenIdsFromIndex(
     publicClient,
     chainId,
     campaign,
     sponsor,
+    { kickSync: false },
   );
   if (fromIndex != null) {
     tokenIds = fromIndex;
-  } else {
+  } else if (allowRpcFallback) {
     const logs = await getLogsChunked(publicClient, {
       address: registry,
       event: mintedEvent,
@@ -503,26 +537,7 @@ export async function fetchSponsorPositions(
     ];
   }
 
-  if (tokenIds.length === 0) return [];
-
-  const amounts = await publicClient.multicall({
-    contracts: tokenIds.map((tokenId) => ({
-      address: registry,
-      abi: positionRegistryAbi,
-      functionName: "amountOf" as const,
-      args: [tokenId] as const,
-    })),
-    allowFailure: true,
-  });
-
-  const positions: SponsorPosition[] = [];
-  for (let i = 0; i < tokenIds.length; i++) {
-    if (amounts[i]?.status !== "success") continue;
-    const amount = amounts[i].result as bigint;
-    if (amount === BigInt(0)) continue;
-    positions.push({ tokenId: tokenIds[i], amount });
-  }
-  return positions.sort((a, b) => (a.tokenId > b.tokenId ? -1 : 1));
+  return amountsForTokenIds(publicClient, registry, tokenIds);
 }
 
 async function fetchRecentAllocationsFromRpc(
@@ -690,6 +705,8 @@ export async function fetchCampaignDetail(
   let viewerPositions: SponsorPosition[] = [];
 
   if (viewer) {
+    // Index-only positions on the detail path: RPC getLogs fallback was the
+    // main signed-in delay (Sponsor button ~16s in wallet evidence for #23).
     const [share, balance, allowance, positions] = await Promise.all([
       publicClient.readContract({
         address,
@@ -709,7 +726,9 @@ export async function fetchCampaignDetail(
         functionName: "allowance",
         args: [viewer, address],
       }),
-      fetchSponsorPositions(publicClient, chainId, address, viewer),
+      fetchSponsorPositions(publicClient, chainId, address, viewer, {
+        allowRpcFallback: false,
+      }),
     ]);
     viewerShareOf = share as bigint;
     viewerId20Balance = balance as bigint;
