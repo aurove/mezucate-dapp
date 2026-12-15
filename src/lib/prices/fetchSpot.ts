@@ -145,12 +145,11 @@ async function fetchMezoId20Spots(): Promise<{
   }
 }
 
-/**
- * Spot USD prices for Id20 display.
- * avBTCm / avMEZOm prefer Mezo pool spots; fall back to BTC / MEZO underlyings
- * (same convention as Aurove grow inventory reports).
- */
-export async function fetchSpotPrices(): Promise<SpotPrices> {
+const SPOT_CACHE_TTL_MS = 30_000;
+let spotCache: { at: number; value: SpotPrices } | null = null;
+let spotInflight: Promise<SpotPrices> | null = null;
+
+async function fetchSpotPricesUncached(): Promise<SpotPrices> {
   const [underlying, mezo] = await Promise.all([
     fetchUnderlying(),
     fetchMezoId20Spots(),
@@ -173,4 +172,31 @@ export async function fetchSpotPrices(): Promise<SpotPrices> {
     source: sources.join("+"),
     fetchedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Spot USD prices for Id20 display.
+ * avBTCm / avMEZOm prefer Mezo pool spots; fall back to BTC / MEZO underlyings
+ * (same convention as Aurove grow inventory reports).
+ *
+ * Process-local 30s cache + single-flight: CDN already caches the route, but
+ * local / cold isolates still paid ~665 ms per upstream refresh without this.
+ */
+export async function fetchSpotPrices(): Promise<SpotPrices> {
+  const now = Date.now();
+  if (spotCache && now - spotCache.at < SPOT_CACHE_TTL_MS) {
+    return spotCache.value;
+  }
+  if (spotInflight) return spotInflight;
+
+  spotInflight = fetchSpotPricesUncached()
+    .then((value) => {
+      spotCache = { at: Date.now(), value };
+      return value;
+    })
+    .finally(() => {
+      spotInflight = null;
+    });
+
+  return spotInflight;
 }

@@ -30,8 +30,13 @@ function parseLimit(raw: string | null): number | undefined {
 /**
  * Batched campaign list: indexed create events ∪ off-chain meta.
  * Live principal/yield stay on-chain (client enrich).
+ *
+ * Latency note (issue #22): cold responses track Vercel↔Supabase eu-north-1
+ * RTT (often ~400–800 ms per query). Warm path uses a 15 s in-process list
+ * cache plus short CDN caching for the unfiltered public list.
  */
 export async function GET(request: Request) {
+  const started = Date.now();
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json({ configured: false, campaigns: [] });
@@ -48,15 +53,34 @@ export async function GET(request: Request) {
     }
 
     const rows = await listCampaignMetas({ chainId, creator, limit });
-    return NextResponse.json({
-      configured: true,
-      chainId,
-      campaigns: rows.map((campaign) => ({
-        ...campaign,
-        createdAt: campaign.createdAt.toISOString(),
-        updatedAt: campaign.updatedAt.toISOString(),
-      })),
+    const elapsed = Date.now() - started;
+
+    const headers = new Headers({
+      "Server-Timing": `db;dur=${elapsed}`,
     });
+    // Public Discover list is safe to edge-cache briefly; creator-filtered
+    // lists stay private to the caller.
+    if (!creator) {
+      headers.set(
+        "Cache-Control",
+        "public, s-maxage=15, stale-while-revalidate=60",
+      );
+    } else {
+      headers.set("Cache-Control", "private, max-age=5");
+    }
+
+    return NextResponse.json(
+      {
+        configured: true,
+        chainId,
+        campaigns: rows.map((campaign) => ({
+          ...campaign,
+          createdAt: campaign.createdAt.toISOString(),
+          updatedAt: campaign.updatedAt.toISOString(),
+        })),
+      },
+      { headers },
+    );
   } catch (error) {
     return jsonError(
       error instanceof Error ? error.message : "Failed to list campaigns",

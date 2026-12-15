@@ -195,8 +195,27 @@ export function CampaignView({
   }
 
   if (query.isLoading) {
+    const pendingName =
+      metaQuery.data?.campaign?.name?.trim() ||
+      (campaignAddress ? shortAddress(campaignAddress) : "Campaign");
+    const pendingDescription =
+      metaQuery.data?.campaign?.description?.trim() || null;
     return (
-      <p className="m-0 text-sm text-mute">Loading campaign from chain…</p>
+      <div className="flex flex-col gap-5">
+        <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6">
+          <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest break-words">
+            {pendingName}
+          </h2>
+          {pendingDescription ? (
+            <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
+              {pendingDescription}
+            </p>
+          ) : null}
+          <p className="m-0 mt-4 text-sm text-mute">
+            Loading campaign from chain…
+          </p>
+        </section>
+      </div>
     );
   }
 

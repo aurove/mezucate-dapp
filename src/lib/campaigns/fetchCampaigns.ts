@@ -525,11 +525,11 @@ export async function fetchSponsorPositions(
   return positions.sort((a, b) => (a.tokenId > b.tokenId ? -1 : 1));
 }
 
-export async function fetchRecentAllocations(
+async function fetchRecentAllocationsFromRpc(
   publicClient: PublicClient,
   campaign: Address,
   fromBlock: bigint,
-  limit = 12,
+  limit: number,
 ): Promise<AllocationEvent[]> {
   const logs = await getLogsChunked(publicClient, {
     address: campaign,
@@ -551,6 +551,52 @@ export async function fetchRecentAllocations(
     });
   }
   return events.reverse().slice(0, limit);
+}
+
+/**
+ * Recent YieldAllocated rows for a campaign. Prefers the shared Postgres index
+ * (`/api/index/events/yield_allocated`) so detail pages do not wait on serial
+ * 10k-block eth_getLogs scans. Falls back to RPC only when the index is offline.
+ */
+export async function fetchRecentAllocations(
+  publicClient: PublicClient,
+  campaign: Address,
+  fromBlock: bigint,
+  limit = 12,
+  chainId?: number,
+): Promise<AllocationEvent[]> {
+  if (typeof window !== "undefined" && chainId != null) {
+    try {
+      kickYieldAllocatedSync(publicClient, chainId);
+      const { configured, rows } = await fetchIndexedEventRows<{
+        recipient: Address;
+        amount: string;
+        blockNumber: number;
+        txHash: `0x${string}`;
+      }>("yield_allocated", {
+        chainId,
+        campaign,
+        limit,
+      });
+      if (configured) {
+        return rows.map((row) => ({
+          recipient: getAddress(row.recipient),
+          amount: BigInt(row.amount),
+          blockNumber: BigInt(row.blockNumber),
+          transactionHash: row.txHash,
+        }));
+      }
+    } catch {
+      /* fall through to RPC */
+    }
+  }
+
+  return fetchRecentAllocationsFromRpc(
+    publicClient,
+    campaign,
+    fromBlock,
+    limit,
+  );
 }
 
 export async function fetchCampaignDetail(
@@ -671,13 +717,20 @@ export async function fetchCampaignDetail(
     viewerPositions = positions;
   }
 
-  const recentAllocations = await fetchRecentAllocations(
-    publicClient,
-    address,
-    BigInt(factoryFrom ?? 0),
-  );
-
   const market = marketForId20(id20Addr);
+
+  // Meta + allocations in parallel. Allocations prefer the index so the detail
+  // page is not blocked on serial factory→tip getLogs chunks.
+  const [meta, recentAllocations] = await Promise.all([
+    resolveCampaignMeta(chainId, address, market.key),
+    fetchRecentAllocations(
+      publicClient,
+      address,
+      BigInt(factoryFrom ?? 0),
+      12,
+      chainId,
+    ),
+  ]);
 
   return {
     address,
@@ -694,7 +747,7 @@ export async function fetchCampaignDetail(
     accruedYield: accruedYield as bigint,
     marketLabel: market.label,
     marketKey: market.key,
-    meta: await resolveCampaignMeta(chainId, address, market.key),
+    meta,
     id20Symbol: String(symbolResult),
     id20Decimals: Number(decimalsResult),
     viewerShareOf,

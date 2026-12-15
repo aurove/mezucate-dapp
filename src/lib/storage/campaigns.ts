@@ -150,10 +150,38 @@ export async function getCampaignMetaPreferAppChain(
   return mapResolved(hit.meta, hit.created);
 }
 
+const listMetasCache = new Map<
+  string,
+  { at: number; rows: ResolvedCampaignMeta[] }
+>();
+const LIST_METAS_CACHE_TTL_MS = 15_000;
+
+function listMetasCacheKey(input: {
+  chainId: number;
+  creator?: string;
+  limit: number;
+  includeGrowth?: boolean;
+}): string {
+  return [
+    input.chainId,
+    input.creator ?? "",
+    input.limit,
+    input.includeGrowth ? "1" : "0",
+  ].join(":");
+}
+
+/** Drop cached campaign lists (call after signed meta writes if needed). */
+export function invalidateCampaignListCache() {
+  listMetasCache.clear();
+}
+
 /**
  * List campaigns for a chain from Postgres (create-event rows ∪ optional meta).
  * Starts from `idx_campaign_created` so every indexed create appears even when
  * the subscriber stub is missing. Live funds stay on-chain.
+ *
+ * Short in-process TTL cache: live latency is dominated by Vercel↔Supabase
+ * (eu-north-1) RTT; warm isolates should not pay that on every Discover paint.
  */
 export async function listCampaignMetas(input: {
   chainId: number;
@@ -167,40 +195,50 @@ export async function listCampaignMetas(input: {
   const creator = input.creator
     ? storageAddressKey(input.creator)
     : undefined;
-
-  const rows = await db
-    .select({
-      created: idxCampaignCreated,
-      meta: campaigns,
-    })
-    .from(idxCampaignCreated)
-    .leftJoin(
-      campaigns,
-      and(
-        eq(campaigns.chainId, idxCampaignCreated.chainId),
-        eq(campaigns.createTxHash, idxCampaignCreated.txHash),
-        eq(campaigns.createLogIndex, idxCampaignCreated.logIndex),
-      ),
-    )
-    .where(
-      creator
-        ? and(
-            eq(idxCampaignCreated.chainId, input.chainId),
-            eq(idxCampaignCreated.creator, creator),
-          )
-        : eq(idxCampaignCreated.chainId, input.chainId),
-    )
-    .orderBy(desc(idxCampaignCreated.blockNumber))
-    .limit(limit);
-
-  let growthAddress: string | null = null;
-  if (!input.includeGrowth) {
-    const { getActiveGrowthCampaignAddress } = await import("@/lib/growth");
-    growthAddress = await getActiveGrowthCampaignAddress(input.chainId);
+  const cacheKey = listMetasCacheKey({
+    chainId: input.chainId,
+    creator,
+    limit,
+    includeGrowth: input.includeGrowth,
+  });
+  const cached = listMetasCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < LIST_METAS_CACHE_TTL_MS) {
+    return cached.rows;
   }
 
+  const { getActiveGrowthCampaignAddress } = await import("@/lib/growth");
+  const [rows, growthAddress] = await Promise.all([
+    db
+      .select({
+        created: idxCampaignCreated,
+        meta: campaigns,
+      })
+      .from(idxCampaignCreated)
+      .leftJoin(
+        campaigns,
+        and(
+          eq(campaigns.chainId, idxCampaignCreated.chainId),
+          eq(campaigns.createTxHash, idxCampaignCreated.txHash),
+          eq(campaigns.createLogIndex, idxCampaignCreated.logIndex),
+        ),
+      )
+      .where(
+        creator
+          ? and(
+              eq(idxCampaignCreated.chainId, input.chainId),
+              eq(idxCampaignCreated.creator, creator),
+            )
+          : eq(idxCampaignCreated.chainId, input.chainId),
+      )
+      .orderBy(desc(idxCampaignCreated.blockNumber))
+      .limit(limit),
+    input.includeGrowth
+      ? Promise.resolve(null)
+      : getActiveGrowthCampaignAddress(input.chainId),
+  ]);
+
   const now = new Date();
-  return rows
+  const resolved = rows
     .filter(
       ({ created }) =>
         !growthAddress || created.campaign !== growthAddress,
@@ -226,6 +264,9 @@ export async function listCampaignMetas(input: {
         linked: true,
       } satisfies ResolvedCampaignMeta;
     });
+
+  listMetasCache.set(cacheKey, { at: Date.now(), rows: resolved });
+  return resolved;
 }
 
 /**
@@ -276,6 +317,9 @@ export async function linkCampaignMetaToCreateEvent(input: {
 /**
  * Backfill subscriber stubs for every indexed CampaignCreated row that is
  * missing a `campaigns` row (or still unlinked). Safe to re-run.
+ *
+ * Prefer ingest-time `linkCampaignMetaToCreateEvent` for the hot path. Keep
+ * this for one-off catch-up scripts — do not call it from GET /api/index/cursors.
  */
 export async function ensureCampaignsSubscribedToCreateEvents(
   chainId?: number,
@@ -352,6 +396,7 @@ export async function upsertCampaignMeta(input: {
     row.createTxHash != null
       ? await findCreateEvent(input.chainId, address)
       : created;
+  invalidateCampaignListCache();
   return mapResolved(row, linked);
 }
 

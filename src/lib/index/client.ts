@@ -35,6 +35,21 @@ function withSyncLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return pending;
 }
 
+/** Short-lived in-memory cursors cache shared across sync helpers. */
+const CURSORS_CACHE_TTL_MS = 3_000;
+const cursorsCache = new Map<
+  number,
+  { at: number; pending?: Promise<CursorsResponse>; value?: CursorsResponse }
+>();
+
+function invalidateCursorsCache(chainId?: number) {
+  if (chainId == null) {
+    cursorsCache.clear();
+    return;
+  }
+  cursorsCache.delete(chainId);
+}
+
 function serializeArgValue(value: unknown): unknown {
   if (typeof value === "bigint") return value.toString();
   if (Array.isArray(value)) return value.map(serializeArgValue);
@@ -51,15 +66,74 @@ function serializeArgValue(value: unknown): unknown {
 
 export async function fetchIndexCursors(
   chainId: number,
+  options?: { force?: boolean },
 ): Promise<CursorsResponse> {
-  const res = await fetch(`/api/index/cursors?chainId=${chainId}`, {
-    cache: "no-store",
-  });
-  const json = (await res.json()) as CursorsResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(json.error || "Failed to load index cursors");
+  const now = Date.now();
+  const cached = cursorsCache.get(chainId);
+  if (
+    !options?.force &&
+    cached?.value &&
+    now - cached.at < CURSORS_CACHE_TTL_MS
+  ) {
+    return cached.value;
   }
-  return json;
+  if (!options?.force && cached?.pending) {
+    return cached.pending;
+  }
+
+  const pending = (async () => {
+    const res = await fetch(`/api/index/cursors?chainId=${chainId}`, {
+      cache: "no-store",
+    });
+    const json = (await res.json()) as CursorsResponse & { error?: string };
+    if (!res.ok) {
+      throw new Error(json.error || "Failed to load index cursors");
+    }
+    cursorsCache.set(chainId, { at: Date.now(), value: json });
+    return json;
+  })();
+
+  cursorsCache.set(chainId, {
+    at: cached?.at ?? 0,
+    value: cached?.value,
+    pending,
+  });
+
+  try {
+    return await pending;
+  } catch (error) {
+    const current = cursorsCache.get(chainId);
+    if (current?.pending === pending) {
+      cursorsCache.set(chainId, {
+        at: current.at,
+        value: current.value,
+      });
+    }
+    throw error;
+  }
+}
+
+function patchCachedCursor(chainId: number, cursor: IndexCursor) {
+  const cached = cursorsCache.get(chainId);
+  if (!cached?.value) return;
+  const next = cached.value.cursors.map((c) =>
+    c.eventKey === cursor.eventKey &&
+    c.sourceAddress.toLowerCase() === cursor.sourceAddress.toLowerCase()
+      ? cursor
+      : c,
+  );
+  const has = next.some(
+    (c) =>
+      c.eventKey === cursor.eventKey &&
+      c.sourceAddress.toLowerCase() === cursor.sourceAddress.toLowerCase(),
+  );
+  cursorsCache.set(chainId, {
+    at: Date.now(),
+    value: {
+      ...cached.value,
+      cursors: has ? next : [...next, cursor],
+    },
+  });
 }
 
 export async function postIndexIngest(body: {
@@ -139,32 +213,42 @@ function toIngestRows(logs: DecodedLog[]): IngestLogRow[] {
 /**
  * Scan one contiguous gap (cursor+1 → latest) in Mezo-safe chunks and ingest
  * each chunk immediately so progress survives mid-sync failures.
+ *
+ * Uses the caller-provided cursor (and optional tip). Does not re-fetch the
+ * full cursors list per source — that was the main traffic multiplier.
  */
 export async function syncCursorGap(input: {
   publicClient: PublicClient;
   chainId: number;
   cursor: IndexCursor;
-}): Promise<{ scannedBlocks: number; inserted: number }> {
+  /** Shared tip; fetched once per sync pass when omitted. */
+  latestBlock?: number;
+}): Promise<{ scannedBlocks: number; inserted: number; cursor: IndexCursor }> {
   const lockKey = `${input.chainId}:${input.cursor.eventKey}:${input.cursor.sourceAddress.toLowerCase()}`;
   return withSyncLock(lockKey, async () => {
-    // Re-read cursor under the lock so concurrent callers see advanced tips.
-    const fresh = await fetchIndexCursors(input.chainId);
-    const cursor =
-      fresh.cursors.find(
+    let cursor = input.cursor;
+    const cached = cursorsCache.get(input.chainId)?.value;
+    if (cached) {
+      const fresher = cached.cursors.find(
         (c) =>
-          c.eventKey === input.cursor.eventKey &&
+          c.eventKey === cursor.eventKey &&
           c.sourceAddress.toLowerCase() ===
-            input.cursor.sourceAddress.toLowerCase(),
-      ) ?? input.cursor;
+            cursor.sourceAddress.toLowerCase(),
+      );
+      if (fresher && fresher.cursorBlock > cursor.cursorBlock) {
+        cursor = fresher;
+      }
+    }
 
     const def = getIndexedEvent(cursor.eventKey);
     if (!def) throw new Error(`Unknown eventKey: ${cursor.eventKey}`);
 
-    const latest = await input.publicClient.getBlockNumber();
-    const latestNum = Number(latest);
+    const latestNum =
+      input.latestBlock ??
+      Number(await input.publicClient.getBlockNumber());
     const start = cursor.cursorBlock + 1;
     if (start > latestNum) {
-      return { scannedBlocks: 0, inserted: 0 };
+      return { scannedBlocks: 0, inserted: 0, cursor };
     }
 
     let fromBlock = start;
@@ -201,11 +285,59 @@ export async function syncCursorGap(input: {
         logs: toIngestRows(logs),
       });
       inserted += result.inserted;
+      cursor = {
+        ...cursor,
+        cursorBlock: result.cursorBlock,
+        cursorBlockHash: tipBlockHash,
+      };
+      patchCachedCursor(input.chainId, cursor);
       fromBlock = toBlock + 1;
     }
 
-    return { scannedBlocks: latestNum - start + 1, inserted };
+    return { scannedBlocks: latestNum - start + 1, inserted, cursor };
   });
+}
+
+async function syncCursorList(input: {
+  publicClient: PublicClient;
+  chainId: number;
+  cursors: IndexCursor[];
+  latestBlock: number;
+  synced: Array<{
+    eventKey: IndexedEventKey;
+    sourceAddress: Address;
+    scannedBlocks: number;
+    inserted: number;
+  }>;
+}): Promise<number> {
+  let insertedTotal = 0;
+  for (const cursor of input.cursors) {
+    const def = getIndexedEvent(cursor.eventKey);
+    if (!def) continue;
+    if (cursor.cursorBlock + 1 > input.latestBlock) {
+      input.synced.push({
+        eventKey: cursor.eventKey,
+        sourceAddress: cursor.sourceAddress,
+        scannedBlocks: 0,
+        inserted: 0,
+      });
+      continue;
+    }
+    const result = await syncCursorGap({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursor,
+      latestBlock: input.latestBlock,
+    });
+    insertedTotal += result.inserted;
+    input.synced.push({
+      eventKey: cursor.eventKey,
+      sourceAddress: cursor.sourceAddress,
+      scannedBlocks: result.scannedBlocks,
+      inserted: result.inserted,
+    });
+  }
+  return insertedTotal;
 }
 
 export async function syncRegisteredEvents(input: {
@@ -220,59 +352,68 @@ export async function syncRegisteredEvents(input: {
     inserted: number;
   }>;
 }> {
-  const cursorsRes = await fetchIndexCursors(input.chainId);
-  if (!cursorsRes.configured) {
-    return { configured: false, synced: [] };
-  }
-
-  // Pass 1: singleton / contract sources (creates + registry mints)
-  // Pass 2: refresh cursors so per-campaign yield streams appear after creates
-  const synced: Array<{
-    eventKey: IndexedEventKey;
-    sourceAddress: Address;
-    scannedBlocks: number;
-    inserted: number;
-  }> = [];
-
-  const pass = async (cursors: IndexCursor[]) => {
-    for (const cursor of cursors) {
-      const def = getIndexedEvent(cursor.eventKey);
-      if (!def) continue;
-      const result = await syncCursorGap({
-        publicClient: input.publicClient,
-        chainId: input.chainId,
-        cursor,
-      });
-      synced.push({
-        eventKey: cursor.eventKey,
-        sourceAddress: cursor.sourceAddress,
-        ...result,
-      });
+  return withSyncLock(`sync-all:${input.chainId}`, async () => {
+    const cursorsRes = await fetchIndexCursors(input.chainId);
+    if (!cursorsRes.configured) {
+      return { configured: false, synced: [] };
     }
-  };
 
-  const first = cursorsRes.cursors.filter((c) => {
-    const def = getIndexedEvent(c.eventKey);
-    return def?.sourceKind === "contract";
+    const latestBlock = Number(await input.publicClient.getBlockNumber());
+    const synced: Array<{
+      eventKey: IndexedEventKey;
+      sourceAddress: Address;
+      scannedBlocks: number;
+      inserted: number;
+    }> = [];
+
+    // Pass 1: singleton / contract sources (creates + registry mints)
+    const first = cursorsRes.cursors.filter((c) => {
+      const def = getIndexedEvent(c.eventKey);
+      return def?.sourceKind === "contract";
+    });
+    const createdInserted = await syncCursorList({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursors: first,
+      latestBlock,
+      synced,
+    });
+
+    // Pass 2: per-campaign streams. Refresh only when creates landed so new
+    // campaign sources appear; otherwise reuse the cached cursor list.
+    let campaignCursors = cursorsRes.cursors;
+    if (createdInserted > 0) {
+      invalidateCursorsCache(input.chainId);
+      campaignCursors = (await fetchIndexCursors(input.chainId, { force: true }))
+        .cursors;
+    }
+    const second = campaignCursors.filter((c) => {
+      const def = getIndexedEvent(c.eventKey);
+      return def?.sourceKind === "indexed_campaigns";
+    });
+    await syncCursorList({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursors: second,
+      latestBlock,
+      synced,
+    });
+
+    // Pass 3: avMEZOm inbound transfers (same tip; refresh only after creates).
+    const third = campaignCursors.filter((c) => {
+      const def = getIndexedEvent(c.eventKey);
+      return def?.sourceKind === "id20_avmezom";
+    });
+    await syncCursorList({
+      publicClient: input.publicClient,
+      chainId: input.chainId,
+      cursors: third,
+      latestBlock,
+      synced,
+    });
+
+    return { configured: true, synced };
   });
-  await pass(first);
-
-  const refreshed = await fetchIndexCursors(input.chainId);
-  const second = (refreshed.cursors ?? []).filter((c) => {
-    const def = getIndexedEvent(c.eventKey);
-    return def?.sourceKind === "indexed_campaigns";
-  });
-  await pass(second);
-
-  // After campaign clones exist, sync Id20 → campaign transfers (Growth donate Y/D).
-  const afterCampaigns = await fetchIndexCursors(input.chainId);
-  const third = (afterCampaigns.cursors ?? []).filter((c) => {
-    const def = getIndexedEvent(c.eventKey);
-    return def?.sourceKind === "id20_avmezom";
-  });
-  await pass(third);
-
-  return { configured: true, synced };
 }
 
 export function listRegisteredEventKeys(): IndexedEventKey[] {
@@ -287,6 +428,7 @@ export async function ensureContractEventsIndexed(input: {
 }): Promise<boolean> {
   const cursorsRes = await fetchIndexCursors(input.chainId);
   if (!cursorsRes.configured) return false;
+  const latestBlock = Number(await input.publicClient.getBlockNumber());
   const wanted = new Set(
     input.eventKeys ??
       INDEXED_EVENTS.filter((e) => e.sourceKind === "contract").map((e) => e.key),
@@ -299,6 +441,7 @@ export async function ensureContractEventsIndexed(input: {
       publicClient: input.publicClient,
       chainId: input.chainId,
       cursor,
+      latestBlock,
     });
   }
   return true;
@@ -311,12 +454,14 @@ export async function ensureYieldAllocatedIndexed(input: {
 }): Promise<boolean> {
   const cursorsRes = await fetchIndexCursors(input.chainId);
   if (!cursorsRes.configured) return false;
+  const latestBlock = Number(await input.publicClient.getBlockNumber());
   for (const cursor of cursorsRes.cursors) {
     if (cursor.eventKey !== "yield_allocated") continue;
     await syncCursorGap({
       publicClient: input.publicClient,
       chainId: input.chainId,
       cursor,
+      latestBlock,
     });
   }
   return true;
@@ -329,12 +474,14 @@ export async function ensureYieldClaimedIndexed(input: {
 }): Promise<boolean> {
   const cursorsRes = await fetchIndexCursors(input.chainId);
   if (!cursorsRes.configured) return false;
+  const latestBlock = Number(await input.publicClient.getBlockNumber());
   for (const cursor of cursorsRes.cursors) {
     if (cursor.eventKey !== "yield_claimed") continue;
     await syncCursorGap({
       publicClient: input.publicClient,
       chainId: input.chainId,
       cursor,
+      latestBlock,
     });
   }
   return true;
@@ -347,12 +494,14 @@ export async function ensureGaugeRewardsClaimedIndexed(input: {
 }): Promise<boolean> {
   const cursorsRes = await fetchIndexCursors(input.chainId);
   if (!cursorsRes.configured) return false;
+  const latestBlock = Number(await input.publicClient.getBlockNumber());
   for (const cursor of cursorsRes.cursors) {
     if (cursor.eventKey !== "gauge_rewards_claimed") continue;
     await syncCursorGap({
       publicClient: input.publicClient,
       chainId: input.chainId,
       cursor,
+      latestBlock,
     });
   }
   return true;
@@ -365,12 +514,14 @@ export async function ensureCampaignInboundTransferIndexed(input: {
 }): Promise<boolean> {
   const cursorsRes = await fetchIndexCursors(input.chainId);
   if (!cursorsRes.configured) return false;
+  const latestBlock = Number(await input.publicClient.getBlockNumber());
   for (const cursor of cursorsRes.cursors) {
     if (cursor.eventKey !== "campaign_inbound_transfer") continue;
     await syncCursorGap({
       publicClient: input.publicClient,
       chainId: input.chainId,
       cursor,
+      latestBlock,
     });
   }
   return true;

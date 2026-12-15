@@ -26,7 +26,9 @@ function getDatabaseUrl(): string {
 
 function createDatabase(): DatabaseCache {
   const client = postgres(getDatabaseUrl(), {
-    max: 1,
+    // Allow a few concurrent queries (cursor list + source resolve, counts).
+    // Keep low for serverless session-pooler friendliness.
+    max: 5,
     idle_timeout: 20,
     connect_timeout: 10,
   });

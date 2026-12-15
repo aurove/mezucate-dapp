@@ -6,10 +6,18 @@ import { usePublicClient } from "wagmi";
 import { syncRegisteredEvents } from "@/lib/index/client";
 import { getAppChain } from "@/lib/web3/chains";
 
+/** Minimum time between full tipward syncs (mount / focus / interval). */
+const SYNC_MIN_INTERVAL_MS = 60_000;
+
+const lastSyncAtByChain = new Map<number, number>();
+
 /**
  * Background sync: browser scans Mezo RPC for registered events and POSTs
  * decoded rows into the shared Postgres index (auth model #1).
  * Contiguous cursors mean a warm session mostly no-ops.
+ *
+ * Throttled to once per minute per chain so navigating app pages does not
+ * re-hammer /api/index/cursors and Mezo RPC.
  */
 export function EventIndexSync() {
   const appChain = getAppChain();
@@ -22,9 +30,16 @@ export function EventIndexSync() {
 
     let cancelled = false;
 
-    const run = async () => {
+    const run = async (reason: "mount" | "focus" | "interval") => {
       if (running.current || cancelled) return;
+      const now = Date.now();
+      const last = lastSyncAtByChain.get(appChain.id) ?? 0;
+      if (reason !== "mount" && now - last < SYNC_MIN_INTERVAL_MS) return;
+      // Mount still respects a short cool-down across remounts / soft nav.
+      if (reason === "mount" && now - last < SYNC_MIN_INTERVAL_MS) return;
+
       running.current = true;
+      lastSyncAtByChain.set(appChain.id, now);
       try {
         const result = await syncRegisteredEvents({
           publicClient,
@@ -57,12 +72,17 @@ export function EventIndexSync() {
       }
     };
 
-    void run();
-    const onFocus = () => void run();
+    void run("mount");
+    const onFocus = () => void run("focus");
     window.addEventListener("focus", onFocus);
+    const intervalId = window.setInterval(
+      () => void run("interval"),
+      SYNC_MIN_INTERVAL_MS,
+    );
     return () => {
       cancelled = true;
       window.removeEventListener("focus", onFocus);
+      window.clearInterval(intervalId);
     };
   }, [appChain.id, publicClient, queryClient]);
 
