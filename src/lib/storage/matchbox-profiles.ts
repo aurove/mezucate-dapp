@@ -9,6 +9,10 @@ import {
 } from "@/lib/db";
 import type { MatchboxUser } from "@/lib/auth/types";
 import { storageAddressKey } from "./addresses";
+import {
+  evaluateProofDiscordEligibility,
+  proofDiscordGateMessage,
+} from "./discord-eligibility";
 
 export type UpsertMatchboxProfileInput = {
   user: MatchboxUser;
@@ -76,4 +80,23 @@ export async function getMatchboxProfileByWallet(
     .where(eq(matchboxProfiles.walletAddress, key))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Contribution proofs require Matchbox-linked Mezo Discord membership of at
+ * least 30 days (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`) for the signing wallet.
+ */
+export async function assertContributorDiscordEligibleForProofs(
+  contributorWallet: string,
+): Promise<void> {
+  const profile = await getMatchboxProfileByWallet(contributorWallet);
+  const result = evaluateProofDiscordEligibility({
+    discordId: profile?.discordId,
+    discordJoinedAt: profile?.discordJoinedAt,
+    matchboxWallet: profile?.walletAddress ?? null,
+    contributorWallet,
+  });
+  if (!result.ok) {
+    throw new Error(proofDiscordGateMessage(result));
+  }
 }

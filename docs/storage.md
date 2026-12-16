@@ -33,6 +33,8 @@ On-chain create facts (`creator`, `id20`, `gauge`, create tx) live in `idx_campa
 
 Unique `(chain_id, campaign, contributor, epoch)`. Contributors may submit **one proof per epoch**.
 
+Proof POST is gated on Matchbox Mezo Discord membership ≥ 30 days for the signing wallet (`src/lib/storage/discord-eligibility.ts`).
+
 Epoch matches Id20 `RewardsBook`:
 
 ```text
@@ -85,7 +87,7 @@ Donate remains the non-withdrawable surplus path (no mPOS).
 Writes and private Growth reads require a wallet `personal_sign` over a canonical message (`src/lib/storage/wallet-auth.ts`).
 
 - Metadata PUT: signer must be the on-chain campaign `creator`
-- Proof POST: signer is the contributor; only current epoch accepted
+- Proof POST: signer is the contributor; only current epoch accepted; signer must have a `matchbox_profiles` row for that wallet with Mezo Discord membership (`discord_id` + `discord_joined_at`) of at least **30 days** (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`). UI gates the submit form the same way via the Matchbox session. Failure → HTTP 403.
 - Growth referral code / attribute POST: signer is the referrer or new user
 - Growth dashboard / eligibility POST: signer must own the wallet; `at` must be fresh (15 minutes). Open GET with `?wallet=` is rejected (401).
 
