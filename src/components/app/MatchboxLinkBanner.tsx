@@ -32,8 +32,8 @@ export function MatchboxLinkBanner() {
       className="mb-4 rounded-2xl border border-forest/12 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3"
     >
       <p className="m-0 flex-1 text-sm text-forest leading-relaxed">
-        Optional: link Matchbox in Settings so we can store your Discord ID,
-        wallet address, and Mezo Discord join date.
+        Link Matchbox in Settings to store your Discord ID and Mezo Discord join
+        date. Proof submission needs Mezo Discord membership of at least 30 days.
       </p>
       <div className="flex items-center gap-2 shrink-0">
         <Link

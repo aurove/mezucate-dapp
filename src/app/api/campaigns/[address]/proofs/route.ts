@@ -8,6 +8,7 @@ import {
   insertContributionProof,
   listContributionProofs,
 } from "@/lib/storage/campaigns";
+import { assertContributorDiscordEligibleForProofs } from "@/lib/storage/matchbox-profiles";
 import {
   buildContributionProofMessage,
   verifyWalletSignature,
@@ -133,6 +134,9 @@ export async function POST(request: Request, ctx: Ctx) {
       message: body.message,
     });
 
+    // Mezo Discord ≥30d via Matchbox profile for the signing wallet.
+    await assertContributorDiscordEligibleForProofs(signer);
+
     const existing = await getContributorProofForEpoch({
       chainId,
       campaign: address,
@@ -163,9 +167,13 @@ export async function POST(request: Request, ctx: Ctx) {
       error instanceof Error ? error.message : "Failed to submit proof";
     const status = /Already submitted/i.test(message)
       ? 409
-      : /signature|Invalid/i.test(message)
-        ? 401
-        : 500;
+      : /Link Matchbox|Mezo Discord|discord:id|discord:membership|Connect the wallet linked/i.test(
+            message,
+          )
+        ? 403
+        : /signature|Invalid/i.test(message)
+          ? 401
+          : 500;
     return jsonError(message, status);
   }
 }
