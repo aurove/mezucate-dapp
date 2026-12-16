@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, X as CloseIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -22,7 +22,11 @@ import {
   type CampaignDetail,
 } from "@/lib/campaigns";
 import { getExplorerAddressUrl } from "@/lib/notifications/urls";
-import { fetchCampaignMeta } from "@/lib/storage/client";
+import {
+  fetchCampaignMeta,
+  type CampaignMetaDto,
+} from "@/lib/storage/client";
+import { getId20Markets } from "@/lib/markets/id20";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
@@ -33,6 +37,69 @@ import { ContributionPanel } from "./ContributionPanel";
 import { CreatorPanel } from "./CreatorPanel";
 import { ProofThread } from "./ProofThread";
 import { SponsorPanel } from "./SponsorPanel";
+
+function bigintOrZero(value: string | null | undefined): bigint {
+  if (value == null || value === "") return BigInt(0);
+  try {
+    return BigInt(value);
+  } catch {
+    return BigInt(0);
+  }
+}
+
+function marketForId20(id20: Address): { key: string | null; label: string } {
+  const match = getId20Markets().find(
+    (m) => m.id20.toLowerCase() === id20.toLowerCase(),
+  );
+  return match
+    ? { key: match.key, label: match.label }
+    : { key: null, label: "Id20 market" };
+}
+
+/** Paint shared funds from Postgres while chain detail is still loading. */
+function detailShellFromMeta(
+  campaignAddress: Address,
+  dto: CampaignMetaDto,
+): CampaignDetail | null {
+  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+    return null;
+  }
+  const id20 = getAddress(dto.id20);
+  const market = marketForId20(id20);
+  const registry = dto.registry ? getAddress(dto.registry) : campaignAddress;
+  return {
+    address: campaignAddress,
+    creator: getAddress(dto.creator),
+    id20,
+    gauge: getAddress(dto.gauge),
+    registry,
+    maxRecipients: dto.maxRecipients,
+    blockNumber: BigInt(dto.createBlockNumber ?? 0),
+    transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
+    totalPrincipal: bigintOrZero(dto.totalPrincipal),
+    allocatedYield: bigintOrZero(dto.allocatedYield),
+    unallocatedYield: bigintOrZero(dto.unallocatedYield),
+    accruedYield: bigintOrZero(dto.accruedYield),
+    marketLabel: market.label,
+    marketKey: dto.marketKey ?? market.key,
+    meta: dto.name
+      ? {
+          name: dto.name,
+          description: dto.description,
+          market: dto.marketKey ?? market.key ?? "",
+          createdAt: Date.now(),
+          txHash: dto.createdTxHash,
+        }
+      : null,
+    id20Symbol: dto.id20Symbol ?? "Id20",
+    id20Decimals: dto.id20Decimals ?? 18,
+    viewerShareOf: BigInt(0),
+    viewerId20Balance: BigInt(0),
+    viewerId20Allowance: BigInt(0),
+    viewerPositions: [],
+    recentAllocations: [],
+  };
+}
 
 type Props = {
   address: Address | string;
@@ -172,6 +239,11 @@ export function CampaignView({
     staleTime: 15_000,
   });
 
+  const dbShell = useMemo(() => {
+    if (!campaignAddress || !metaQuery.data?.campaign) return null;
+    return detailShellFromMeta(campaignAddress, metaQuery.data.campaign);
+  }, [campaignAddress, metaQuery.data?.campaign]);
+
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["campaign-view"] });
     void queryClient.invalidateQueries({ queryKey: ["campaign-meta"] });
@@ -194,10 +266,10 @@ export function CampaignView({
     );
   }
 
-  if (query.isLoading) {
+  if (query.isLoading && !dbShell) {
     const pendingName =
       metaQuery.data?.campaign?.name?.trim() ||
-      (campaignAddress ? shortAddress(campaignAddress) : "Campaign");
+      shortAddress(campaignAddress);
     const pendingDescription =
       metaQuery.data?.campaign?.description?.trim() || null;
     return (
@@ -219,7 +291,7 @@ export function CampaignView({
     );
   }
 
-  if (query.isError || !query.data) {
+  if ((query.isError || !query.data) && !dbShell) {
     return (
       <EmptyState
         eyebrow="Read failed"
@@ -235,7 +307,8 @@ export function CampaignView({
     );
   }
 
-  const detail = query.data;
+  const detail = query.data ?? dbShell!;
+  const chainPending = query.isLoading && Boolean(dbShell);
   const storedMeta = metaQuery.data?.campaign;
   const title = campaignDisplayName({
     address: detail.address,
@@ -336,6 +409,9 @@ export function CampaignView({
                 url={absoluteUrl(`/app/campaigns/${detail.address}`)}
                 title={title}
               />
+              {chainPending ? (
+                <span className="text-xs text-mute">Refreshing from chain…</span>
+              ) : null}
             </div>
           </div>
 

@@ -25,6 +25,7 @@ import {
 import {
   fetchCampaignMeta,
   fetchCampaignsList,
+  scheduleCampaignFundsSnapshot,
   type CampaignMetaDto,
 } from "@/lib/storage/client";
 import { getLogsChunked } from "./getLogsChunked";
@@ -136,6 +137,15 @@ async function resolveCampaignMeta(
   }
 }
 
+function bigintFromDecimalString(value: string | null | undefined): bigint {
+  if (value == null || value === "") return BigInt(0);
+  try {
+    return BigInt(value);
+  } catch {
+    return BigInt(0);
+  }
+}
+
 function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
   if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
     return null;
@@ -153,9 +163,9 @@ function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
     maxRecipients: dto.maxRecipients,
     blockNumber: BigInt(dto.createBlockNumber ?? 0),
     transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
-    totalPrincipal: BigInt(0),
-    allocatedYield: BigInt(0),
-    unallocatedYield: BigInt(0),
+    totalPrincipal: bigintFromDecimalString(dto.totalPrincipal),
+    allocatedYield: bigintFromDecimalString(dto.allocatedYield),
+    unallocatedYield: bigintFromDecimalString(dto.unallocatedYield),
     marketLabel: market.label,
     marketKey: meta?.market || market.key,
     meta,
@@ -193,6 +203,7 @@ async function attachSummaryMeta(
 export async function enrichCampaignFunds(
   publicClient: PublicClient,
   summaries: CampaignSummary[],
+  opts?: { chainId?: number; writeSnapshot?: boolean },
 ): Promise<CampaignSummary[]> {
   if (summaries.length === 0) return [];
 
@@ -217,24 +228,40 @@ export async function enrichCampaignFunds(
     allowFailure: true,
   });
 
-  return summaries.map((row, i) => {
+  const enriched = summaries.map((row, i) => {
     const base = i * 3;
     return {
       ...row,
       totalPrincipal:
         results[base]?.status === "success"
           ? (results[base].result as bigint)
-          : BigInt(0),
+          : row.totalPrincipal,
       allocatedYield:
         results[base + 1]?.status === "success"
           ? (results[base + 1].result as bigint)
-          : BigInt(0),
+          : row.allocatedYield,
       unallocatedYield:
         results[base + 2]?.status === "success"
           ? (results[base + 2].result as bigint)
-          : BigInt(0),
+          : row.unallocatedYield,
     } satisfies CampaignSummary;
   });
+
+  const writeSnapshot = opts?.writeSnapshot !== false;
+  const chainId = opts?.chainId ?? publicClient.chain?.id;
+  if (writeSnapshot && chainId != null) {
+    scheduleCampaignFundsSnapshot({
+      chainId,
+      campaigns: enriched.map((row) => ({
+        address: row.address,
+        totalPrincipal: row.totalPrincipal.toString(),
+        allocatedYield: row.allocatedYield.toString(),
+        unallocatedYield: row.unallocatedYield.toString(),
+      })),
+    });
+  }
+
+  return enriched;
 }
 
 async function enrichSummaries(
@@ -751,7 +778,7 @@ export async function fetchCampaignDetail(
     ),
   ]);
 
-  return {
+  const detail = {
     address,
     creator: getAddress(creator as Address),
     id20: id20Addr,
@@ -774,7 +801,25 @@ export async function fetchCampaignDetail(
     viewerId20Allowance,
     viewerPositions,
     recentAllocations,
-  };
+  } satisfies CampaignDetail;
+
+  scheduleCampaignFundsSnapshot({
+    chainId,
+    campaigns: [
+      {
+        address: detail.address,
+        totalPrincipal: detail.totalPrincipal.toString(),
+        allocatedYield: detail.allocatedYield.toString(),
+        unallocatedYield: detail.unallocatedYield.toString(),
+        accruedYield: detail.accruedYield.toString(),
+        registry: detail.registry,
+        id20Symbol: detail.id20Symbol,
+        id20Decimals: detail.id20Decimals,
+      },
+    ],
+  });
+
+  return detail;
 }
 
 async function resolveShareCandidatesFromIndex(

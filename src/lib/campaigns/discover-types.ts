@@ -11,4 +11,10 @@ export type DiscoverSeedCampaign = {
   marketLabel: string;
   createBlockNumber: number;
   createdTxHash: string | null;
+  /** Display-cache funds (uint decimal strings); empty when never snapshotted. */
+  totalPrincipal: string;
+  allocatedYield: string;
+  unallocatedYield: string;
+  /** True when Postgres has a funds snapshot for this campaign. */
+  fundsReady: boolean;
 };

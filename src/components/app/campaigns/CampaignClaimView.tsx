@@ -81,7 +81,17 @@ export function CampaignClaimView({
   }
 
   if (query.isLoading) {
-    return <p className="m-0 text-sm text-mute">Loading campaign claim…</p>;
+    const pendingName =
+      metaQuery.data?.campaign?.name?.trim() ||
+      shortAddress(campaignAddress);
+    return (
+      <div className="flex flex-col gap-3">
+        <h2 className="m-0 text-[22px] font-bold tracking-tight text-forest break-words">
+          {pendingName}
+        </h2>
+        <p className="m-0 text-sm text-mute">Loading claim from chain…</p>
+      </div>
+    );
   }
 
   if (query.isError || !query.data) {

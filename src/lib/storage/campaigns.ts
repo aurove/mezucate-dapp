@@ -24,7 +24,8 @@ export function requireDatabase() {
 
 /**
  * Off-chain meta joined with indexed create-event facts.
- * On-chain fields are null until the create event is linked.
+ * On-chain create fields are null until the create event is linked.
+ * Funds snapshot fields are null until the first client write-back.
  */
 export type ResolvedCampaignMeta = {
   chainId: number;
@@ -42,10 +43,42 @@ export type ResolvedCampaignMeta = {
   createBlockNumber: number | null;
   /** Alias of createTxHash for API compatibility. */
   createdTxHash: string | null;
+  /** Display-cache funds (decimal strings); null until snapshotted. */
+  totalPrincipal: string | null;
+  allocatedYield: string | null;
+  unallocatedYield: string | null;
+  accruedYield: string | null;
+  registry: string | null;
+  id20Symbol: string | null;
+  id20Decimals: number | null;
+  fundsUpdatedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   linked: boolean;
 };
+
+function mapFundsFromRow(row: CampaignRow | null | undefined): Pick<
+  ResolvedCampaignMeta,
+  | "totalPrincipal"
+  | "allocatedYield"
+  | "unallocatedYield"
+  | "accruedYield"
+  | "registry"
+  | "id20Symbol"
+  | "id20Decimals"
+  | "fundsUpdatedAt"
+> {
+  return {
+    totalPrincipal: row?.totalPrincipal ?? null,
+    allocatedYield: row?.allocatedYield ?? null,
+    unallocatedYield: row?.unallocatedYield ?? null,
+    accruedYield: row?.accruedYield ?? null,
+    registry: row?.registry ?? null,
+    id20Symbol: row?.id20Symbol ?? null,
+    id20Decimals: row?.id20Decimals ?? null,
+    fundsUpdatedAt: row?.fundsUpdatedAt ?? null,
+  };
+}
 
 function mapResolved(
   row: CampaignRow,
@@ -65,10 +98,25 @@ function mapResolved(
     maxRecipients: created?.maxRecipients ?? null,
     createBlockNumber: created?.blockNumber ?? null,
     createdTxHash: row.createTxHash,
+    ...mapFundsFromRow(row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     linked: Boolean(row.createTxHash && created),
   };
+}
+
+function emptyFundsSnapshot(): Pick<
+  ResolvedCampaignMeta,
+  | "totalPrincipal"
+  | "allocatedYield"
+  | "unallocatedYield"
+  | "accruedYield"
+  | "registry"
+  | "id20Symbol"
+  | "id20Decimals"
+  | "fundsUpdatedAt"
+> {
+  return mapFundsFromRow(null);
 }
 
 async function findCreateEvent(chainId: number, campaign: string) {
@@ -176,9 +224,10 @@ export function invalidateCampaignListCache() {
 }
 
 /**
- * List campaigns for a chain from Postgres (create-event rows ∪ optional meta).
- * Starts from `idx_campaign_created` so every indexed create appears even when
- * the subscriber stub is missing. Live funds stay on-chain.
+ * List campaigns for a chain from Postgres (create-event rows ∪ optional meta
+ * ∪ funds snapshot). Starts from `idx_campaign_created` so every indexed
+ * create appears even when the subscriber stub is missing. Clients still
+ * refresh funds on-chain and write back via `/api/campaigns/funds-snapshot`.
  *
  * Short in-process TTL cache: live latency is dominated by Vercel↔Supabase
  * (eu-north-1) RTT; warm isolates should not pay that on every Discover paint.
@@ -259,6 +308,7 @@ export async function listCampaignMetas(input: {
         maxRecipients: created.maxRecipients,
         createBlockNumber: created.blockNumber,
         createdTxHash: created.txHash,
+        ...emptyFundsSnapshot(),
         createdAt: now,
         updatedAt: now,
         linked: true,
@@ -398,6 +448,123 @@ export async function upsertCampaignMeta(input: {
       : created;
   invalidateCampaignListCache();
   return mapResolved(row, linked);
+}
+
+export const CAMPAIGN_FUNDS_SNAPSHOT_MAX_BATCH = 100;
+
+export type CampaignFundsSnapshotInput = {
+  address: string;
+  totalPrincipal: string;
+  allocatedYield: string;
+  unallocatedYield: string;
+  accruedYield?: string | null;
+  registry?: string | null;
+  id20Symbol?: string | null;
+  id20Decimals?: number | null;
+};
+
+function assertNumericString(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return trimmed;
+}
+
+/**
+ * Write display-cache funds for known campaigns (indexed create and/or meta row).
+ * Creates a linked stub when only `idx_campaign_created` exists. Rejects unknown
+ * addresses. Not payout-authoritative — clients refresh from chain after paint.
+ */
+export async function upsertCampaignFundsSnapshot(input: {
+  chainId: number;
+  campaigns: CampaignFundsSnapshotInput[];
+}): Promise<{ updated: number; skipped: string[] }> {
+  requireDatabase();
+  if (input.campaigns.length === 0) {
+    return { updated: 0, skipped: [] };
+  }
+  if (input.campaigns.length > CAMPAIGN_FUNDS_SNAPSHOT_MAX_BATCH) {
+    throw new Error(
+      `Batch exceeds ${CAMPAIGN_FUNDS_SNAPSHOT_MAX_BATCH} campaigns`,
+    );
+  }
+
+  const skipped: string[] = [];
+  let updated = 0;
+  const now = new Date();
+
+  for (const item of input.campaigns) {
+    const address = storageAddressKey(item.address);
+    const created = await findCreateEvent(input.chainId, address);
+    const existing = await getCampaignMeta(input.chainId, address);
+    if (!created && !existing) {
+      skipped.push(address);
+      continue;
+    }
+
+    if (created && !existing) {
+      await linkCampaignMetaToCreateEvent({
+        chainId: input.chainId,
+        campaign: address,
+        txHash: created.txHash,
+        logIndex: created.logIndex,
+      });
+    }
+
+    const totalPrincipal = assertNumericString(
+      item.totalPrincipal,
+      "totalPrincipal",
+    );
+    const allocatedYield = assertNumericString(
+      item.allocatedYield,
+      "allocatedYield",
+    );
+    const unallocatedYield = assertNumericString(
+      item.unallocatedYield,
+      "unallocatedYield",
+    );
+    const accruedYield =
+      item.accruedYield == null || item.accruedYield === ""
+        ? null
+        : assertNumericString(item.accruedYield, "accruedYield");
+    const registry =
+      item.registry && item.registry.trim()
+        ? storageAddressKey(item.registry)
+        : null;
+    const id20Symbol = item.id20Symbol?.trim() || null;
+    const id20Decimals =
+      item.id20Decimals == null
+        ? null
+        : Number.isInteger(item.id20Decimals) &&
+            item.id20Decimals >= 0 &&
+            item.id20Decimals <= 36
+          ? item.id20Decimals
+          : (() => {
+              throw new Error("Invalid id20Decimals");
+            })();
+
+    await db
+      .update(campaigns)
+      .set({
+        totalPrincipal,
+        allocatedYield,
+        unallocatedYield,
+        accruedYield,
+        registry,
+        id20Symbol,
+        id20Decimals,
+        fundsUpdatedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        and(eq(campaigns.chainId, input.chainId), eq(campaigns.address, address)),
+      );
+    updated += 1;
+  }
+
+  if (updated > 0) invalidateCampaignListCache();
+  return { updated, skipped };
 }
 
 export async function listContributionProofs(input: {

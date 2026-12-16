@@ -23,6 +23,13 @@ import { getAppChain } from "@/lib/web3/chains";
 import { CampaignCard } from "./CampaignCard";
 
 function seedToSummary(seed: DiscoverSeedCampaign): CampaignSummary {
+  const toBig = (v: string) => {
+    try {
+      return BigInt(v || "0");
+    } catch {
+      return BigInt(0);
+    }
+  };
   return {
     address: seed.address as CampaignSummary["address"],
     creator: seed.creator as CampaignSummary["creator"],
@@ -31,9 +38,9 @@ function seedToSummary(seed: DiscoverSeedCampaign): CampaignSummary {
     maxRecipients: seed.maxRecipients,
     blockNumber: BigInt(seed.createBlockNumber),
     transactionHash: (seed.createdTxHash as `0x${string}` | null) ?? null,
-    totalPrincipal: BigInt(0),
-    allocatedYield: BigInt(0),
-    unallocatedYield: BigInt(0),
+    totalPrincipal: toBig(seed.totalPrincipal),
+    allocatedYield: toBig(seed.allocatedYield),
+    unallocatedYield: toBig(seed.unallocatedYield),
     marketLabel: seed.marketLabel,
     marketKey: seed.marketKey,
     meta: seed.name
@@ -162,7 +169,18 @@ export function DiscoverFilters({
     }
   }, [fundsQuery.isError, fundsQuery.error]);
 
-  const fundsReady = fundsQuery.isSuccess || fundsQuery.isError;
+  // Apply Live/New as soon as we have any DB funds snapshot; otherwise wait
+  // for on-chain enrich so zero placeholders do not blank Live campaigns.
+  const hasDbFundsSnapshot =
+    initialSeed.some((s) => s.fundsReady) ||
+    (listQuery.data ?? []).some(
+      (c) =>
+        c.totalPrincipal > BigInt(0) ||
+        c.allocatedYield > BigInt(0) ||
+        c.unallocatedYield > BigInt(0),
+    );
+  const fundsReady =
+    fundsQuery.isSuccess || fundsQuery.isError || hasDbFundsSnapshot;
   const results = useMemo(
     () =>
       filterCampaigns(listQuery.data ?? [], query, chip, fundsReady),
