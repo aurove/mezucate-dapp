@@ -1,0 +1,14 @@
+/** Serializable Discover seed for RSC → client hydration (no bigints). */
+export type DiscoverSeedCampaign = {
+  address: string;
+  creator: string;
+  id20: string;
+  gauge: string;
+  maxRecipients: number;
+  name: string;
+  description: string;
+  marketKey: string | null;
+  marketLabel: string;
+  createBlockNumber: number;
+  createdTxHash: string | null;
+};

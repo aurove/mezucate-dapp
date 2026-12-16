@@ -105,14 +105,28 @@ export async function fetchCampaignsList(
   chainId: number,
   opts?: { creator?: string; limit?: number },
 ): Promise<{ configured: boolean; campaigns: CampaignMetaDto[] }> {
+  // Prefer the unfiltered public list (CDN + server TTL) and filter client-side.
+  // Signed-in creator queries were much slower in wallet evidence for #22 when
+  // they raced many pending /api/index/cursors calls and skipped CDN cache.
   const qs = new URLSearchParams({ chainId: String(chainId) });
-  if (opts?.creator) qs.set("creator", opts.creator);
   if (opts?.limit != null) qs.set("limit", String(opts.limit));
-  const res = await fetch(`/api/campaigns?${qs}`, { cache: "no-store" });
+  // Default browser cache honors the route's Cache-Control (s-maxage=15).
+  const res = await fetch(`/api/campaigns?${qs}`);
   if (!res.ok) {
     throw new Error(`Failed to list campaigns (${res.status})`);
   }
-  return res.json();
+  const json = (await res.json()) as {
+    configured: boolean;
+    campaigns: CampaignMetaDto[];
+  };
+  if (!opts?.creator) return json;
+  const creatorLc = opts.creator.toLowerCase();
+  return {
+    ...json,
+    campaigns: json.campaigns.filter(
+      (c) => c.creator?.toLowerCase() === creatorLc,
+    ),
+  };
 }
 
 export async function saveCampaignMeta(input: {

@@ -265,9 +265,19 @@ export function CampaignsList() {
             />
           ) : createdQuery.isLoading ? (
             <Panel title="Your campaigns">
-              <p className="m-0 px-5 py-8 text-sm text-mute">
-                Scanning CampaignCreated events…
-              </p>
+              <div className="min-h-[12rem] px-5 py-8" aria-busy>
+                <p className="m-0 text-sm text-mute">
+                  Scanning CampaignCreated events…
+                </p>
+                <div className="mt-4 space-y-2">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-12 rounded-xl border border-dashed border-forest/15 bg-cream/80"
+                    />
+                  ))}
+                </div>
+              </div>
             </Panel>
           ) : campaigns.length === 0 ? (
             <EmptyState
@@ -315,9 +325,19 @@ export function CampaignsList() {
             />
           ) : sponsoredQuery.isLoading ? (
             <Panel title="Sponsored campaigns">
-              <p className="m-0 px-5 py-8 text-sm text-mute">
-                Scanning PositionMinted for your mPOS NFTs…
-              </p>
+              <div className="min-h-[10rem] px-5 py-8" aria-busy>
+                <p className="m-0 text-sm text-mute">
+                  Scanning PositionMinted for your mPOS NFTs…
+                </p>
+                <div className="mt-4 space-y-2">
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="h-12 rounded-xl border border-dashed border-forest/15 bg-cream/80"
+                    />
+                  ))}
+                </div>
+              </div>
             </Panel>
           ) : sponsored.length === 0 ? (
             <EmptyState

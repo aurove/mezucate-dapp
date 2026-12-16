@@ -235,12 +235,47 @@ export async function getActiveGrowthCampaign(
   return row ? toPublic(row) : null;
 }
 
-/** Lowercase campaign address for list filters, or null when unset. */
+const growthAddressCache = new Map<
+  number,
+  { at: number; address: string | null }
+>();
+const GROWTH_ADDRESS_CACHE_TTL_MS = 30_000;
+
+/**
+ * Lowercase campaign address for list filters, or null when unset.
+ *
+ * Read-only + short TTL cache. List endpoints must not pay for
+ * `ensureGrowthCampaign`'s creator-alignment round-trips on every request.
+ */
 export async function getActiveGrowthCampaignAddress(
   chainId = getAppChain().id,
 ): Promise<string | null> {
-  const row = await ensureGrowthCampaign(chainId);
-  return row?.campaignAddress ?? null;
+  if (!isDatabaseConfigured()) return null;
+  const cached = growthAddressCache.get(chainId);
+  if (cached && Date.now() - cached.at < GROWTH_ADDRESS_CACHE_TTL_MS) {
+    return cached.address;
+  }
+
+  const [existing] = await db
+    .select({ campaignAddress: growthCampaigns.campaignAddress })
+    .from(growthCampaigns)
+    .where(
+      and(
+        eq(growthCampaigns.chainId, chainId),
+        eq(growthCampaigns.status, "active"),
+      ),
+    )
+    .limit(1);
+
+  let address: string | null = existing?.campaignAddress ?? null;
+  if (!address) {
+    const env = growthEnvConfig(chainId);
+    const fromEnv = env.campaignAddress;
+    address = fromEnv ? storageAddressKey(fromEnv) : null;
+  }
+
+  growthAddressCache.set(chainId, { at: Date.now(), address });
+  return address;
 }
 
 export async function evaluateReferrerEligibility(

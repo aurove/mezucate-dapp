@@ -55,10 +55,11 @@ lowercase text with CHECK constraints.
 
 ## Flow
 
-1. `EventIndexSync` (app shell) advances cursors in the background (list fetches
-   do **not** await tipward sync).
+1. `EventIndexSync` (app shell) advances cursors in the background at most about
+   once per minute per chain (list fetches do **not** await tipward sync).
 2. Browser `eth_getLogs` only for `cursor_block+1 → latest` (chunked ≤ 10_000).
-3. `POST /api/index/ingest` verifies submitted rows against RPC logs, stores the canonical set, and advances the cursor.
+   Sync shares one cursors fetch and one tip block per pass; warm cursors skip RPC.
+3. `POST /api/index/ingest` verifies submitted rows against RPC logs, stores the canonical set, advances the cursor, and upserts a `campaigns` subscriber stub for new creates.
 4. Discover / Your campaigns paint from `GET /api/campaigns?chainId=` (create ∪
    meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
@@ -85,7 +86,7 @@ psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
 
 | Method | Path | Role |
 |--------|------|------|
-| GET | `/api/index/cursors?chainId=` | Shared cursors + row counts |
+| GET | `/api/index/cursors?chainId=` | Shared cursors (add `counts=1` for row totals) |
 | POST | `/api/index/ingest` | Auth model #1 write path |
 | GET | `/api/index/events/[eventKey]?…` | Filtered wide rows |
 
@@ -127,6 +128,9 @@ Pattern used by `campaigns` ↔ `idx_campaign_created`:
    `campaigns` with empty name/description linked to the create-event PK when
    missing; if meta already exists, only fill a null FK. Fresh databases therefore
    get one `campaigns` row per indexed create as the frontend advances cursors.
+   `GET /api/index/cursors` is read-mostly and does **not** run the backfill loop
+   (that was a multi-second live latency bug); use
+   `ensureCampaignsSubscribedToCreateEvents` only for one-off catch-up scripts.
 
 See baseline `supabase/migrations/20260326120000_mezucate_schema.sql` and
 `src/lib/storage/campaigns.ts`.

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Suspense, type ReactNode } from "react";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { AppSidebar } from "./AppSidebar";
@@ -8,8 +9,13 @@ import { AppTopbar } from "./AppTopbar";
 import { ReferralCapture } from "./growth/ReferralCapture";
 import { EventIndexSync } from "./EventIndexSync";
 import { MatchboxLinkBanner } from "./MatchboxLinkBanner";
-import { UserDrawer } from "./UserDrawer";
 import { UserDrawerProvider } from "./UserDrawerContext";
+
+/** Client-only: keeps WalletConnect lazy-import off the SSR graph (#25 / preview build). */
+const UserDrawer = dynamic(
+  () => import("./UserDrawer").then((m) => m.UserDrawer),
+  { ssr: false },
+);
 
 function ShellFallback() {
   return (
@@ -30,13 +36,14 @@ function AppShellFrame({ children }: { children: ReactNode }) {
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_50%_40%_at_80%_0%,color-mix(in_srgb,var(--sage)_18%,transparent),transparent_70%),var(--cream)]">
           <AppTopbar />
-          <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8">
+          <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8 flex flex-col">
             <MatchboxLinkBanner />
             <Suspense fallback={null}>
               <ReferralCapture />
             </Suspense>
-            {children}
-            <footer className="mt-10 border-t border-forest/10 pt-4 text-[12px] text-mute">
+            {/* Reserve vertical space so lists/forms loading in do not shove the footer. */}
+            <div className="min-w-0 flex-1 min-h-[min(70vh,36rem)]">{children}</div>
+            <footer className="mt-10 shrink-0 border-t border-forest/10 pt-4 text-[12px] text-mute">
               <LegalLinks />
             </footer>
           </main>

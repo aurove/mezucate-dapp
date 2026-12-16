@@ -271,30 +271,39 @@ export async function listCampaignsAllocatedTo(
 
 export async function indexRowCounts(chainId: number) {
   requireIndexDatabase();
-  const [created] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxCampaignCreated)
-    .where(eq(idxCampaignCreated.chainId, chainId));
-  const [allocated] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxYieldAllocated)
-    .where(eq(idxYieldAllocated.chainId, chainId));
-  const [minted] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxPositionMinted)
-    .where(eq(idxPositionMinted.chainId, chainId));
-  const [claimed] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxYieldClaimed)
-    .where(eq(idxYieldClaimed.chainId, chainId));
-  const [gaugeClaimed] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxGaugeRewardsClaimed)
-    .where(eq(idxGaugeRewardsClaimed.chainId, chainId));
-  const [inbound] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(idxCampaignInboundTransfer)
-    .where(eq(idxCampaignInboundTransfer.chainId, chainId));
+  const [
+    [created],
+    [allocated],
+    [claimed],
+    [gaugeClaimed],
+    [inbound],
+    [minted],
+  ] = await Promise.all([
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxCampaignCreated)
+      .where(eq(idxCampaignCreated.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxYieldAllocated)
+      .where(eq(idxYieldAllocated.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxYieldClaimed)
+      .where(eq(idxYieldClaimed.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxGaugeRewardsClaimed)
+      .where(eq(idxGaugeRewardsClaimed.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxCampaignInboundTransfer)
+      .where(eq(idxCampaignInboundTransfer.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxPositionMinted)
+      .where(eq(idxPositionMinted.chainId, chainId)),
+  ]);
   return {
     campaign_created: created?.count ?? 0,
     yield_allocated: allocated?.count ?? 0,

@@ -52,6 +52,10 @@ function toCursor(row: ScanCursorRow): IndexCursor {
   };
 }
 
+function cursorMapKey(eventKey: string, sourceAddress: string): string {
+  return `${eventKey}:${storageAddressKey(sourceAddress)}`;
+}
+
 async function listIndexedCampaignSources(chainId: number): Promise<
   Array<{ address: Address; fromBlock: number }>
 > {
@@ -106,20 +110,21 @@ async function resolveAvMezomId20Source(
   return { address: getAddress(market.id20), fromBlock };
 }
 
-async function resolveSources(
+function resolveSources(
   chainId: number,
   def: IndexedEventDefinition,
-): Promise<Array<{ address: Address; fromBlock: number }>> {
+  campaignSources: Array<{ address: Address; fromBlock: number }>,
+  avmezomSource: { address: Address; fromBlock: number } | null,
+): Array<{ address: Address; fromBlock: number }> {
   if (def.sourceKind === "contract") {
     const one = resolveContractSource(chainId, def);
     return one ? [one] : [];
   }
   if (def.sourceKind === "indexed_campaigns") {
-    return listIndexedCampaignSources(chainId);
+    return campaignSources;
   }
   if (def.sourceKind === "id20_avmezom") {
-    const one = await resolveAvMezomId20Source(chainId);
-    return one ? [one] : [];
+    return avmezomSource ? [avmezomSource] : [];
   }
   return [];
 }
@@ -180,25 +185,71 @@ export async function ensureCursor(input: {
   return toCursor(again);
 }
 
+/**
+ * List all registered cursors for a chain.
+ *
+ * Warm path is read-mostly: one bulk select of existing cursors plus shared
+ * source resolution. Missing cursor rows (new campaign streams) are created
+ * only when needed — not a per-request repair of campaign meta stubs.
+ */
 export async function listCursorsForChain(chainId: number): Promise<{
   configured: true;
   cursors: IndexCursor[];
 }> {
   requireIndexDatabase();
+
+  const [existingRows, campaignSources, avmezomSource] = await Promise.all([
+    db.select().from(scanCursors).where(eq(scanCursors.chainId, chainId)),
+    listIndexedCampaignSources(chainId),
+    resolveAvMezomId20Source(chainId),
+  ]);
+
+  const existing = new Map<string, ScanCursorRow>();
+  for (const row of existingRows) {
+    existing.set(cursorMapKey(row.eventKey, row.sourceAddress), row);
+  }
+
   const cursors: IndexCursor[] = [];
+  const missing: Array<{
+    eventKey: IndexedEventKey;
+    sourceAddress: Address;
+    fromBlock: number;
+  }> = [];
 
   for (const def of INDEXED_EVENTS) {
-    const sources = await resolveSources(chainId, def);
+    const sources = resolveSources(
+      chainId,
+      def,
+      campaignSources,
+      avmezomSource,
+    );
     for (const source of sources) {
-      cursors.push(
-        await ensureCursor({
-          chainId,
+      const key = cursorMapKey(def.key, source.address);
+      const row = existing.get(key);
+      if (row) {
+        cursors.push(toCursor(row));
+      } else {
+        missing.push({
           eventKey: def.key,
           sourceAddress: source.address,
           fromBlock: source.fromBlock,
-        }),
-      );
+        });
+      }
     }
+  }
+
+  if (missing.length > 0) {
+    const created = await Promise.all(
+      missing.map((m) =>
+        ensureCursor({
+          chainId,
+          eventKey: m.eventKey,
+          sourceAddress: m.sourceAddress,
+          fromBlock: m.fromBlock,
+        }),
+      ),
+    );
+    cursors.push(...created);
   }
 
   return { configured: true, cursors };
@@ -261,7 +312,20 @@ export async function getCursorOrThrow(input: {
   const def = getIndexedEvent(input.eventKey);
   if (!def) throw new Error(`Unknown eventKey: ${input.eventKey}`);
 
-  const sources = await resolveSources(input.chainId, def);
+  const [campaignSources, avmezomSource] = await Promise.all([
+    def.sourceKind === "indexed_campaigns"
+      ? listIndexedCampaignSources(input.chainId)
+      : Promise.resolve([] as Array<{ address: Address; fromBlock: number }>),
+    def.sourceKind === "id20_avmezom"
+      ? resolveAvMezomId20Source(input.chainId)
+      : Promise.resolve(null),
+  ]);
+  const sources = resolveSources(
+    input.chainId,
+    def,
+    campaignSources,
+    avmezomSource,
+  );
   const wanted = storageAddressKey(input.sourceAddress);
   const match = sources.find((s) => storageAddressKey(s.address) === wanted);
   if (!match) {

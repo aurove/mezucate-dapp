@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 import { hasWalletConnect } from "@/lib/web3/wagmi";
+import { ensureWalletConnectConnector } from "@/lib/web3/walletConnectLazy";
 import { useUserDrawer } from "./UserDrawerContext";
 
 function connectorLabel(id: string, name: string) {
@@ -54,6 +55,24 @@ export function UserDrawer() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const [wcReady, setWcReady] = useState(!hasWalletConnect);
+
+  // Load WalletConnect only when the drawer opens (keeps Reown out of first paint).
+  useEffect(() => {
+    if (!open || !hasWalletConnect) return;
+    let cancelled = false;
+    void ensureWalletConnectConnector()
+      .then(() => {
+        if (!cancelled) setWcReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setWcReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const uniqueConnectors = useMemo(() => {
     if (!mounted) return [];
@@ -246,22 +265,29 @@ export function UserDrawer() {
                   {!mounted ? (
                     <p className="m-0 text-xs text-mute">Loading wallets…</p>
                   ) : (
-                    uniqueConnectors.map((c) => (
-                      <button
-                        key={c.uid}
-                        type="button"
-                        disabled={isConnecting}
-                        onClick={() =>
-                          connect({ connector: c, chainId: appChain.id })
-                        }
-                        className="inline-flex items-center justify-between min-h-11 px-4 rounded-full border border-forest/12 bg-cream text-sm font-semibold text-forest hover:border-forest/30 hover:bg-white disabled:opacity-60"
-                      >
-                        <span>{connectorLabel(c.id, c.name)}</span>
-                        <span className="text-mute text-xs font-medium">
-                          {isConnecting ? "…" : "Connect"}
-                        </span>
-                      </button>
-                    ))
+                    <>
+                      {uniqueConnectors.map((c) => (
+                        <button
+                          key={c.uid}
+                          type="button"
+                          disabled={isConnecting}
+                          onClick={() =>
+                            connect({ connector: c, chainId: appChain.id })
+                          }
+                          className="inline-flex items-center justify-between min-h-11 px-4 rounded-full border border-forest/12 bg-cream text-sm font-semibold text-forest hover:border-forest/30 hover:bg-white disabled:opacity-60"
+                        >
+                          <span>{connectorLabel(c.id, c.name)}</span>
+                          <span className="text-mute text-xs font-medium">
+                            {isConnecting ? "…" : "Connect"}
+                          </span>
+                        </button>
+                      ))}
+                      {hasWalletConnect && !wcReady ? (
+                        <p className="m-0 text-xs text-mute">
+                          Loading WalletConnect…
+                        </p>
+                      ) : null}
+                    </>
                   )}
                 </div>
                 {!hasWalletConnect ? (

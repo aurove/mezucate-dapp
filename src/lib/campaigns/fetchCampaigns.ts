@@ -442,10 +442,15 @@ async function fetchMintedTokenIdsFromIndex(
   chainId: number,
   campaign: Address,
   sponsor: Address,
+  opts?: { kickSync?: boolean },
 ): Promise<bigint[] | null> {
   if (typeof window === "undefined") return null;
   try {
-    kickContractEventSync(publicClient, chainId, ["position_minted"]);
+    // Tipward sync belongs to EventIndexSync. Kicking it on every detail paint
+    // doubled signed-in RPC/API traffic (#23 / #24 wallet evidence).
+    if (opts?.kickSync) {
+      kickContractEventSync(publicClient, chainId, ["position_minted"]);
+    }
     const { configured, rows } = await fetchIndexedEventRows<{
       tokenId: string;
     }>("position_minted", {
@@ -463,48 +468,12 @@ async function fetchMintedTokenIdsFromIndex(
   }
 }
 
-export async function fetchSponsorPositions(
+async function amountsForTokenIds(
   publicClient: PublicClient,
-  chainId: number,
-  campaign: Address,
-  sponsor: Address,
+  registry: Address,
+  tokenIds: bigint[],
 ): Promise<SponsorPosition[]> {
-  const registry = getContractAddress(chainId, "PositionRegistry");
-  const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
-  if (!registry || fromBlock == null) return [];
-
-  let tokenIds: bigint[] = [];
-  const fromIndex = await fetchMintedTokenIdsFromIndex(
-    publicClient,
-    chainId,
-    campaign,
-    sponsor,
-  );
-  if (fromIndex != null) {
-    tokenIds = fromIndex;
-  } else {
-    const logs = await getLogsChunked(publicClient, {
-      address: registry,
-      event: mintedEvent,
-      args: { vault: campaign, to: sponsor },
-      fromBlock: BigInt(fromBlock),
-      toBlock: "latest",
-    });
-
-    tokenIds = [
-      ...new Set(
-        logs
-          .map((log) => {
-            const args = (log as { args?: { tokenId?: bigint } }).args;
-            return args?.tokenId;
-          })
-          .filter((id): id is bigint => id != null),
-      ),
-    ];
-  }
-
   if (tokenIds.length === 0) return [];
-
   const amounts = await publicClient.multicall({
     contracts: tokenIds.map((tokenId) => ({
       address: registry,
@@ -525,11 +494,57 @@ export async function fetchSponsorPositions(
   return positions.sort((a, b) => (a.tokenId > b.tokenId ? -1 : 1));
 }
 
-export async function fetchRecentAllocations(
+export async function fetchSponsorPositions(
+  publicClient: PublicClient,
+  chainId: number,
+  campaign: Address,
+  sponsor: Address,
+  opts?: { allowRpcFallback?: boolean },
+): Promise<SponsorPosition[]> {
+  const registry = getContractAddress(chainId, "PositionRegistry");
+  const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
+  if (!registry || fromBlock == null) return [];
+
+  const allowRpcFallback = opts?.allowRpcFallback !== false;
+  let tokenIds: bigint[] = [];
+  const fromIndex = await fetchMintedTokenIdsFromIndex(
+    publicClient,
+    chainId,
+    campaign,
+    sponsor,
+    { kickSync: false },
+  );
+  if (fromIndex != null) {
+    tokenIds = fromIndex;
+  } else if (allowRpcFallback) {
+    const logs = await getLogsChunked(publicClient, {
+      address: registry,
+      event: mintedEvent,
+      args: { vault: campaign, to: sponsor },
+      fromBlock: BigInt(fromBlock),
+      toBlock: "latest",
+    });
+
+    tokenIds = [
+      ...new Set(
+        logs
+          .map((log) => {
+            const args = (log as { args?: { tokenId?: bigint } }).args;
+            return args?.tokenId;
+          })
+          .filter((id): id is bigint => id != null),
+      ),
+    ];
+  }
+
+  return amountsForTokenIds(publicClient, registry, tokenIds);
+}
+
+async function fetchRecentAllocationsFromRpc(
   publicClient: PublicClient,
   campaign: Address,
   fromBlock: bigint,
-  limit = 12,
+  limit: number,
 ): Promise<AllocationEvent[]> {
   const logs = await getLogsChunked(publicClient, {
     address: campaign,
@@ -551,6 +566,52 @@ export async function fetchRecentAllocations(
     });
   }
   return events.reverse().slice(0, limit);
+}
+
+/**
+ * Recent YieldAllocated rows for a campaign. Prefers the shared Postgres index
+ * (`/api/index/events/yield_allocated`) so detail pages do not wait on serial
+ * 10k-block eth_getLogs scans. Falls back to RPC only when the index is offline.
+ */
+export async function fetchRecentAllocations(
+  publicClient: PublicClient,
+  campaign: Address,
+  fromBlock: bigint,
+  limit = 12,
+  chainId?: number,
+): Promise<AllocationEvent[]> {
+  if (typeof window !== "undefined" && chainId != null) {
+    try {
+      kickYieldAllocatedSync(publicClient, chainId);
+      const { configured, rows } = await fetchIndexedEventRows<{
+        recipient: Address;
+        amount: string;
+        blockNumber: number;
+        txHash: `0x${string}`;
+      }>("yield_allocated", {
+        chainId,
+        campaign,
+        limit,
+      });
+      if (configured) {
+        return rows.map((row) => ({
+          recipient: getAddress(row.recipient),
+          amount: BigInt(row.amount),
+          blockNumber: BigInt(row.blockNumber),
+          transactionHash: row.txHash,
+        }));
+      }
+    } catch {
+      /* fall through to RPC */
+    }
+  }
+
+  return fetchRecentAllocationsFromRpc(
+    publicClient,
+    campaign,
+    fromBlock,
+    limit,
+  );
 }
 
 export async function fetchCampaignDetail(
@@ -644,6 +705,8 @@ export async function fetchCampaignDetail(
   let viewerPositions: SponsorPosition[] = [];
 
   if (viewer) {
+    // Index-only positions on the detail path: RPC getLogs fallback was the
+    // main signed-in delay (Sponsor button ~16s in wallet evidence for #23).
     const [share, balance, allowance, positions] = await Promise.all([
       publicClient.readContract({
         address,
@@ -663,7 +726,9 @@ export async function fetchCampaignDetail(
         functionName: "allowance",
         args: [viewer, address],
       }),
-      fetchSponsorPositions(publicClient, chainId, address, viewer),
+      fetchSponsorPositions(publicClient, chainId, address, viewer, {
+        allowRpcFallback: false,
+      }),
     ]);
     viewerShareOf = share as bigint;
     viewerId20Balance = balance as bigint;
@@ -671,13 +736,20 @@ export async function fetchCampaignDetail(
     viewerPositions = positions;
   }
 
-  const recentAllocations = await fetchRecentAllocations(
-    publicClient,
-    address,
-    BigInt(factoryFrom ?? 0),
-  );
-
   const market = marketForId20(id20Addr);
+
+  // Meta + allocations in parallel. Allocations prefer the index so the detail
+  // page is not blocked on serial factory→tip getLogs chunks.
+  const [meta, recentAllocations] = await Promise.all([
+    resolveCampaignMeta(chainId, address, market.key),
+    fetchRecentAllocations(
+      publicClient,
+      address,
+      BigInt(factoryFrom ?? 0),
+      12,
+      chainId,
+    ),
+  ]);
 
   return {
     address,
@@ -694,7 +766,7 @@ export async function fetchCampaignDetail(
     accruedYield: accruedYield as bigint,
     marketLabel: market.label,
     marketKey: market.key,
-    meta: await resolveCampaignMeta(chainId, address, market.key),
+    meta,
     id20Symbol: String(symbolResult),
     id20Decimals: Number(decimalsResult),
     viewerShareOf,

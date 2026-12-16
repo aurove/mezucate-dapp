@@ -2,7 +2,7 @@
 
 import { burner } from "burner-connector";
 import { http, createConfig, createStorage, cookieStorage } from "wagmi";
-import { injected, walletConnect } from "wagmi/connectors";
+import { injected } from "wagmi/connectors";
 import {
   getAppChain,
   mezoMainnetChain,
@@ -26,6 +26,8 @@ const vercelEnv =
   "";
 const showBurner = appEnv === "testnet" && vercelEnv !== "production";
 
+// WalletConnect is registered lazily via ensureWalletConnectConnector when the
+// connect drawer opens — keeps Reown/WC out of the initial app JS (#25).
 const connectors = [
   ...(showBurner
     ? [
@@ -41,22 +43,6 @@ const connectors = [
     shimDisconnect: true,
     unstable_shimAsyncInject: 2_000,
   }),
-  ...(walletConnectProjectId
-    ? [
-        walletConnect({
-          projectId: walletConnectProjectId,
-          showQrModal: true,
-          metadata: {
-            name: "Mezucate",
-            description: "Turn yield into attention",
-            url:
-              process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-              "https://mezucate.me",
-            icons: ["https://mezucate.me/brand/logo.png"],
-          },
-        }),
-      ]
-    : []),
 ];
 
 // Prefer the configured app chain first so connectors default there.
