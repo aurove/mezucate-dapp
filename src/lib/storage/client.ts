@@ -22,6 +22,15 @@ export type CampaignMetaDto = {
   createBlockNumber: number | null;
   createdTxHash: string | null;
   linked: boolean;
+  /** Display-cache funds (uint decimal strings); null until snapshotted. */
+  totalPrincipal: string | null;
+  allocatedYield: string | null;
+  unallocatedYield: string | null;
+  accruedYield: string | null;
+  registry: string | null;
+  id20Symbol: string | null;
+  id20Decimals: number | null;
+  fundsUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -139,6 +148,55 @@ export async function saveCampaignMeta(input: {
   marketKey?: string | null;
 }) {
   return signAndPutMeta(input);
+}
+
+export type CampaignFundsSnapshotDto = {
+  address: string;
+  totalPrincipal: string;
+  allocatedYield: string;
+  unallocatedYield: string;
+  accruedYield?: string | null;
+  registry?: string | null;
+  id20Symbol?: string | null;
+  id20Decimals?: number | null;
+};
+
+/** Fire-and-forget friendly write-back of on-chain funds into Postgres. */
+export async function postCampaignFundsSnapshot(input: {
+  chainId: number;
+  campaigns: CampaignFundsSnapshotDto[];
+}): Promise<{ ok: boolean; updated: number; skipped: string[] }> {
+  if (input.campaigns.length === 0) {
+    return { ok: true, updated: 0, skipped: [] };
+  }
+  const res = await fetch("/api/campaigns/funds-snapshot", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    updated?: number;
+    skipped?: string[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Funds snapshot failed (${res.status})`);
+  }
+  return {
+    ok: true,
+    updated: data.updated ?? 0,
+    skipped: data.skipped ?? [],
+  };
+}
+
+/** Best-effort snapshot write; never throws into the UI path. */
+export function scheduleCampaignFundsSnapshot(input: {
+  chainId: number;
+  campaigns: CampaignFundsSnapshotDto[];
+}): void {
+  if (typeof window === "undefined" || input.campaigns.length === 0) return;
+  void postCampaignFundsSnapshot(input).catch(() => {});
 }
 
 export async function fetchContributionProofs(

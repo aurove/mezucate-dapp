@@ -57,6 +57,7 @@ function serializeCampaign(
 ) {
   return {
     ...campaign,
+    fundsUpdatedAt: campaign.fundsUpdatedAt?.toISOString() ?? null,
     createdAt: campaign.createdAt.toISOString(),
     updatedAt: campaign.updatedAt.toISOString(),
   };

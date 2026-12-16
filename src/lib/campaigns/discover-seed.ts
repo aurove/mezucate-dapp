@@ -20,8 +20,8 @@ function marketForId20(id20: string): { key: string | null; label: string } {
 }
 
 /**
- * Server-side Discover list (names + descriptions) for first HTML paint.
- * Funds stay zero until the client enriches via multicall.
+ * Server-side Discover list for first HTML paint (meta + funds snapshot).
+ * Client still multicalls chain and write-backs a fresher snapshot.
  */
 export async function loadDiscoverSeed(
   chainId = getAppChain().id,
@@ -35,6 +35,7 @@ export async function loadDiscoverSeed(
       }
       const id20 = getAddress(row.id20);
       const market = marketForId20(id20);
+      const fundsReady = row.fundsUpdatedAt != null;
       return [
         {
           address: getAddress(row.address),
@@ -48,6 +49,10 @@ export async function loadDiscoverSeed(
           marketLabel: market.label,
           createBlockNumber: row.createBlockNumber ?? 0,
           createdTxHash: row.createdTxHash,
+          totalPrincipal: row.totalPrincipal ?? "0",
+          allocatedYield: row.allocatedYield ?? "0",
+          unallocatedYield: row.unallocatedYield ?? "0",
+          fundsReady,
         } satisfies DiscoverSeedCampaign,
       ];
     });

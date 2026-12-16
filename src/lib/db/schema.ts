@@ -30,6 +30,15 @@ export const campaigns = pgTable(
     marketKey: text("market_key"),
     createTxHash: text("create_tx_hash"),
     createLogIndex: integer("create_log_index"),
+    /** Display-cache funds from last on-chain refresh (not payout authority). */
+    totalPrincipal: numeric("total_principal"),
+    allocatedYield: numeric("allocated_yield"),
+    unallocatedYield: numeric("unallocated_yield"),
+    accruedYield: numeric("accrued_yield"),
+    registry: text("registry"),
+    id20Symbol: text("id20_symbol"),
+    id20Decimals: integer("id20_decimals"),
+    fundsUpdatedAt: timestamp("funds_updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .default(sql`now()`),
@@ -49,6 +58,14 @@ export const campaigns = pgTable(
         (${table.createTxHash} is null and ${table.createLogIndex} is null)
         or (${table.createTxHash} is not null and ${table.createLogIndex} is not null)
       )`,
+    ),
+    check(
+      "campaigns_registry_lowercase",
+      sql`${table.registry} is null or ${table.registry} = lower(${table.registry})`,
+    ),
+    check(
+      "campaigns_id20_decimals_range",
+      sql`${table.id20Decimals} is null or (${table.id20Decimals} >= 0 and ${table.id20Decimals} <= 36)`,
     ),
   ],
 );

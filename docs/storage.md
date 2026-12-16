@@ -11,7 +11,7 @@ Mirrors the root `aurove/dapp` Drizzle + Supabase migrations pattern.
 | Lazy DB client | `src/lib/db/index.ts` (requires `DATABASE_URL` on first query) |
 | Drizzle Kit | `drizzle.config.ts` → `supabase/migrations` |
 | SQL migrations | `supabase/migrations/*.sql` (lexicographic). Deploy runner: `scripts/migrate.mjs` → `schema_migrations` |
-| APIs | `GET /api/campaigns?chainId=` (batched list), `/api/campaigns/[address]`, `/api/campaigns/[address]/proofs` |
+| APIs | `GET /api/campaigns?chainId=` (batched list + funds snapshot), `/api/campaigns/[address]`, `POST /api/campaigns/funds-snapshot`, `/api/campaigns/[address]/proofs` |
 
 ## Vercel deploy migrations
 
@@ -25,9 +25,11 @@ Optional Matchbox link data. Primary key `wallet_address` (lowercase). Written o
 
 ### `campaigns`
 
-Primary key `(chain_id, address)`. Stores **off-chain** name/description (and optional `market_key`).
+Primary key `(chain_id, address)`. Stores **off-chain** name/description (and optional `market_key`), plus a **display-cache funds snapshot** (`total_principal`, `allocated_yield`, `unallocated_yield`, `accrued_yield`, `registry`, `id20_symbol`, `id20_decimals`, `funds_updated_at`).
 
 On-chain create facts (`creator`, `id20`, `gauge`, create tx) live in `idx_campaign_created` only. This table links via nullable FK `(create_tx_hash, create_log_index)` → `idx_campaign_created`; the link is **immutable once set** (DB trigger). Reads join meta ∪ create event. When a create event is ingested, a **stub** `campaigns` row is upserted (empty name/description, FK linked) so fresh databases list every indexed campaign before anyone edits meta.
+
+Funds snapshot is written by `POST /api/campaigns/funds-snapshot` after client on-chain enrich (Discover / lists / detail). It is **not** payout authority — chain remains truth for deposits, allocation, and claims. First paint for Discover and campaign pages uses the snapshot; multicall refresh then write-back keeps it warm.
 
 ### `contribution_proofs`
 

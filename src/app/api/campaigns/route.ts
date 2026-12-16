@@ -28,8 +28,9 @@ function parseLimit(raw: string | null): number | undefined {
 }
 
 /**
- * Batched campaign list: indexed create events ∪ off-chain meta.
- * Live principal/yield stay on-chain (client enrich).
+ * Batched campaign list: indexed create events ∪ off-chain meta ∪ funds
+ * snapshot (display cache). Client still enriches from chain and POSTs
+ * `/api/campaigns/funds-snapshot` write-back.
  *
  * Latency note (issue #22): cold responses track Vercel↔Supabase eu-north-1
  * RTT (often ~400–800 ms per query). Warm path uses a 15 s in-process list
@@ -75,6 +76,7 @@ export async function GET(request: Request) {
         chainId,
         campaigns: rows.map((campaign) => ({
           ...campaign,
+          fundsUpdatedAt: campaign.fundsUpdatedAt?.toISOString() ?? null,
           createdAt: campaign.createdAt.toISOString(),
           updatedAt: campaign.updatedAt.toISOString(),
         })),
