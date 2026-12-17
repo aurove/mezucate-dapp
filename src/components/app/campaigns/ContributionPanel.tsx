@@ -89,6 +89,35 @@ export function ContributionPanel({
     Boolean(proofUrl.trim() || proofText.trim()) &&
     !submitting;
 
+  const submitDisabledReason = useMemo(() => {
+    if (!isConnected) return null;
+    if (!proofsQuery.data?.configured) {
+      return "Storage offline — set DATABASE_URL to enable proofs.";
+    }
+    if (!walletClient || !address) {
+      return "Reconnect your wallet to sign the proof.";
+    }
+    if (!discordGate.ok) {
+      return proofDiscordGateMessage(discordGate);
+    }
+    if (!title.trim()) {
+      return "Add a title to enable submit.";
+    }
+    if (!proofUrl.trim() && !proofText.trim()) {
+      return "Add a proof URL or proof text to enable submit.";
+    }
+    return null;
+  }, [
+    address,
+    discordGate,
+    isConnected,
+    proofText,
+    proofUrl,
+    proofsQuery.data?.configured,
+    title,
+    walletClient,
+  ]);
+
   const onSubmit = async () => {
     if (!walletClient || !address) return;
     setSubmitting(true);
@@ -255,14 +284,27 @@ export function ContributionPanel({
                 Connect wallet
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={!canSubmit || !proofsQuery.data?.configured}
-                onClick={() => void onSubmit()}
-                className="self-start inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep disabled:opacity-50 disabled:pointer-events-none"
-              >
-                {submitting ? "Signing…" : "Submit proof for this week"}
-              </button>
+              <div className="flex flex-col gap-1.5 self-start">
+                <button
+                  type="button"
+                  disabled={!canSubmit || !proofsQuery.data?.configured}
+                  onClick={() => void onSubmit()}
+                  aria-describedby={
+                    submitDisabledReason ? "submit-proof-disabled-reason" : undefined
+                  }
+                  className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep disabled:opacity-50 disabled:pointer-events-none"
+                >
+                  {submitting ? "Signing…" : "Submit proof for this week"}
+                </button>
+                {submitDisabledReason ? (
+                  <p
+                    id="submit-proof-disabled-reason"
+                    className="m-0 max-w-sm text-xs font-semibold text-tan leading-snug"
+                  >
+                    {submitDisabledReason}
+                  </p>
+                ) : null}
+              </div>
             )}
           </div>
         )}
