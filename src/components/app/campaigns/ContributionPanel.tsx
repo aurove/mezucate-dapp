@@ -130,8 +130,9 @@ export function ContributionPanel({
           Mezo/Aurove RewardsBook). Current proof week{" "}
           <span className="font-mono text-forest font-semibold">{epoch}</span>
           {" · "}
-          {formatEpochWindow(epoch)}. Allocation stays creator-timed on-chain.
-          Submitting requires a Matchbox-linked{" "}
+          {formatEpochWindow(epoch)}. Creators reward last week’s submitters in
+          the following week (still creator-timed on-chain). Submitting requires
+          a Matchbox-linked{" "}
           <a
             href={links.mezo}
             target="_blank"
