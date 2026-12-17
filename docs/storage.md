@@ -43,6 +43,8 @@ Epoch matches Id20 `RewardsBook`:
 epoch = floor(unix_timestamp / 604800)   # 1 week
 ```
 
+**Reward lag:** proofs submitted in epoch N are selected for creator allocation in epoch N+1 (`allocationProofEpoch()` = `currentEpoch() - 1` in the Creator panel). On-chain `allocateRewards` itself is epoch-independent.
+
 ### Growth Campaign (`growth_campaigns`, `referral_codes`, `referrals`, `growth_activity_ranks`)
 
 Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:

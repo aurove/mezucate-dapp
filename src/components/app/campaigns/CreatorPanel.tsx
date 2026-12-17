@@ -12,7 +12,11 @@ import {
   formatId20Amount,
   type CampaignDetail,
 } from "@/lib/campaigns";
-import { currentEpoch, formatEpochWindow } from "@/lib/epochs";
+import {
+  allocationProofEpoch,
+  currentEpoch,
+  formatEpochWindow,
+} from "@/lib/epochs";
 import {
   fetchContributionProofs,
   type ContributionProofDto,
@@ -140,15 +144,25 @@ export function CreatorPanel({
   const { address } = useAccount();
   const chainId = useChainId();
   const isCreator = addressesMatch(address, detail.creator);
-  const epoch = currentEpoch();
+  const liveEpoch = currentEpoch();
+  /** Proofs from last week — rewarded in the current week. */
+  const rewardEpoch = allocationProofEpoch();
 
   const [step, setStep] = useState<Step>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [picks, setPicks] = useState<AllocationPick[]>([]);
 
   const proofsQuery = useQuery({
-    queryKey: ["campaign-proofs", chainId, detail.address, epoch, "allocate"],
-    queryFn: () => fetchContributionProofs(detail.address, chainId, epoch),
+    queryKey: [
+      "campaign-proofs",
+      chainId,
+      detail.address,
+      rewardEpoch,
+      "allocate",
+    ],
+    enabled: rewardEpoch != null,
+    queryFn: () =>
+      fetchContributionProofs(detail.address, chainId, rewardEpoch!),
     staleTime: 10_000,
   });
 
@@ -242,9 +256,10 @@ export function CreatorPanel({
   const body = (
     <div className="flex flex-col gap-4 px-5 py-4">
       <p className="m-0 text-sm text-mute leading-relaxed">
-        Allocate unallocated yield to proof submitters. Creators allocate when
-        they choose — not on a contract weekly deadline. Index 0 receives any
-        leftover after the other percentage shares.
+        Allocate unallocated yield to last week’s proof submitters (proofs from
+        week N are rewarded in week N+1). Creators allocate when they choose —
+        not on a contract weekly deadline. Index 0 receives any leftover after
+        the other percentage shares.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -308,16 +323,28 @@ export function CreatorPanel({
           </nav>
 
           <p className="m-0 font-mono text-[11px] text-mute">
-            Proof week {epoch} · {formatEpochWindow(epoch)} · max{" "}
-            {detail.maxRecipients} per allocation
+            {rewardEpoch != null ? (
+              <>
+                Rewarding proof week {rewardEpoch} ·{" "}
+                {formatEpochWindow(rewardEpoch)} (submitted last week · live
+                week {liveEpoch})
+              </>
+            ) : (
+              <>No prior proof week yet · live week {liveEpoch}</>
+            )}{" "}
+            · max {detail.maxRecipients} per allocation
           </p>
 
           {step === 1 ? (
             <div className="flex flex-col gap-3">
               <p className="m-0 text-sm text-mute">
-                Select who to reward from this week’s proof submissions.
+                Select who to reward from last week’s proof submissions.
               </p>
-              {proofsQuery.isLoading ? (
+              {rewardEpoch == null ? (
+                <p className="m-0 text-sm text-mute">
+                  Allocation opens after the first proof week completes.
+                </p>
+              ) : proofsQuery.isLoading ? (
                 <p className="m-0 text-sm text-mute">Loading submissions…</p>
               ) : !proofsQuery.data?.configured ? (
                 <p className="m-0 text-xs font-semibold text-tan">
@@ -325,7 +352,7 @@ export function CreatorPanel({
                 </p>
               ) : epochProofs.length === 0 ? (
                 <p className="m-0 text-sm text-mute">
-                  No proofs for proof week {epoch} yet.
+                  No proofs were submitted in proof week {rewardEpoch}.
                 </p>
               ) : (
                 <ul className="m-0 p-0 list-none flex flex-col gap-2 max-h-[40vh] overflow-y-auto">
