@@ -56,7 +56,7 @@ Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:
 
 Register with `pnpm deploy:growth:testnet` (also runs after `deploy:testnet:sync`). Creator whitelist = the linked campaign’s on-chain creator. Optional bootstrap from `MEZUCATE_GROWTH_CAMPAIGN` when no active row exists. APIs under `/api/growth/*`. UI: `/app/growth`, invite links `/r/[code]`. **Hidden from Discover and campaign lists.**
 
-**Activity score:** donation-haircut-weighted `YieldClaimed` on avMEZOm campaigns.
+**Activity score:** donation-haircut-weighted `YieldAllocated` on avMEZOm campaigns (unclaimed share still counts).
 `weighted = claim × Y / (Y + D)` for the claim’s RewardsBook epoch, where **Y** =
 sum of `GaugeRewardsClaimed` and **D** = classified Id20 donations (inbound
 Transfer → campaign excluding same-tx deposit or gauge harvest) in that same epoch.

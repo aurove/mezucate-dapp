@@ -1,21 +1,56 @@
-import { verifyMessage, type Address, type Hex } from "viem";
+import {
+  createPublicClient,
+  http,
+  type Address,
+  type Hex,
+} from "viem";
+import {
+  getAppChain,
+  mezoMainnetChain,
+  mezoTestnetChain,
+} from "@/lib/web3/chains";
 import { addressesEqual, normalizeAddress } from "./addresses";
 
 export type SignedWalletPayload = {
   address: string;
   signature: Hex;
   message: string;
+  /** Optional; defaults to the app chain. Used for ERC-1271 / ERC-6492 checks. */
+  chainId?: number;
 };
 
+function publicClientForChain(chainId?: number) {
+  const chain =
+    chainId === mezoTestnetChain.id
+      ? mezoTestnetChain
+      : chainId === mezoMainnetChain.id
+        ? mezoMainnetChain
+        : getAppChain();
+  return createPublicClient({
+    chain,
+    transport: http(chain.rpcUrls.default.http[0]),
+  });
+}
+
+/**
+ * Verify a wallet signature for EOAs and smart accounts (ERC-1271 / ERC-6492)
+ * via the chain client's `verifyMessage`.
+ */
 export async function verifyWalletSignature(
   payload: SignedWalletPayload,
 ): Promise<Address> {
   const address = normalizeAddress(payload.address);
-  const ok = await verifyMessage({
-    address,
-    message: payload.message,
-    signature: payload.signature,
-  });
+  const client = publicClientForChain(payload.chainId);
+  let ok = false;
+  try {
+    ok = await client.verifyMessage({
+      address,
+      message: payload.message,
+      signature: payload.signature,
+    });
+  } catch {
+    ok = false;
+  }
   if (!ok) {
     throw new Error("Invalid wallet signature");
   }

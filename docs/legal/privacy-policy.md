@@ -129,7 +129,7 @@ Depending on where you live, you may have the right to:
 - restrict or object to processing, including processing based on legitimate interests and direct marketing;
 - data portability;
 - withdraw consent at any time (for example through "Cookie settings" or by unlinking Matchbox); withdrawal does not affect earlier lawful processing;
-- not be subject to decisions based solely on automated processing that significantly affect you. Reward allocations are chosen and submitted by campaign creators. Referral eligibility for the Growth Campaign is checked automatically against a published activity-percentile rule (lifetime donation-adjusted avMEZOm claims among scored wallets), and you can ask us to review the result;
+- not be subject to decisions based solely on automated processing that significantly affect you. Reward allocations are chosen and submitted by campaign creators. Referral eligibility for the Growth Campaign is checked automatically against a published activity-percentile rule (lifetime donation-adjusted avMEZOm allocations among scored wallets), and you can ask us to review the result;
 - lodge a complaint with a regulator.
 
 **How to exercise them.** We have no email address yet, so use one of our public channels, and keep personal data out of public view:

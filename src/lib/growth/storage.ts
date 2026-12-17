@@ -530,7 +530,7 @@ export async function attributeReferral(input: {
   return inserted;
 }
 
-/** Sum donation-haircut-weighted avMEZOm YieldClaimed for a wallet in an epoch. */
+/** Sum donation-haircut-weighted avMEZOm YieldAllocated for a wallet in an epoch. */
 export async function claimedAvMezomForWallet(input: {
   chainId: number;
   wallet: string;

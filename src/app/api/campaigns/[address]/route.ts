@@ -128,6 +128,7 @@ export async function PUT(request: Request, ctx: Ctx) {
       address: body.address,
       signature: body.signature,
       message: body.message,
+      chainId,
     });
 
     const campaignAddr = normalizeAddress(address);

@@ -527,13 +527,14 @@ export async function ensureCampaignInboundTransferIndexed(input: {
   return true;
 }
 
-/** Sync all Growth scoring inputs (claims, gauge harvests, inbound transfers). */
+/** Sync all Growth scoring inputs (allocations, claims, gauge, inbound). */
 export async function ensureGrowthActivityIndexed(input: {
   publicClient: PublicClient;
   chainId: number;
 }): Promise<boolean> {
-  const a = await ensureYieldClaimedIndexed(input);
-  const b = await ensureGaugeRewardsClaimedIndexed(input);
-  const c = await ensureCampaignInboundTransferIndexed(input);
-  return a && b && c;
+  const a = await ensureYieldAllocatedIndexed(input);
+  const b = await ensureYieldClaimedIndexed(input);
+  const c = await ensureGaugeRewardsClaimedIndexed(input);
+  const d = await ensureCampaignInboundTransferIndexed(input);
+  return a && b && c && d;
 }
