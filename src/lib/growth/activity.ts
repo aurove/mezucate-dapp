@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { getAddress, type Address } from "viem";
+import { createPublicClient, getAddress, http, type Address } from "viem";
 import {
   db,
   growthActivityRanks,
@@ -9,10 +9,11 @@ import {
   idxCampaignInboundTransfer,
   idxGaugeRewardsClaimed,
   idxPositionMinted,
-  idxYieldClaimed,
+  idxYieldAllocated,
   isDatabaseConfigured,
   type GrowthActivityRankRow,
 } from "@/lib/db";
+import { currentEpoch } from "@/lib/epochs";
 import { getId20Market } from "@/lib/markets/id20";
 import { storageAddressKey } from "@/lib/storage/addresses";
 import {
@@ -32,6 +33,41 @@ function chainEnv(chainId: number): AppChainEnv {
   if (chainId === mezoTestnetChain.id) return "testnet";
   if (chainId === mezoMainnetChain.id) return "mainnet";
   throw new Error(`Unsupported chainId ${chainId}`);
+}
+
+function chainForId(chainId: number) {
+  if (chainId === mezoTestnetChain.id) return mezoTestnetChain;
+  if (chainId === mezoMainnetChain.id) return mezoMainnetChain;
+  throw new Error(`Unsupported chainId ${chainId}`);
+}
+
+/** Resolve RewardsBook epochs for allocation block numbers (table has no epoch col). */
+async function epochsForBlocks(
+  chainId: number,
+  blockNumbers: number[],
+): Promise<Map<number, number>> {
+  const unique = [...new Set(blockNumbers)].filter((n) => Number.isFinite(n));
+  const out = new Map<number, number>();
+  if (unique.length === 0) return out;
+  const chain = chainForId(chainId);
+  const client = createPublicClient({
+    chain,
+    transport: http(chain.rpcUrls.default.http[0]),
+  });
+  // Small concurrency to stay friendly to public Mezo RPC.
+  const concurrency = 8;
+  for (let i = 0; i < unique.length; i += concurrency) {
+    const slice = unique.slice(i, i + concurrency);
+    const blocks = await Promise.all(
+      slice.map((blockNumber) =>
+        client.getBlock({ blockNumber: BigInt(blockNumber) }),
+      ),
+    );
+    for (let j = 0; j < slice.length; j++) {
+      out.set(slice[j]!, currentEpoch(Number(blocks[j]!.timestamp)));
+    }
+  }
+  return out;
 }
 
 function toBigInt(value: string | number | bigint): bigint {
@@ -176,6 +212,11 @@ export function clearGrowthHaircutCache() {
   haircutCache.clear();
 }
 
+/**
+ * Donation-haircut-weighted avMEZOm activity for a wallet.
+ * Scores `YieldAllocated` (creator reward receipt), so unclaimed share still
+ * counts toward levels / reflink eligibility.
+ */
 export async function weightedClaimedForWallet(input: {
   chainId: number;
   wallet: string;
@@ -186,30 +227,36 @@ export async function weightedClaimedForWallet(input: {
   const campaigns = await avMezomCampaignAddresses(input.chainId);
   if (campaigns.length === 0) return BigInt(0);
 
-  const filters = [
-    eq(idxYieldClaimed.chainId, input.chainId),
-    eq(idxYieldClaimed.recipient, storageAddressKey(input.wallet)),
-    inArray(idxYieldClaimed.campaign, campaigns),
-  ];
-  if (input.epoch != null) {
-    filters.push(eq(idxYieldClaimed.epoch, input.epoch));
-  }
-
   const rows = await db
     .select({
-      campaign: idxYieldClaimed.campaign,
-      epoch: idxYieldClaimed.epoch,
-      amount: idxYieldClaimed.amount,
+      campaign: idxYieldAllocated.campaign,
+      blockNumber: idxYieldAllocated.blockNumber,
+      amount: idxYieldAllocated.amount,
     })
-    .from(idxYieldClaimed)
-    .where(and(...filters));
+    .from(idxYieldAllocated)
+    .where(
+      and(
+        eq(idxYieldAllocated.chainId, input.chainId),
+        eq(idxYieldAllocated.recipient, storageAddressKey(input.wallet)),
+        inArray(idxYieldAllocated.campaign, campaigns),
+      ),
+    );
+  if (rows.length === 0) return BigInt(0);
+
+  const epochs = await epochsForBlocks(
+    input.chainId,
+    rows.map((r) => r.blockNumber),
+  );
 
   let total = BigInt(0);
   for (const row of rows) {
+    const epoch = epochs.get(row.blockNumber);
+    if (epoch == null) continue;
+    if (input.epoch != null && epoch !== input.epoch) continue;
     const { y, d } = await haircutParts({
       chainId: input.chainId,
       campaign: row.campaign,
-      epoch: row.epoch,
+      epoch,
     });
     total += applyHaircut(toBigInt(row.amount), y, d);
   }
@@ -243,7 +290,7 @@ function mapRank(row: GrowthActivityRankRow): WalletRank {
 
 /**
  * Recompute lifetime weighted scores → percentiles → levels for all active
- * avMEZOm claimers with score > 0.
+ * avMEZOm allocatees with score > 0 (YieldAllocated, donation-haircut).
  */
 export async function computeLifetimeRanks(
   chainId = getAppChain().id,
@@ -261,27 +308,34 @@ export async function computeLifetimeRanks(
     return { scored: 0, computedAt: new Date().toISOString() };
   }
 
-  const claimRows = await db
+  const allocRows = await db
     .select({
-      recipient: idxYieldClaimed.recipient,
-      campaign: idxYieldClaimed.campaign,
-      epoch: idxYieldClaimed.epoch,
-      amount: idxYieldClaimed.amount,
+      recipient: idxYieldAllocated.recipient,
+      campaign: idxYieldAllocated.campaign,
+      blockNumber: idxYieldAllocated.blockNumber,
+      amount: idxYieldAllocated.amount,
     })
-    .from(idxYieldClaimed)
+    .from(idxYieldAllocated)
     .where(
       and(
-        eq(idxYieldClaimed.chainId, chainId),
-        inArray(idxYieldClaimed.campaign, campaigns),
+        eq(idxYieldAllocated.chainId, chainId),
+        inArray(idxYieldAllocated.campaign, campaigns),
       ),
     );
 
+  const epochs = await epochsForBlocks(
+    chainId,
+    allocRows.map((r) => r.blockNumber),
+  );
+
   const scores = new Map<string, bigint>();
-  for (const row of claimRows) {
+  for (const row of allocRows) {
+    const epoch = epochs.get(row.blockNumber);
+    if (epoch == null) continue;
     const { y, d } = await haircutParts({
       chainId,
       campaign: row.campaign,
-      epoch: row.epoch,
+      epoch,
     });
     const weighted = applyHaircut(toBigInt(row.amount), y, d);
     if (weighted === BigInt(0)) continue;

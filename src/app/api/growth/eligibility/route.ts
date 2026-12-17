@@ -97,6 +97,7 @@ export async function POST(request: Request) {
       address,
       signature,
       message,
+      chainId,
     });
 
     const eligibility = await evaluateReferrerEligibility(wallet, chainId);

@@ -49,8 +49,10 @@ export function encodeCampaignClaimCall(
 ): Multicall3Call3 {
   return {
     target: campaign,
-    // Skip a single failed claim without reverting the whole batch.
-    allowFailure: true,
+    // allowFailure must stay false: with true, eth_estimateGas can settle on the
+    // cheap "inner call failed" path and wallets submit with too little gas
+    // (outer Multicall3 succeeds, claim never runs, no YieldClaimed / Transfer).
+    allowFailure: false,
     callData: encodeFunctionData({
       abi: campaignAbi,
       functionName: "claim",

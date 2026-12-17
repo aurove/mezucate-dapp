@@ -132,6 +132,7 @@ export async function POST(request: Request, ctx: Ctx) {
       address: body.address,
       signature: body.signature,
       message: body.message,
+      chainId,
     });
 
     // Mezo Discord ≥30d via Matchbox profile for the signing wallet.

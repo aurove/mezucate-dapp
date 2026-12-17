@@ -225,8 +225,9 @@ export function ClaimsList() {
             <p className="m-0 text-sm text-mute max-w-xl">
               Cash-out claims Id20 in Multicall3 batches of{" "}
               {CLAIM_MULTICALL_BATCH_SIZE}, then swaps received tokens to MUSD
-              on Mezo CL ({CASH_OUT_SLIPPAGE_BPS / 100}% slippage). A failed
-              single claim is skipped without reverting that batch.
+              on Mezo CL ({CASH_OUT_SLIPPAGE_BPS / 100}% slippage). Each claim
+              in a batch must succeed or the whole batch reverts (so wallets
+              estimate enough gas for the transfers).
             </p>
             <TransactionFlowButton
               steps={cashOutSteps}

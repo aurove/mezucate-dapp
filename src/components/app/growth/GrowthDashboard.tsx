@@ -30,6 +30,65 @@ type DashboardAuth = {
 /** Refresh the signed proof a minute before server max-age. */
 const DASHBOARD_AUTH_REFRESH_MS = GROWTH_READ_SIGNATURE_MAX_AGE_MS - 60_000;
 
+const DASHBOARD_AUTH_STORAGE_PREFIX = "mz:growth-dashboard-auth:";
+
+function dashboardAuthStorageKey(
+  chainId: number,
+  address: string,
+): string {
+  return `${DASHBOARD_AUTH_STORAGE_PREFIX}${chainId}:${address.toLowerCase()}`;
+}
+
+function readStoredDashboardAuth(
+  chainId: number,
+  address: string,
+): DashboardAuth | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(
+      dashboardAuthStorageKey(chainId, address),
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DashboardAuth;
+    if (
+      !parsed?.address ||
+      !parsed.at ||
+      !parsed.message ||
+      !parsed.signature
+    ) {
+      return null;
+    }
+    if (parsed.address.toLowerCase() !== address.toLowerCase()) return null;
+    if (Date.now() - Date.parse(parsed.at) >= DASHBOARD_AUTH_REFRESH_MS) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDashboardAuth(chainId: number, auth: DashboardAuth) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      dashboardAuthStorageKey(chainId, auth.address),
+      JSON.stringify(auth),
+    );
+  } catch {
+    // Ignore quota / private-mode failures; in-memory ref still works.
+  }
+}
+
+function clearStoredDashboardAuth(chainId: number, address: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(dashboardAuthStorageKey(chainId, address));
+  } catch {
+    // ignore
+  }
+}
+
 type DashboardResponse = {
   configured: boolean;
   campaign: {
@@ -81,7 +140,7 @@ function eligibilityCopy(
       return `You are ${level} (${pct} percentile). You can share a referral link. ${earn}`;
     }
     case "no_activity":
-      return "Claim avMEZOm campaign rewards to build an activity score and unlock a referral link (Amateur+, 20th percentile).";
+      return "Receive an avMEZOm campaign allocation (creator rewards) to build an activity score and unlock a referral link (Amateur+, 20th percentile).";
     case "below_reflink_level": {
       const level = eligibility.levelName ?? "Novice";
       const pct =
@@ -118,12 +177,15 @@ export function GrowthDashboard() {
     if (!address) {
       throw new Error("Connect a wallet to load the Growth dashboard");
     }
-    const cached = dashboardAuthRef.current;
-    if (
-      cached &&
-      cached.address.toLowerCase() === address.toLowerCase() &&
-      Date.now() - Date.parse(cached.at) < DASHBOARD_AUTH_REFRESH_MS
-    ) {
+    const cached =
+      dashboardAuthRef.current &&
+      dashboardAuthRef.current.address.toLowerCase() === address.toLowerCase() &&
+      Date.now() - Date.parse(dashboardAuthRef.current.at) <
+        DASHBOARD_AUTH_REFRESH_MS
+        ? dashboardAuthRef.current
+        : readStoredDashboardAuth(chain.id, address);
+    if (cached) {
+      dashboardAuthRef.current = cached;
       return cached;
     }
     const at = new Date().toISOString();
@@ -140,6 +202,7 @@ export function GrowthDashboard() {
       signature,
     };
     dashboardAuthRef.current = auth;
+    writeStoredDashboardAuth(chain.id, auth);
     return auth;
   }, [address, chain.id, signMessageAsync]);
 
@@ -147,6 +210,7 @@ export function GrowthDashboard() {
     queryKey: ["growth-dashboard", chain.id, address],
     enabled: Boolean(address),
     staleTime: 15_000,
+    placeholderData: (previous) => previous,
     queryFn: async (): Promise<DashboardResponse> => {
       if (publicClient) {
         void ensureGrowthActivityIndexed({
@@ -171,6 +235,7 @@ export function GrowthDashboard() {
       if (!res.ok) {
         if (res.status === 401) {
           dashboardAuthRef.current = null;
+          clearStoredDashboardAuth(chain.id, auth.address);
         }
         throw new Error(json.error || "Failed to load dashboard");
       }
@@ -245,7 +310,7 @@ export function GrowthDashboard() {
       <div className="flex flex-col gap-4">
         <EmptyState
           title="Connect to join the Growth Campaign"
-          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track donation-adjusted avMEZOm claims by people you bring in."
+          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track donation-adjusted avMEZOm allocations to people you bring in."
         />
         <button
           type="button"
@@ -258,7 +323,7 @@ export function GrowthDashboard() {
     );
   }
 
-  if (dashboardQuery.isLoading) {
+  if (dashboardQuery.isLoading && !dashboardQuery.data) {
     return (
       <div className="rounded-2xl border border-dashed border-forest/15 bg-white/60 p-8 text-sm text-mute">
         Loading Growth Campaign…
@@ -314,7 +379,7 @@ export function GrowthDashboard() {
             {data.campaign.name}
           </h1>
           <p className="m-0 mt-1 text-sm text-mute">
-            Activity-based referrals · avMEZOm claims · epoch {epochLabel}
+            Activity-based referrals · avMEZOm allocations · epoch {epochLabel}
           </p>
         </div>
         <span className="inline-flex items-center self-start min-h-7 px-2.5 rounded-full text-[11px] font-bold bg-sage/30 text-forest-deep">
@@ -340,7 +405,7 @@ export function GrowthDashboard() {
         <AppStat
           label="Referral activity"
           value={activityDisplay}
-          meta="Weighted avMEZOm claims this epoch"
+          meta="Weighted avMEZOm allocations this epoch"
         />
         <AppStat
           label="Estimated share"
@@ -409,8 +474,8 @@ export function GrowthDashboard() {
       <section className="rounded-2xl border border-forest/10 bg-white p-5 sm:p-6 overflow-x-auto">
         <h2 className="m-0 mb-1 text-lg font-bold text-forest">Referral activity</h2>
         <p className="m-0 mb-4 text-sm text-mute">
-          Donation-adjusted avMEZOm claims by your referrals in the current epoch.
-          Reward-pool credit applies when you are Professional or Master.
+          Donation-adjusted avMEZOm allocations to your referrals in the current
+          epoch. Reward-pool credit applies when you are Professional or Master.
         </p>
         {(data.referrals?.length ?? 0) === 0 ? (
           <p className="m-0 text-sm text-mute">No referrals attributed yet.</p>

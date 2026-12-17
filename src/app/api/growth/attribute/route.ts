@@ -109,6 +109,7 @@ export async function POST(request: Request) {
       address,
       signature,
       message,
+      chainId,
     });
 
     const row = await attributeReferral({

@@ -111,6 +111,7 @@ export async function POST(request: Request) {
       address,
       signature,
       message,
+      chainId,
     });
 
     const epochRaw = body.epoch;
