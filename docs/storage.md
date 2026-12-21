@@ -64,8 +64,9 @@ Transfer → campaign excluding same-tx deposit or gauge harvest) in that same e
 **Levels (2go-style):** Novice → Amateur → Senior → Professional → Master by
 lifetime percentile among wallets with score &gt; 0. Env knobs:
 `MEZUCATE_GROWTH_REFLINK_PERCENTILE` (default 20), `MEZUCATE_GROWTH_REWARD_PERCENTILE`
-(default 60). Matchbox/Discord is **not** a Growth gate. Daily cron
-`/api/cron/growth-ranks` plus on-demand refresh. Creator allocates via
+(default 60). Matchbox/Discord is **not** a Growth gate. Hourly Vercel
+Schedule `growth-ranks` → `GET /api/cron/growth-ranks` (Bearer `CRON_SECRET`)
+plus on-demand refresh. Creator allocates via
 `/api/growth/allocation-preview` using **per-epoch weighted** activity of referrals
 of Professional/Master referrers only.
 

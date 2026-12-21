@@ -3,6 +3,9 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { ensureLifetimeRanks } from "@/lib/growth";
 import { getAppChain, mezoMainnetChain, mezoTestnetChain } from "@/lib/web3/chains";
 
+/** Hobby allows up to 60s; rank recompute may fetch block timestamps via RPC. */
+export const maxDuration = 60;
+
 function authorize(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
