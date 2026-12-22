@@ -5,6 +5,10 @@ import {
   campaignStatusFromFunds,
   type CampaignSummary,
 } from "@/lib/campaigns";
+import {
+  markdownToPlainText,
+  truncatePlainText,
+} from "@/lib/markdown/plain";
 import { shortAddress } from "@/lib/web3/format";
 import { StatusPill } from "./StatusPill";
 import { UnverifiedBadge } from "./UnverifiedBadge";
@@ -16,6 +20,9 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
     metaName: campaign.meta?.name,
   });
   const status = campaignStatusFromFunds(campaign.totalPrincipal);
+  const descriptionPlain = campaign.meta?.description?.trim()
+    ? truncatePlainText(markdownToPlainText(campaign.meta.description), 140)
+    : `${campaign.marketLabel} · creator ${shortAddress(campaign.creator)}`;
 
   return (
     <article className="flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-2xl border border-forest/10 bg-white p-5">
@@ -32,8 +39,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
         {title}
       </h3>
       <p className="m-0 flex-1 text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
-        {campaign.meta?.description?.trim() ||
-          `${campaign.marketLabel} · creator ${shortAddress(campaign.creator)}`}
+        {descriptionPlain}
       </p>
       <p className="m-0 font-mono text-[11px] text-mute">
         Creator {shortAddress(campaign.creator)} · not an endorsed project identity

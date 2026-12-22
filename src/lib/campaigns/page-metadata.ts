@@ -4,17 +4,15 @@ import type { Metadata } from "next";
 import { getAddress, isAddress } from "viem";
 import { isDatabaseConfigured } from "@/lib/db";
 import { getId20Markets } from "@/lib/markets/id20";
+import {
+  markdownToPlainText,
+  truncatePlainText,
+} from "@/lib/markdown/plain";
 import { absoluteUrl, siteConfig } from "@/lib/site";
 import { getCampaignMetaPreferAppChain } from "@/lib/storage/campaigns";
 import { shortAddress } from "@/lib/web3/format";
 
 export type CampaignPageKind = "detail" | "claim";
-
-function truncateDescription(text: string, max = 160): string {
-  const cleaned = text.replace(/\s+/g, " ").trim();
-  if (cleaned.length <= max) return cleaned;
-  return `${cleaned.slice(0, max - 1).trimEnd()}…`;
-}
 
 function marketLabelFor(key: string | null | undefined): string | null {
   if (!key) return null;
@@ -55,7 +53,9 @@ export function buildCampaignPageMetadata(input: {
       }.`
     : `Yield-funded community campaign ${short} on Mezucate.`;
 
-  const desc = truncateDescription(description || fallbackDesc);
+  const desc = truncatePlainText(
+    markdownToPlainText(description || fallbackDesc),
+  );
   const socialTitle = `${title} · ${siteConfig.name}`;
 
   return {

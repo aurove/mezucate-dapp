@@ -18,6 +18,7 @@ import {
 } from "@/lib/tx-flow";
 import { shortAddress } from "@/lib/web3/format";
 import { getAppChain } from "@/lib/web3/chains";
+import { MarkdownDescriptionField } from "@/components/app/ui/MarkdownDescriptionField";
 
 const MAX_RECIPIENTS_CAP = 64;
 
@@ -55,7 +56,7 @@ export function NewCampaignForm() {
 
   const [name, setName] = useState("Matsnet Builders Week");
   const [description, setDescription] = useState(
-    "Reward quality builders shipping on Mezo this week.",
+    "Reward quality builders shipping on Mezo this week.\n\n- Ship something public\n- Share a proof link\n- Earn a cut of yield",
   );
   const [maxRecipients, setMaxRecipients] = useState("8");
   const [marketKey, setMarketKey] = useState<Id20Market["key"]>(markets[0].key);
@@ -188,15 +189,10 @@ export function NewCampaignForm() {
               className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
             />
           </label>
-          <label className="flex flex-col gap-2 md:col-span-2">
-            <span className="mono-label text-tan">Description</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              className="min-h-[110px] px-3.5 py-3 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30 resize-y"
-            />
-          </label>
+          <MarkdownDescriptionField
+            value={description}
+            onChange={setDescription}
+          />
           <label className="flex flex-col gap-2">
             <span className="mono-label text-tan">Id20 / Earn market</span>
             <select

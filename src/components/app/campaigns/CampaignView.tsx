@@ -11,6 +11,7 @@ import {
 } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { AppStat } from "@/components/app/ui/AppStat";
+import { CampaignMarkdown } from "@/components/app/ui/CampaignMarkdown";
 import { EmptyState } from "@/components/app/ui/EmptyState";
 import { StatusPill } from "@/components/app/ui/StatusPill";
 import { UnverifiedBadge } from "@/components/app/ui/UnverifiedBadge";
@@ -279,9 +280,9 @@ export function CampaignView({
             {pendingName}
           </h2>
           {pendingDescription ? (
-            <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
-              {pendingDescription}
-            </p>
+            <div className="mt-2">
+              <CampaignMarkdown source={pendingDescription} />
+            </div>
           ) : null}
           <p className="m-0 mt-4 text-sm text-mute">
             Loading campaign from chain…
@@ -351,9 +352,9 @@ export function CampaignView({
             <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest break-words">
               {title}
             </h2>
-            <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute break-words [overflow-wrap:anywhere]">
-              {description}
-            </p>
+            <div className="mt-2">
+              <CampaignMarkdown source={description} />
+            </div>
             <dl className="m-0 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-mute">
               <div>
                 <dt className="inline text-tan">Campaign </dt>
