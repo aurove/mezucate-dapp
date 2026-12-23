@@ -141,6 +141,9 @@ export function ContributionPanel({
       await queryClient.invalidateQueries({
         queryKey: ["campaign-proofs", chainId, campaign],
       });
+      await queryClient.invalidateQueries({
+        queryKey: ["campaign-proof-counts", chainId],
+      });
     } catch (error) {
       notify.error(
         "Could not submit proof",

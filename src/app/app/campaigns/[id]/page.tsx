@@ -26,7 +26,7 @@ export async function generateMetadata({
 async function CampaignDetailBody({ params }: PageProps) {
   const { id } = await params;
   if (!isAddress(id)) notFound();
-  return <CampaignView address={id} backHref="/app/campaigns" />;
+  return <CampaignView address={id} />;
 }
 
 export default function CampaignDetailPage({ params }: PageProps) {

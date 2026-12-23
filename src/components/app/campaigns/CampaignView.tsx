@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, X as CloseIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -190,12 +191,29 @@ export function CampaignView({
   address: addressInput,
   backHref = "/app/campaigns",
 }: Props) {
+  const router = useRouter();
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { address: viewer } = useAccount();
   const queryClient = useQueryClient();
   const appChain = getAppChain();
   const [drawer, setDrawer] = useState<CampaignDrawerId | null>(null);
+
+  const goBack = () => {
+    if (typeof window === "undefined") {
+      router.push(backHref);
+      return;
+    }
+    // Next App Router tracks navigation depth on history.state.idx when present.
+    const idx = (window.history.state as { idx?: number } | null)?.idx;
+    const hasPrior =
+      typeof idx === "number" ? idx > 0 : window.history.length > 1;
+    if (hasPrior) {
+      router.back();
+      return;
+    }
+    router.push(backHref);
+  };
 
   const toggleDrawer = (id: CampaignDrawerId) => {
     setDrawer((prev) => (prev === id ? null : id));
@@ -249,6 +267,7 @@ export function CampaignView({
     void queryClient.invalidateQueries({ queryKey: ["campaign-view"] });
     void queryClient.invalidateQueries({ queryKey: ["campaign-meta"] });
     void queryClient.invalidateQueries({ queryKey: ["campaign-proofs"] });
+    void queryClient.invalidateQueries({ queryKey: ["campaign-proof-counts"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-created-by"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-sponsored-by"] });
     void queryClient.invalidateQueries({ queryKey: ["campaigns-discover"] });
@@ -399,13 +418,14 @@ export function CampaignView({
               </div>
             </dl>
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Link
-                href={backHref}
+              <button
+                type="button"
+                onClick={goBack}
                 className="inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/20 bg-white text-[13px] font-semibold text-forest hover:border-forest/35"
               >
                 <ArrowLeft className="size-3.5 mr-1.5" aria-hidden />
                 Back
-              </Link>
+              </button>
               <ShareButton
                 url={absoluteUrl(`/app/campaigns/${detail.address}`)}
                 title={title}

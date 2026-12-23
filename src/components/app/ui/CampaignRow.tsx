@@ -9,12 +9,23 @@ import { StatusPill } from "./StatusPill";
 import { UnverifiedBadge } from "./UnverifiedBadge";
 import { UsdAmount } from "./UsdAmount";
 
-export function CampaignRow({ campaign }: { campaign: CampaignSummary }) {
+export function CampaignRow({
+  campaign,
+  proofCount,
+}: {
+  campaign: CampaignSummary;
+  /** Total per-epoch proof submissions; omit while loading. */
+  proofCount?: number | null;
+}) {
   const title = campaignDisplayName({
     address: campaign.address,
     metaName: campaign.meta?.name,
   });
   const status = campaignStatusFromFunds(campaign.totalPrincipal);
+  const proofsLabel =
+    proofCount == null
+      ? "—"
+      : `${proofCount} proof${proofCount === 1 ? "" : "s"}`;
 
   return (
     <Link
@@ -51,7 +62,7 @@ export function CampaignRow({ campaign }: { campaign: CampaignSummary }) {
         </div>
       </div>
       <span className="min-w-0 font-mono text-xs text-mute break-words">
-        {campaign.maxRecipients} seats
+        {proofsLabel}
       </span>
     </Link>
   );

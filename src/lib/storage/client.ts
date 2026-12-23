@@ -219,6 +219,30 @@ export async function fetchContributionProofs(
   return res.json();
 }
 
+/** Total per-epoch proof submission counts keyed by lowercase campaign address. */
+export async function fetchContributionProofCounts(
+  chainId: number,
+  campaigns: string[],
+): Promise<{
+  configured: boolean;
+  counts: Record<string, number>;
+}> {
+  if (campaigns.length === 0) {
+    return { configured: true, counts: {} };
+  }
+  const qs = new URLSearchParams({
+    chainId: String(chainId),
+    campaigns: campaigns.join(","),
+  });
+  const res = await fetch(`/api/campaigns/proof-counts?${qs}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load proof counts (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function submitContributionProof(input: {
   walletClient: WalletClient;
   account: Address;

@@ -26,6 +26,7 @@ import {
   type CampaignSummary,
 } from "@/lib/campaigns";
 import { sumAmountUsd, useSpotPrices } from "@/lib/prices";
+import { fetchContributionProofCounts } from "@/lib/storage/client";
 import { getAppChain } from "@/lib/web3/chains";
 import { CreatedCampaignRow } from "./CreatedCampaignRow";
 import { SponsoredCampaignRow } from "./SponsoredCampaignRow";
@@ -104,8 +105,25 @@ export function CampaignsList() {
     staleTime: 15_000,
   });
 
+  const proofCountsQuery = useQuery({
+    queryKey: ["campaign-proof-counts", chainId, createdAddressKey],
+    enabled: Boolean(
+      address && !onWrongNetwork && createdQuery.isSuccess && createdAddressKey,
+    ),
+    queryFn: async () => {
+      const addresses = (createdQuery.data ?? []).map((c) => c.address);
+      return fetchContributionProofCounts(chainId, addresses);
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+
   const campaigns = createdQuery.data ?? [];
   const sponsored = sponsoredQuery.data ?? [];
+  const proofCounts =
+    proofCountsQuery.data?.configured === true
+      ? proofCountsQuery.data.counts
+      : null;
 
   useEffect(() => {
     setCreatedPage((page) =>
@@ -297,12 +315,17 @@ export function CampaignsList() {
                 <span>Campaign</span>
                 <span>Status</span>
                 <span>Yield / principal</span>
-                <span>Seats</span>
+                <span>Proofs</span>
               </div>
               {createdPageItems.map((campaign) => (
                 <CreatedCampaignRow
                   key={campaign.address}
                   campaign={campaign}
+                  proofCount={
+                    proofCounts
+                      ? (proofCounts[campaign.address.toLowerCase()] ?? 0)
+                      : null
+                  }
                 />
               ))}
               <TablePager

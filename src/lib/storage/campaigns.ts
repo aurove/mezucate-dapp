@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   campaigns,
   contributionProofs,
@@ -603,6 +603,47 @@ export async function listContributionProofs(input: {
     )
     .orderBy(desc(contributionProofs.epoch), desc(contributionProofs.createdAt))
     .limit(limit);
+}
+
+/**
+ * Total per-epoch proof submission counts per campaign (one row per
+ * contributor×epoch). Keys are lowercase campaign addresses.
+ */
+export async function countContributionProofsByCampaigns(input: {
+  chainId: number;
+  campaigns: string[];
+}): Promise<Record<string, number>> {
+  requireDatabase();
+  const campaigns = [
+    ...new Set(
+      input.campaigns
+        .filter(Boolean)
+        .map((c) => storageAddressKey(c)),
+    ),
+  ];
+  const counts: Record<string, number> = Object.fromEntries(
+    campaigns.map((c) => [c, 0]),
+  );
+  if (campaigns.length === 0) return counts;
+
+  const rows = await db
+    .select({
+      campaign: contributionProofs.campaign,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(contributionProofs)
+    .where(
+      and(
+        eq(contributionProofs.chainId, input.chainId),
+        inArray(contributionProofs.campaign, campaigns),
+      ),
+    )
+    .groupBy(contributionProofs.campaign);
+
+  for (const row of rows) {
+    counts[row.campaign] = Number(row.count) || 0;
+  }
+  return counts;
 }
 
 export async function getContributorProofForEpoch(input: {
