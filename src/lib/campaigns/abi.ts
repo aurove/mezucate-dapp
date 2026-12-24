@@ -7,6 +7,12 @@ export const yieldAllocatedEvent =
 export const yieldClaimedEvent =
   "event YieldClaimed(address indexed recipient, uint256 amount)" as const;
 
+export const merkleRoundPublishedEvent =
+  "event MerkleRoundPublished(uint256 indexed roundId, bytes32 root, uint256 totalAmount)" as const;
+
+export const merkleClaimedEvent =
+  "event MerkleClaimed(uint256 indexed roundId, uint256 indexed index, address indexed account, uint256 amount)" as const;
+
 export const gaugeRewardsClaimedEvent =
   "event GaugeRewardsClaimed(address indexed caller, uint256 claimed, uint256 unallocatedYield)" as const;
 
@@ -127,6 +133,65 @@ export const campaignAbi = [
     stateMutability: "nonpayable",
     inputs: [{ name: "recipient", type: "address" }],
     outputs: [{ name: "total", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "merkleRoundCount",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "publishMerkleRound",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "root", type: "bytes32" },
+      { name: "totalAmount", type: "uint256" },
+    ],
+    outputs: [{ name: "roundId", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claimMerkle",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "roundId", type: "uint256" },
+      { name: "index", type: "uint256" },
+      { name: "account", type: "address" },
+      { name: "amount", type: "uint256" },
+      { name: "proof", type: "bytes32[]" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "reclaimMerkleRemainder",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "roundId", type: "uint256" }],
+    outputs: [{ name: "remainder", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "isMerkleClaimed",
+    stateMutability: "view",
+    inputs: [
+      { name: "roundId", type: "uint256" },
+      { name: "index", type: "uint256" },
+    ],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "function",
+    name: "merkleRounds",
+    stateMutability: "view",
+    inputs: [{ name: "roundId", type: "uint256" }],
+    outputs: [
+      { name: "root", type: "bytes32" },
+      { name: "total", type: "uint256" },
+      { name: "claimed", type: "uint256" },
+      { name: "active", type: "bool" },
+    ],
   },
 ] as const;
 

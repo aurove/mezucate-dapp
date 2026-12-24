@@ -22,6 +22,7 @@ import {
   cashOutMarketSummary,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
+  encodeCampaignClaimMerkleCall,
   fetchCampaignsWithShareFor,
   multicall3Abi,
 } from "@/lib/campaigns";
@@ -88,7 +89,8 @@ export function ClaimsList() {
 
   const cashOutSteps = useMemo((): TxStep[] => {
     if (!address || rows.length === 0) return [];
-    const chunks = chunkClaimCampaigns(rows, CLAIM_MULTICALL_BATCH_SIZE);
+    const ballotRows = rows.filter((row) => row.ballotShare > BigInt(0));
+    const chunks = chunkClaimCampaigns(ballotRows, CLAIM_MULTICALL_BATCH_SIZE);
     const multiBatch = chunks.length > 1;
     const claimSteps = chunks.map((chunk, i) => {
       const calls = chunk.map((row) =>
@@ -141,13 +143,52 @@ export function ClaimsList() {
       },
     };
 
+    const merkleCalls = rows.flatMap((row) =>
+      row.merkleLeaves.map((leaf) =>
+        encodeCampaignClaimMerkleCall({
+          campaign: row.address,
+          roundId: BigInt(leaf.roundId),
+          index: BigInt(leaf.index),
+          account: address,
+          amount: BigInt(leaf.amount),
+          proof: leaf.proof,
+        }),
+      ),
+    );
+    const merkleChunks = chunkClaimCampaigns(
+      merkleCalls,
+      CLAIM_MULTICALL_BATCH_SIZE,
+    );
+    const merkleSteps = merkleChunks.map((chunk, i) =>
+      makeAddressWriteStep({
+        key: `claim-merkle-batch-${i}`,
+        label:
+          merkleChunks.length > 1
+            ? `Claim Merkle batch ${i + 1}/${merkleChunks.length}`
+            : `Claim ${chunk.length} Merkle leaf${chunk.length === 1 ? "" : "s"}`,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [chunk],
+        },
+      }),
+    );
+
     const swapSteps = buildCashOutToMusdSteps({
       rows,
       prices: pricesQuery.data,
       slippageBps: CASH_OUT_SLIPPAGE_BPS,
     });
 
-    return [beginCashOut, ...claimSteps, syncAfterClaim, ...swapSteps];
+    return [
+      beginCashOut,
+      ...claimSteps,
+      ...merkleSteps,
+      syncAfterClaim,
+      ...swapSteps,
+    ];
   }, [address, rows, pricesQuery.data]);
 
   const showCashOutPanel = rows.length > 0 || cashOutRunning;
@@ -162,7 +203,7 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Connect to cash out claimable yield"
-          body="We list every campaign where you hold a positive shareOf. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
+          body="We list every campaign where you hold a ballot share or an unclaimed Merkle leaf. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
         />
         <button
           type="button"
@@ -192,7 +233,7 @@ export function ClaimsList() {
         <AppStat
           label="Campaigns"
           value={String(rows.length)}
-          meta="With shareOf > 0"
+          meta="With claimable yield"
         />
         <AppStat
           label="Cash-out to"

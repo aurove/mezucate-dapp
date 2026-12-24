@@ -61,6 +61,31 @@ export function encodeCampaignClaimCall(
   };
 }
 
+export function encodeCampaignClaimMerkleCall(input: {
+  campaign: Address;
+  roundId: bigint;
+  index: bigint;
+  account: Address;
+  amount: bigint;
+  proof: readonly `0x${string}`[];
+}): Multicall3Call3 {
+  return {
+    target: input.campaign,
+    allowFailure: false,
+    callData: encodeFunctionData({
+      abi: campaignAbi,
+      functionName: "claimMerkle",
+      args: [
+        input.roundId,
+        input.index,
+        input.account,
+        input.amount,
+        input.proof,
+      ],
+    }),
+  };
+}
+
 export function chunkClaimCampaigns<T>(
   items: T[],
   batchSize = CLAIM_MULTICALL_BATCH_SIZE,

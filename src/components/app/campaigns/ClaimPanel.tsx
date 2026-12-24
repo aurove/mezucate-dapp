@@ -1,12 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { getAddress, isAddress } from "viem";
-import { useAccount } from "wagmi";
+import { useQuery } from "@tanstack/react-query";
+import { getAddress, isAddress, type Hex } from "viem";
+import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { Panel } from "@/components/app/ui/Panel";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
-import { campaignAbi, type CampaignDetail } from "@/lib/campaigns";
+import {
+  campaignAbi,
+  fetchUnclaimedMerkleLeaves,
+  type CampaignDetail,
+} from "@/lib/campaigns";
 import {
   TransactionFlowButton,
   makeAddressWriteStep,
@@ -25,6 +30,8 @@ export function ClaimPanel({
   onDone: () => void;
 }) {
   const { address, isConnected } = useAccount();
+  const chainId = useChainId();
+  const publicClient = usePublicClient({ chainId });
   const { openDrawer } = useUserDrawer();
   const [recipient, setRecipient] = useState("");
 
@@ -33,12 +40,33 @@ export function ClaimPanel({
       ? getAddress(recipient.trim())
       : address ?? null;
 
-  const claimSteps = useMemo((): TxStep[] => {
+  const merkleQuery = useQuery({
+    queryKey: ["merkle-proofs", chainId, detail.address, claimTo ?? "none"],
+    enabled: Boolean(claimTo && chainId && publicClient),
+    queryFn: async () => {
+      if (!claimTo || !publicClient) return [];
+      return fetchUnclaimedMerkleLeaves(
+        publicClient,
+        chainId,
+        claimTo,
+        detail.address,
+      );
+    },
+    staleTime: 5_000,
+  });
+
+  const merkleLeaves = merkleQuery.data ?? [];
+  const merkleTotal = merkleLeaves.reduce(
+    (sum, leaf) => sum + BigInt(leaf.amount),
+    BigInt(0),
+  );
+
+  const shareSteps = useMemo((): TxStep[] => {
     if (!claimTo) return [];
     return [
       makeAddressWriteStep({
         key: "claim",
-        label: "Claim yield",
+        label: "Claim ballot share",
         displayLabelBtn: true,
         abi: campaignAbi as never,
         address: detail.address,
@@ -50,6 +78,29 @@ export function ClaimPanel({
     ];
   }, [claimTo, detail.address]);
 
+  const merkleSteps = useMemo((): TxStep[] => {
+    if (!claimTo || merkleLeaves.length === 0) return [];
+    return merkleLeaves.map((leaf) =>
+      makeAddressWriteStep({
+        key: `claim-merkle-${leaf.roundId}-${leaf.index}`,
+        label: `Claim Merkle round ${leaf.roundId}`,
+        displayLabelBtn: true,
+        abi: campaignAbi as never,
+        address: detail.address,
+        variables: {
+          functionName: "claimMerkle",
+          args: [
+            BigInt(leaf.roundId),
+            BigInt(leaf.index),
+            getAddress(leaf.account),
+            BigInt(leaf.amount),
+            leaf.proof as Hex[],
+          ],
+        },
+      }),
+    );
+  }, [claimTo, detail.address, merkleLeaves]);
+
   const canClaimSelf = detail.viewerShareOf > BigInt(0);
 
   return (
@@ -57,7 +108,7 @@ export function ClaimPanel({
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Anyone can call claim for a recipient; Id20 always goes to that
-          address. Your current share:
+          address. Ballot shares and Merkle round leaves are separate.
         </p>
         <UsdAmount
           amount={detail.viewerShareOf}
@@ -86,13 +137,45 @@ export function ClaimPanel({
             Connect wallet
           </button>
         ) : (
-          <TransactionFlowButton
-            steps={claimSteps}
-            disabled={!claimTo || (claimTo === address && !canClaimSelf)}
-            onComplete={onDone}
-          >
-            {canClaimSelf ? "Claim your yield" : "Claim for recipient"}
-          </TransactionFlowButton>
+          <div className="flex flex-col gap-3">
+            <TransactionFlowButton
+              steps={shareSteps}
+              disabled={!claimTo || (claimTo === address && !canClaimSelf)}
+              onComplete={onDone}
+            >
+              {canClaimSelf ? "Claim ballot share" : "Claim ballot for recipient"}
+            </TransactionFlowButton>
+
+            {merkleQuery.isLoading ? (
+              <p className="m-0 text-xs text-mute">Checking Merkle leaves…</p>
+            ) : merkleLeaves.length > 0 ? (
+              <>
+                <p className="m-0 text-xs text-mute">
+                  {merkleLeaves.length} unclaimed Merkle leaf
+                  {merkleLeaves.length === 1 ? "" : "s"}
+                </p>
+                <UsdAmount
+                  amount={merkleTotal}
+                  decimals={detail.id20Decimals}
+                  marketKey={detail.marketKey}
+                  symbol={detail.id20Symbol}
+                  layout="inline"
+                />
+                <TransactionFlowButton
+                  steps={merkleSteps}
+                  disabled={!claimTo}
+                  onComplete={onDone}
+                >
+                  Claim Merkle reward
+                  {merkleLeaves.length === 1 ? "" : "s"}
+                </TransactionFlowButton>
+              </>
+            ) : merkleQuery.data ? (
+              <p className="m-0 text-xs text-mute">
+                No unclaimed Merkle leaf for this address on this campaign.
+              </p>
+            ) : null}
+          </div>
         )}
       </div>
     </Panel>

@@ -10,6 +10,7 @@ export {
   fetchCampaignsSponsoredBy,
   fetchCampaignSummaries,
   fetchCampaignsWithShareFor,
+  type ClaimableCampaign,
   fetchRecentAllocations,
   fetchSponsorPositions,
   type FetchCampaignSummariesOpts,
@@ -33,9 +34,15 @@ export {
 } from "./meta";
 export { campaignStatusFromFunds } from "./status";
 export {
+  campaignSupportsMerkle,
+  fetchUnclaimedMerkleLeaves,
+  type UnclaimedMerkleLeaf,
+} from "./merkleClaims";
+export {
   CLAIM_MULTICALL_BATCH_SIZE,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
+  encodeCampaignClaimMerkleCall,
   multicall3Abi,
   type Multicall3Call3,
 } from "./claimBatch";

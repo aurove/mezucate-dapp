@@ -28,6 +28,7 @@ import {
   scheduleCampaignFundsSnapshot,
   type CampaignMetaDto,
 } from "@/lib/storage/client";
+import { fetchUnclaimedMerkleLeaves } from "./merkleClaims";
 import { getLogsChunked } from "./getLogsChunked";
 import {
   readCampaignLocalMeta,
@@ -869,12 +870,26 @@ async function resolveShareCandidatesFromIndex(
   }
 }
 
-/** Campaigns where `recipient` has a positive shareOf (via YieldAllocated discovery). */
+export type ClaimableCampaign = CampaignSummary & {
+  /** Ballot `shareOf` plus unclaimed Merkle leaves. */
+  shareOf: bigint;
+  ballotShare: bigint;
+  merkleClaimable: bigint;
+  merkleLeaves: Array<{
+    roundId: string;
+    index: number;
+    account: string;
+    amount: string;
+    proof: `0x${string}`[];
+  }>;
+};
+
+/** Campaigns where `recipient` has a positive shareOf or unclaimed Merkle leaf. */
 export async function fetchCampaignsWithShareFor(
   publicClient: PublicClient,
   chainId: number,
   recipient: Address,
-): Promise<Array<CampaignSummary & { shareOf: bigint }>> {
+): Promise<ClaimableCampaign[]> {
   const fromIndex = await resolveShareCandidatesFromIndex(
     publicClient,
     chainId,
@@ -883,6 +898,34 @@ export async function fetchCampaignsWithShareFor(
   let candidates =
     fromIndex ??
     (await fetchCampaignSummaries(publicClient, chainId, { funds: false }));
+
+  const merkleLeaves = await fetchUnclaimedMerkleLeaves(
+    publicClient,
+    chainId,
+    recipient,
+  ).catch(() => []);
+
+  const byAddr = new Map(
+    candidates.map((c) => [c.address.toLowerCase(), c] as const),
+  );
+  const missing = [
+    ...new Set(
+      merkleLeaves
+        .map((leaf) => leaf.campaign.toLowerCase())
+        .filter((addr) => !byAddr.has(addr)),
+    ),
+  ];
+  if (missing.length > 0) {
+    const all =
+      (await fetchCampaignSummaries(publicClient, chainId, { funds: false })) ??
+      [];
+    for (const summary of all) {
+      if (missing.includes(summary.address.toLowerCase())) {
+        byAddr.set(summary.address.toLowerCase(), summary);
+      }
+    }
+  }
+  candidates = [...byAddr.values()];
   if (candidates.length === 0) return [];
 
   // Claims UI shows pool + share; enrich funds in parallel with shareOf.
@@ -900,13 +943,38 @@ export async function fetchCampaignsWithShareFor(
   ]);
   candidates = withFunds;
 
+  const leavesByCampaign = new Map<string, typeof merkleLeaves>();
+  for (const leaf of merkleLeaves) {
+    const key = leaf.campaign.toLowerCase();
+    const list = leavesByCampaign.get(key) ?? [];
+    list.push(leaf);
+    leavesByCampaign.set(key, list);
+  }
+
   return candidates
     .map((c, i) => {
       const share =
         shares[i]?.status === "success"
           ? (shares[i].result as bigint)
           : BigInt(0);
-      return { ...c, shareOf: share };
+      const leaves = leavesByCampaign.get(c.address.toLowerCase()) ?? [];
+      const merkleClaimable = leaves.reduce(
+        (sum, leaf) => sum + BigInt(leaf.amount),
+        BigInt(0),
+      );
+      return {
+        ...c,
+        shareOf: share + merkleClaimable,
+        ballotShare: share,
+        merkleClaimable,
+        merkleLeaves: leaves.map((leaf) => ({
+          roundId: leaf.roundId,
+          index: leaf.index,
+          account: leaf.account,
+          amount: leaf.amount,
+          proof: leaf.proof,
+        })),
+      };
     })
     .filter((c) => c.shareOf > BigInt(0));
 }
