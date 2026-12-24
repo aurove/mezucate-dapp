@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -628,3 +629,132 @@ export type IdxGaugeRewardsClaimedRow =
 export type IdxCampaignInboundTransferRow =
   typeof idxCampaignInboundTransfer.$inferSelect;
 export type GrowthActivityRankRow = typeof growthActivityRanks.$inferSelect;
+
+/** Off-chain Merkle round published via Campaign.publishMerkleRound. */
+export const allocationRounds = pgTable(
+  "allocation_rounds",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    chainId: integer("chain_id").notNull(),
+    campaign: text("campaign").notNull(),
+    roundId: numeric("round_id").notNull(),
+    epoch: integer("epoch"),
+    root: text("root").notNull(),
+    total: numeric("total").notNull(),
+    txHash: text("tx_hash"),
+    treeDump: jsonb("tree_dump"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    uniqueIndex("allocation_rounds_campaign_round_uidx").on(
+      table.chainId,
+      table.campaign,
+      table.roundId,
+    ),
+    index("allocation_rounds_campaign_idx").on(table.chainId, table.campaign),
+    check(
+      "allocation_rounds_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "allocation_rounds_epoch_nonneg",
+      sql`${table.epoch} is null or ${table.epoch} >= 0`,
+    ),
+  ],
+);
+
+export const allocationLeaves = pgTable(
+  "allocation_leaves",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => allocationRounds.id, { onDelete: "cascade" }),
+    leafIndex: integer("leaf_index").notNull(),
+    account: text("account").notNull(),
+    amount: numeric("amount").notNull(),
+    proof: jsonb("proof").notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    uniqueIndex("allocation_leaves_round_index_uidx").on(
+      table.roundId,
+      table.leafIndex,
+    ),
+    index("allocation_leaves_account_idx").on(table.account),
+    check(
+      "allocation_leaves_account_lowercase",
+      sql`${table.account} = lower(${table.account})`,
+    ),
+    check(
+      "allocation_leaves_index_nonneg",
+      sql`${table.leafIndex} >= 0`,
+    ),
+  ],
+);
+
+export const idxMerkleRoundPublished = pgTable(
+  "idx_merkle_round_published",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    campaign: text("campaign").notNull(),
+    roundId: numeric("round_id").notNull(),
+    root: text("root").notNull(),
+    totalAmount: numeric("total_amount").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_merkle_round_published_campaign_idx").on(
+      table.chainId,
+      table.campaign,
+    ),
+    check(
+      "idx_merkle_round_published_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+  ],
+);
+
+export const idxMerkleClaimed = pgTable(
+  "idx_merkle_claimed",
+  {
+    chainId: integer("chain_id").notNull(),
+    txHash: text("tx_hash").notNull(),
+    logIndex: integer("log_index").notNull(),
+    blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+    campaign: text("campaign").notNull(),
+    roundId: numeric("round_id").notNull(),
+    leafIndex: numeric("leaf_index").notNull(),
+    account: text("account").notNull(),
+    amount: numeric("amount").notNull(),
+    indexedAt: timestamp("indexed_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
+    index("idx_merkle_claimed_account_idx").on(table.chainId, table.account),
+    index("idx_merkle_claimed_campaign_idx").on(table.chainId, table.campaign),
+    check(
+      "idx_merkle_claimed_campaign_lowercase",
+      sql`${table.campaign} = lower(${table.campaign})`,
+    ),
+    check(
+      "idx_merkle_claimed_account_lowercase",
+      sql`${table.account} = lower(${table.account})`,
+    ),
+  ],
+);
+
+export type AllocationRoundRow = typeof allocationRounds.$inferSelect;
+export type AllocationLeafRow = typeof allocationLeaves.$inferSelect;

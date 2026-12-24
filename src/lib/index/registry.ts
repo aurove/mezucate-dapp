@@ -7,6 +7,8 @@ import {
   campaignCreatedEvent,
   erc20TransferEvent,
   gaugeRewardsClaimedEvent,
+  merkleClaimedEvent,
+  merkleRoundPublishedEvent,
   positionMintedEvent,
   yieldAllocatedEvent,
   yieldClaimedEvent,
@@ -79,6 +81,20 @@ export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
     sourceKind: "contract",
     contractName: "PositionRegistry",
     description: "PositionRegistry mint on Campaign.deposit",
+  },
+  {
+    key: "merkle_round_published",
+    signature: merkleRoundPublishedEvent,
+    abiEvent: parseAbiItem(merkleRoundPublishedEvent) as AbiEvent,
+    sourceKind: "indexed_campaigns",
+    description: "Campaign.publishMerkleRound → MerkleRoundPublished",
+  },
+  {
+    key: "merkle_claimed",
+    signature: merkleClaimedEvent,
+    abiEvent: parseAbiItem(merkleClaimedEvent) as AbiEvent,
+    sourceKind: "indexed_campaigns",
+    description: "Campaign.claimMerkle → MerkleClaimed",
   },
 ] as const;
 

@@ -31,6 +31,10 @@ On-chain create facts (`creator`, `id20`, `gauge`, create tx) live in `idx_campa
 
 Funds snapshot is written by `POST /api/campaigns/funds-snapshot` after client on-chain enrich (Discover / lists / detail). It is **not** payout authority — chain remains truth for deposits, allocation, and claims. First paint for Discover and campaign pages uses the snapshot; multicall refresh then write-back keeps it warm.
 
+### `allocation_rounds` / `allocation_leaves`
+
+Off-chain Merkle proof store for `Campaign.publishMerkleRound`. Unique `(chain_id, campaign, round_id)`. Leaves store `(leaf_index, account, amount, proof)`. Written by creator-signed `POST /api/campaigns/[address]/merkle-rounds` after the server re-reads the on-chain round root/total and verifies each leaf proof against that root. Claims fetch proofs via `GET /api/campaigns/[address]/merkle-proof` or `GET /api/merkle-leaves`. Payout authority remains on-chain `claimMerkle`.
+
 ### `contribution_proofs`
 
 Unique `(chain_id, campaign, contributor, epoch)`. Contributors may submit **one proof per epoch**.

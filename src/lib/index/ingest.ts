@@ -16,6 +16,8 @@ import {
   idxCampaignCreated,
   idxCampaignInboundTransfer,
   idxGaugeRewardsClaimed,
+  idxMerkleClaimed,
+  idxMerkleRoundPublished,
   idxPositionMinted,
   idxYieldAllocated,
   idxYieldClaimed,
@@ -125,6 +127,21 @@ function normalizedEventArgs(
       from: storageAddressKey(requireAddress(args.from, "args.from")),
       to: storageAddressKey(requireAddress(args.to, "args.to")),
       value: uintToNumericString(args.value, "args.value"),
+    };
+  }
+  if (eventKey === "merkle_round_published") {
+    return {
+      roundId: uintToNumericString(args.roundId, "args.roundId"),
+      root: requireHex(args.root, "args.root").toLowerCase(),
+      totalAmount: uintToNumericString(args.totalAmount, "args.totalAmount"),
+    };
+  }
+  if (eventKey === "merkle_claimed") {
+    return {
+      roundId: uintToNumericString(args.roundId, "args.roundId"),
+      index: uintToNumericString(args.index, "args.index"),
+      account: storageAddressKey(requireAddress(args.account, "args.account")),
+      amount: uintToNumericString(args.amount, "args.amount"),
     };
   }
   return {
@@ -470,6 +487,79 @@ async function upsertPositionMinted(
   return inserted;
 }
 
+async function upsertMerkleRoundPublished(
+  chainId: number,
+  sourceAddress: string,
+  rows: ReturnType<typeof normalizeIngestLogs>,
+) {
+  let inserted = 0;
+  for (const row of rows) {
+    if (row.address !== sourceAddress) {
+      throw new Error("MerkleRoundPublished log.address must match sourceAddress");
+    }
+    const roundId = uintToNumericString(row.args.roundId, "args.roundId");
+    const root = requireHex(row.args.root, "args.root").toLowerCase();
+    const totalAmount = uintToNumericString(
+      row.args.totalAmount,
+      "args.totalAmount",
+    );
+
+    const result = await db
+      .insert(idxMerkleRoundPublished)
+      .values({
+        chainId,
+        txHash: row.txHash,
+        logIndex: row.logIndex,
+        blockNumber: row.blockNumber,
+        campaign: sourceAddress,
+        roundId,
+        root,
+        totalAmount,
+      })
+      .onConflictDoNothing()
+      .returning({ txHash: idxMerkleRoundPublished.txHash });
+    if (result.length > 0) inserted += 1;
+  }
+  return inserted;
+}
+
+async function upsertMerkleClaimed(
+  chainId: number,
+  sourceAddress: string,
+  rows: ReturnType<typeof normalizeIngestLogs>,
+) {
+  let inserted = 0;
+  for (const row of rows) {
+    if (row.address !== sourceAddress) {
+      throw new Error("MerkleClaimed log.address must match sourceAddress");
+    }
+    const roundId = uintToNumericString(row.args.roundId, "args.roundId");
+    const leafIndex = uintToNumericString(row.args.index, "args.index");
+    const account = storageAddressKey(
+      requireAddress(row.args.account, "args.account"),
+    );
+    const amount = uintToNumericString(row.args.amount, "args.amount");
+
+    const result = await db
+      .insert(idxMerkleClaimed)
+      .values({
+        chainId,
+        txHash: row.txHash,
+        logIndex: row.logIndex,
+        blockNumber: row.blockNumber,
+        campaign: sourceAddress,
+        roundId,
+        leafIndex,
+        account,
+        amount,
+      })
+      .onConflictDoNothing()
+      .returning({ txHash: idxMerkleClaimed.txHash });
+    if (result.length > 0) inserted += 1;
+  }
+  return inserted;
+}
+
 async function upsertGaugeRewardsClaimed(
   chainId: number,
   sourceAddress: string,
@@ -658,6 +748,10 @@ export async function ingestEventBatch(
     );
   } else if (body.eventKey === "position_minted") {
     inserted = await upsertPositionMinted(body.chainId, sourceKey, rows);
+  } else if (body.eventKey === "merkle_round_published") {
+    inserted = await upsertMerkleRoundPublished(body.chainId, sourceKey, rows);
+  } else if (body.eventKey === "merkle_claimed") {
+    inserted = await upsertMerkleClaimed(body.chainId, sourceKey, rows);
   } else {
     throw new Error(`Ingest not implemented for ${body.eventKey}`);
   }

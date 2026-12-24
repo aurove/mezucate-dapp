@@ -4,6 +4,7 @@ import type { Address, Hex, WalletClient } from "viem";
 import {
   buildCampaignMetaMessage,
   buildContributionProofMessage,
+  buildMerkleRoundMessage,
 } from "./wallet-auth";
 
 export type CampaignMetaDto = {
@@ -296,4 +297,113 @@ export async function submitContributionProof(input: {
     throw new Error(data.error || `Failed to submit proof (${res.status})`);
   }
   return data.proof!;
+}
+
+export type MerkleProofDto = {
+  roundId: string;
+  root: string;
+  total: string;
+  index: number;
+  account: string;
+  amount: string;
+  proof: Hex[];
+  campaign?: string;
+};
+
+export async function persistMerkleRound(input: {
+  walletClient: WalletClient;
+  account: Address;
+  chainId: number;
+  campaign: Address;
+  roundId: string;
+  epoch?: number | null;
+  root: Hex;
+  total: string;
+  txHash?: Hex | null;
+  treeDump?: unknown;
+  leaves: Array<{
+    index: number;
+    account: Address;
+    amount: string;
+    proof: Hex[];
+  }>;
+}): Promise<void> {
+  const at = new Date().toISOString();
+  const message = buildMerkleRoundMessage({
+    chainId: input.chainId,
+    campaign: input.campaign,
+    roundId: input.roundId,
+    root: input.root,
+    total: input.total,
+    at,
+  });
+  const signature = (await input.walletClient.signMessage({
+    account: input.account,
+    message,
+  })) as Hex;
+
+  const res = await fetch(`/api/campaigns/${input.campaign}/merkle-rounds`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      chainId: input.chainId,
+      roundId: input.roundId,
+      epoch: input.epoch ?? null,
+      root: input.root,
+      total: input.total,
+      txHash: input.txHash ?? null,
+      treeDump: input.treeDump ?? null,
+      leaves: input.leaves,
+      at,
+      address: input.account,
+      signature,
+      message,
+    }),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || `Failed to persist Merkle round (${res.status})`);
+  }
+}
+
+export async function fetchMerkleProofs(input: {
+  campaign: string;
+  chainId: number;
+  account: Address;
+  roundId?: string;
+}): Promise<{
+  configured: boolean;
+  proof: MerkleProofDto | null;
+  proofs: MerkleProofDto[];
+}> {
+  const qs = new URLSearchParams({
+    chainId: String(input.chainId),
+    account: input.account,
+  });
+  if (input.roundId != null) qs.set("roundId", input.roundId);
+  const res = await fetch(
+    `/api/campaigns/${input.campaign}/merkle-proof?${qs}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to load Merkle proof (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function fetchMerkleLeavesForAccount(input: {
+  chainId: number;
+  account: Address;
+  campaign?: Address;
+}): Promise<{ configured: boolean; leaves: MerkleProofDto[] }> {
+  const qs = new URLSearchParams({
+    chainId: String(input.chainId),
+    account: input.account,
+  });
+  if (input.campaign) qs.set("campaign", input.campaign);
+  const res = await fetch(`/api/merkle-leaves?${qs}`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Failed to load Merkle leaves (${res.status})`);
+  }
+  return res.json();
 }

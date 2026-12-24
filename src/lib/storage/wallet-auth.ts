@@ -57,6 +57,25 @@ export async function verifyWalletSignature(
   return address;
 }
 
+export function buildMerkleRoundMessage(input: {
+  chainId: number;
+  campaign: string;
+  roundId: string;
+  root: string;
+  total: string;
+  at: string;
+}): string {
+  return [
+    "Mezucate Merkle reward round",
+    `Chain: ${input.chainId}`,
+    `Campaign: ${normalizeAddress(input.campaign)}`,
+    `Round: ${input.roundId}`,
+    `Root: ${input.root.toLowerCase()}`,
+    `Total: ${input.total}`,
+    `At: ${input.at}`,
+  ].join("\n");
+}
+
 export function buildCampaignMetaMessage(input: {
   chainId: number;
   campaign: string;
