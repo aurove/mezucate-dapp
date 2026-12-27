@@ -1,10 +1,10 @@
 # Privacy Policy
 
-**Last updated:** 14 December 2026
+**Last updated:** 27 December 2026
 
 ## 1. Who we are
 
-Mezucate (the "Service", "we", "us") is a community marketing application for the Mezo network, available at https://mezucate.me. It lets campaign creators direct yield-funded rewards to contributors.
+Mezucate (the "Service", "we", "us") is a performance-verified UGC marketplace for Web3 and fintech brands, available at https://mezucate.me. Campaign owners direct yield-funded rewards to creators who submit trackable content. Yield infrastructure currently runs on the Mezo network via Aurove.
 
 Mezucate is an independent open-source project. It is **not a registered legal entity** in any country. It is built and run by its contributors, and its source code is public at https://github.com/aurove/mezucate. Because there is no company behind the project, the maintainers of the project act as the data controller for personal data processed through the Service. We have not appointed a Data Protection Officer and have no postal address to publish.
 

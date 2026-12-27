@@ -1,110 +1,110 @@
-# Mezucate
+Turn Your Yield Into Verified Creator Content.
 
-**Turn yield into attention.**
+Launch perpetual UGC campaigns across TikTok, X, YouTube, and Reels—funded 100% by DeFi yield, without spending down your treasury.
+[Launch a Campaign]  [Explore Live Briefs]
 
-A community-powered marketing platform where Mezo dApps get people talking, contributors compete for rewards, and anyone can support the projects they believe in.
+Trusted by Forward-Thinking Web3 & Fintech Teams
 
-Put BTC or MEZO to work through Aurove's liquid Mezo Earn positions. Sponsor or donate to campaigns. Reward the people making a difference.
+Zero cash burn • Multi-platform proof tracking • Instant stablecoin payouts
 
-[Explore campaigns] [Start a campaign]
+Stop Burning Cash on Unverified Influencers
 
----
+Traditional creator marketing drains your runway upfront with zero guarantee of reach. Quest platforms flood your mentions with low-effort bots.
+Mezucate fixes both:
+1. Your principal stays untouched: Stake BTC, MEZO, or stablecoins via Aurove. Your deposit stays 100% withdrawable while generated yield funds your creator rewards.
+2. Every view is verified: Creators compete in 7-day Proof Weeks across X, TikTok, YouTube Shorts, Reels, and Substack—submitting trackable content with live performance metrics.
+3. You only reward real impact: Limited reward spots per week mean you hand-pick the creators who actually moved the needle.
 
-## Marketing powered by yield. Driven by people.
+How the Yield-to-Attention Engine Works
 
-Great projects need attention. Great communities deserve a way to be rewarded for creating it.
 
-Mezucate connects Mezo dApps with contributors through community-powered marketing campaigns. Campaigns are funded by yield generated from BTC and MEZO positions in Mezo Earn, accessed through Aurove.
+01. Fund With Yield, Not Runway
 
-Instead of spending down principal on marketing, sponsors allocate generated yield to reward quality contributions. Anyone can also donate BTC or MEZO (via Aurove Earn wrap to Id20) or MUSD (swap to Id20) into a campaign — donations raise unallocated yield and are not withdrawable.
+Brands—or community supporters—deposit assets into liquid Mezo Earn positions via Aurove (or add direct MUSD boosts). Your principal remains yours; the yield powers the campaign pool.
 
-**Your principal stays accessible. Your yield — and donations — get people talking.**
+02. Creators Ship Across Any Platform
 
----
+Vetted creators pick up your brief and publish authentic product demos, tutorials, threads, and reviews wherever your audience hangs out.
 
-## How Mezucate works
+03. Verify Impact & Release Rewards
 
-### 01 — Put your assets to work
+Each 7-day Proof Week tracks verified links, views, and engagement. Campaign owners select top performers to claim rewards in Id20, instantly cashable to MUSD.
 
-Use Aurove to access liquid locked positions in Mezo Earn with BTC or MEZO. Your principal generates yield while remaining accessible for withdrawal.
+Built for All Three Sides of Growth
 
-### 02 — Sponsor or donate
 
-Create a campaign for a Mezo dApp or support an existing one. Deposit Id20 principal (withdrawable) or donate BTC/MEZO through Earn wrap, or MUSD via swap, as Id20 into the campaign.
+For Web3 & Fintech Brands
 
-### 03 — Compete through contribution
+Perpetual marketing without treasury burn.
+• Run always-on creator campaigns funded by idle treasury yield.
+• Source authentic video walkthroughs, X breakdowns, and user reviews.
+• Pay only for verified, high-signal content—never upfront promises.
+[Start a Brand Campaign →]
 
-Discover campaigns, participate, and help projects reach more people. Quality matters: each allocation has a limited number of reward recipients.
+For Yield Sponsors & Investors
 
-### 04 — Get recognised and rewarded
+Back the projects you believe in—keep your stack.
+• Route surplus yield from your BTC or MEZO positions to supercharge a project's creator pool.
+• Help your favorite apps or portfolio companies grow without donating a single token of principal.
+• Withdraw your underlying deposit whenever you choose.
+[Sponsor a Campaign →]
 
-Creators review weekly proof threads and allocate campaign Id20 rewards when they choose. Selected participants claim Id20 — and can cash out to MUSD in the app.
+For Content Creators
 
----
+Get paid in stablecoins for content that performs.
+• No cold-pitching brands or chasing late invoices.
+• Submit high-effort videos, threads, or deep-dives across any trackable platform.
+• Compete for capped, high-value reward seats and cash out directly to MUSD.
+[Browse Open Campaigns →]
 
-## For dApp teams
+Proof Over Promises
 
-**Your next users could be your next contributors.**
+• 7-Day Cadence: Fast weekly sprints keep content fresh and tied to product launches.
+• Capped Winner Seats: Quality beats spam—creators are rewarded for real conversions and reach, not bot clicks.
+• Any Trackable Format: From 60-second TikTok demos to long-form YouTube reviews and X threads.
 
-Give your project the attention it deserves without relying solely on conventional marketing budgets.
+Ready to Turn Idle Yield Into Real Distribution?
 
-- Launch a campaign around your dApp.
-- Attract contributors who believe in your project.
-- Reward quality participation using generated yield.
-- Let your community help fund your growth.
+Keep your principal. Reward real creators. Scale your brand.
+[Launch Your First Campaign]  [Join as a Creator]
 
-[Launch a campaign]
 
----
 
-## For community sponsors
+Frequently Asked Questions
 
-**Support the projects you believe in.**
+Principal stays withdrawable. Yield funds verified creator content. Rewards cash out to MUSD.
 
-You don't have to own a dApp to help it grow. Sponsor campaigns, direct yield towards community rewards, and help promising projects get noticed.
+General & Yield Mechanics
 
-- Choose campaigns worth supporting.
-- Deposit yield-generating BTC or MEZO Id20 (keep access to principal).
-- Or donate BTC/MEZO (Earn-wrap) or MUSD (swap) as Id20 — straight into campaign yield.
-- Help build a stronger Mezo ecosystem.
+How is Mezucate different from traditional UGC platforms or Web3 quest tools?
+Traditional UGC agencies burn your cash upfront with no guarantee of reach, while Web3 quest boards flood your project with low-effort bot spam. Mezucate lets you fund continuous creator campaigns using DeFi yield—keeping your principal intact—while rewarding only verified, high-impact content across TikTok, X, YouTube, Reels, and Substack.
+Do I really keep 100% of my principal?
+Yes. When you deposit BTC, MEZO, or MUSD into a campaign via Aurove Earn, your underlying deposit stays liquid and withdrawable. Only the generated yield—plus any direct MUSD boosts you choose to add—is distributed to creators.
+Can I withdraw my principal whenever I want?
+Yes. Campaign deposits have no lock. You can withdraw your principal at any time. Yield already allocated to winning creators stays reserved until they claim.
+What happens if a campaign doesn't generate enough yield right away?
+Sponsors and brands can jumpstart any campaign pool with an instant MUSD boost alongside their yield-generating deposit, so creators have immediate rewards to compete for from Day 1.
+Is Mezucate only for Mezo projects?
+No. Any Web3 or fintech brand can launch a brief for content on TikTok, X, YouTube, Reels, Substack, or another trackable platform. Campaign yield currently runs through Mezo Earn via Aurove.
 
-[Support a campaign]
+For Web3 & Fintech Brands
 
----
+What types of content can we request from creators?
+Anything you can track and verify. Brands use Mezucate for 60-second TikTok and Reels product walkthroughs, YouTube tutorials, X deep-dive threads, Substack reviews, and referral-tracked signups.
+How do we ensure we only pay for quality content?
+Campaigns run in 7-day Proof Weeks with a capped number of winner seats. At the end of the week, your team reviews verified submission links and live engagement metrics, then allocates rewards strictly to the creators who moved the needle.
 
-## For contributors
+For Yield Sponsors & Community Backers
 
-**Don't just join the conversation. Make it count.**
+Why would I sponsor a campaign for a project I don't own?
+If you hold a project's token, use their app, or invested in their round, their growth benefits you. Mezucate lets you route surplus yield from your idle assets to fund their creator marketing—without donating or selling a single token of your principal.
 
-Mezucate gives you a chance to turn meaningful participation into rewards.
+For Creators & Contributors
 
-- Discover campaigns from Mezo dApps.
-- Contribute ideas, content, and engagement.
-- Stand out through the quality of your work.
-- Claim Id20 rewards and optionally cash out to MUSD.
+How do I get paid, and in what currency?
+When a brand selects your submission as a winning proof, you can claim your reward in Id20 and cash out directly to liquid MUSD stablecoins inside the app.
+How do I submit work to a campaign?
+Open a live brief, connect a wallet, and submit a public proof—usually a link plus a short note—during the current 7-day Proof Week. Campaign owners review those submissions before allocating rewards.
+Why are winner seats limited per Proof Week?
+Capped seats protect serious creators from competing against thousands of low-effort bot accounts. Fewer seats mean higher payouts for creators who put real effort into storytelling, video production, and distribution.
 
-Each allocation has limited reward spots. Bring your best.
-
-[Explore campaigns]
-
----
-
-## Weekly proof threads. Real contributions. Limited reward spots.
-
-Mezucate rewards quality over quantity.
-
-Contributors submit weekly proofs off-chain. Campaign creators review contributions and allocate campaign Id20 when they choose, up to their ballot's recipient limit. Claims always pay Id20; cash out to MUSD is a separate step in the app.
-
-It's not about who makes the most noise. It's about who makes the most meaningful contribution.
-
----
-
-## Keep your principal. Grow the ecosystem.
-
-Anyone can help fund the next great Mezo project. Anyone can contribute to its growth.
-
-Put yield to work, support the community, and help good projects get noticed.
-
-**Discover. Contribute. Get rewarded.**
-
-[Explore campaigns] [Get started]

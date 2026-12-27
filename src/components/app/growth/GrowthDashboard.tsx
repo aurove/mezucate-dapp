@@ -310,7 +310,7 @@ export function GrowthDashboard() {
       <div className="flex flex-col gap-4">
         <EmptyState
           title="Connect to join the Growth Campaign"
-          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track donation-adjusted avMEZOm allocations to people you bring in."
+          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track yield allocations to people you bring into Mezucate."
         />
         <button
           type="button"
@@ -518,7 +518,7 @@ export function GrowthDashboard() {
 
       <p className="m-0 text-xs text-mute">
         Special campaign {shortAddress(data.campaign.campaignAddress)} · market{" "}
-        {data.campaign.marketKey} · hidden from Discover and campaign lists
+        {data.campaign.marketKey} · hidden from Explore and campaign lists
       </p>
     </div>
   );

@@ -129,8 +129,8 @@ export function CampaignClaimView({
           {title}
         </h2>
         <p className="m-0 mt-2 text-sm text-mute">
-          Claim allocated {detail.id20Symbol} for yourself or another recipient
-          on {shortAddress(detail.address)}. Your share:
+          Claim allocated {detail.id20Symbol} creator rewards for yourself or
+          another recipient on {shortAddress(detail.address)}. Your share:
         </p>
         <div className="mt-2">
           <UsdAmount

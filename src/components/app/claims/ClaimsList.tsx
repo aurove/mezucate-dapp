@@ -203,7 +203,7 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Connect to cash out claimable yield"
-          body="We list every campaign where you hold a ballot share or an unclaimed Merkle leaf. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
+          body="We list every campaign where you earned a creator reward. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
         />
         <button
           type="button"
@@ -256,9 +256,9 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Nothing to cash out"
-          body="When a creator allocates yield to your address, claim Id20 here, then optionally cash out to MUSD."
+          body="When a brand rewards your verified content, claim Id20 here, then cash out to MUSD."
           actionHref="/app/discover"
-          actionLabel="Discover campaigns"
+          actionLabel="Explore live briefs"
         />
       ) : (
         <>

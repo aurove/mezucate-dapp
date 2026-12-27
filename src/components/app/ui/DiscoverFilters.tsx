@@ -212,7 +212,7 @@ export function DiscoverFilters({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, address, or creator"
+          placeholder="Search briefs, address, or brand"
           className="flex-1 min-w-[180px] min-h-11 px-4 rounded-full border border-forest/12 bg-white text-sm text-forest placeholder:text-mute outline-none focus:border-forest/30"
         />
         {DISCOVER_FILTERS.map((label) => {
@@ -251,7 +251,7 @@ export function DiscoverFilters({
         </section>
       ) : listQuery.isError ? (
         <EmptyState
-          eyebrow="Discover"
+          eyebrow="Explore"
           title="Could not load campaigns"
           body={
             listQuery.error
@@ -261,11 +261,11 @@ export function DiscoverFilters({
         />
       ) : results.length === 0 ? (
         <EmptyState
-          eyebrow="Discover"
-          title="No campaigns match"
-          body="Try another filter, or deploy a campaign to get started."
+          eyebrow="Explore"
+          title="No briefs match"
+          body="Try another filter, or launch a UGC campaign to get started."
           actionHref="/app/campaigns/new"
-          actionLabel="New campaign"
+          actionLabel="Launch a campaign"
         />
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[28rem]">
@@ -277,8 +277,8 @@ export function DiscoverFilters({
 
       {listQuery.data && listQuery.data.length > 0 ? (
         <p className="m-0 font-mono text-[11px] text-mute">
-          Showing {results.length} of {listQuery.data.length} · pools{" "}
-          {formatUsd(poolsUsd)} principal
+          Showing {results.length} of {listQuery.data.length} ·{" "}
+          {formatUsd(poolsUsd)} sponsored principal
           {fundsQuery.isFetching ? " · updating balances…" : ""}
         </p>
       ) : null}

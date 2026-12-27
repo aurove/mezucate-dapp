@@ -1,6 +1,6 @@
 # MUSD as a medium of exchange
 
-Mezucate uses **MUSD** (Mezo’s Bitcoin-backed stablecoin) as a practical funding and exit asset in the dApp. On-chain campaign claims always pay the campaign’s **Id20** (avBTCm or avMEZOm). MUSD enters and leaves through Mezo concentrated-liquidity (CL) swaps in the app.
+Mezucate uses **MUSD** (Mezo’s Bitcoin-backed stablecoin) as a practical funding and exit asset for creator rewards. On-chain campaign claims always pay the campaign’s **Id20** (avBTCm or avMEZOm). MUSD enters and leaves through Mezo concentrated-liquidity (CL) swaps in the app.
 
 This satisfies the [Mezo Ignition](https://www.supernormal.foundation/initiative/mezo-ignition-program) criterion to integrate MUSD as a medium of exchange (alongside Mezo testnet deployment). Parent hub: [`../../docs/ignition/README.md`](../../docs/ignition/README.md).
 
@@ -11,7 +11,7 @@ This satisfies the [Mezo Ignition](https://www.supernormal.foundation/initiative
 | Sponsor deposit / withdraw | Campaign Id20 (mPOS principal) |
 | Donate surplus | Id20 (direct), or BTC/MEZO via Aurove Earn wrap → Id20, or **MUSD → Id20** (CL swap into campaign) |
 | Creator allocate / claim | Campaign Id20 to `recipient` |
-| Contributor cash-out | **Id20 → MUSD** (CL swap in Claims UI) |
+| Creator cash-out | **Id20 → MUSD** (CL swap in Claims UI) |
 
 Do not describe MUSD as the on-chain claim asset.
 

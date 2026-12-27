@@ -384,8 +384,8 @@ export function CreatorPanel({
     <div className="flex flex-col gap-4 px-5 py-4">
       <p className="m-0 text-sm text-mute leading-relaxed">
         {merkleCapable
-          ? "Publish a Merkle reward round for last week’s proof submitters (proofs from week N are rewarded in week N+1). Seats are capped off-chain when building the tree. Index 0 receives leftover after the other percentage shares."
-          : "Allocate unallocated yield to last week’s proof submitters (proofs from week N are rewarded in week N+1). Creators allocate when they choose — not on a contract weekly deadline. Index 0 receives any leftover after the other percentage shares."}
+          ? "Publish a Merkle reward round for last week’s verified creators (proofs from week N are rewarded in week N+1). Winner seats are capped when building the tree. Index 0 receives leftover after the other percentage shares."
+          : "Reward last week’s verified creators from unallocated yield (proofs from week N are rewarded in week N+1). Brands allocate when they choose. Index 0 receives any leftover after the other percentage shares."}
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -541,7 +541,7 @@ export function CreatorPanel({
           {step === 1 ? (
             <div className="flex flex-col gap-3">
               <p className="m-0 text-sm text-mute">
-                Select who to reward from last week’s proof submissions.
+                Select verified creators to reward from last week’s content proofs.
               </p>
               {rewardEpoch == null ? (
                 <p className="m-0 text-sm text-mute">
@@ -834,5 +834,5 @@ export function CreatorPanel({
   );
 
   if (embedded) return body;
-  return <Panel title="Creator">{body}</Panel>;
+  return <Panel title="Brand">{body}</Panel>;
 }

@@ -17,7 +17,7 @@ function buttonClassName(
   className: string,
 ) {
   return [
-    "inline-flex items-center justify-center min-h-11 px-5 rounded-full border text-[13px] font-semibold transition-colors",
+    "inline-flex items-center justify-center min-h-11 px-5 rounded-full border text-[13px] font-semibold whitespace-nowrap transition-colors",
     styles[variant],
     block ? "w-full" : "",
     className,

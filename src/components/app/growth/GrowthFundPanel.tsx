@@ -60,7 +60,7 @@ export function GrowthFundPanel({ campaignAddress }: GrowthFundPanelProps) {
         </h2>
         <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
           Sponsor with withdrawable avMEZOm principal (mPOS), or donate
-          avMEZOm as unsolicited yield for referral rewards.
+          avMEZOm as extra yield for referral rewards. Principal stays yours.
         </p>
         {detail ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">

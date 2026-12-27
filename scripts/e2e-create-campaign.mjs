@@ -66,7 +66,7 @@ try {
   });
 
   const primaryBtn = page.getByRole("button", {
-    name: /Connect wallet|Deploy campaign|Switch to/i,
+    name: /Connect wallet|Launch campaign|Switch to/i,
   });
   await primaryBtn.waitFor({ timeout: 30_000 });
 
@@ -81,7 +81,7 @@ try {
     console.log("→ connect Burner wallet");
     await burnerBtn.click();
     await page
-      .getByRole("button", { name: /^Deploy campaign$/i })
+      .getByRole("button", { name: /^Launch campaign$/i })
       .waitFor({ timeout: 30_000 });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
@@ -92,7 +92,7 @@ try {
     await switchBtn.waitFor({ timeout: 10_000 });
     await switchBtn.click();
     await page
-      .getByRole("button", { name: /^Deploy campaign$/i })
+      .getByRole("button", { name: /^Launch campaign$/i })
       .waitFor({ timeout: 30_000 });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
@@ -118,9 +118,9 @@ try {
     await page.keyboard.press("Escape");
   }
 
-  const deploy = page.getByRole("button", { name: /^Deploy campaign$/i });
+  const deploy = page.getByRole("button", { name: /^Launch campaign$/i });
   await deploy.waitFor({ timeout: 30_000 });
-  console.log("→ clicking Deploy campaign");
+  console.log("→ clicking Launch campaign");
   await deploy.click();
 
   // Toast lifecycle: pending then success

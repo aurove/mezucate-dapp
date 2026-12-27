@@ -48,10 +48,10 @@ export function buildCampaignPageMetadata(input: {
       : (name ?? `Campaign ${short}`);
 
   const fallbackDesc = name
-    ? `${name} — yield-funded community campaign on Mezucate${
+    ? `${name} — yield-funded UGC campaign on Mezucate${
         marketLabel ? ` (${marketLabel})` : ""
       }.`
-    : `Yield-funded community campaign ${short} on Mezucate.`;
+    : `Yield-funded UGC campaign ${short} on Mezucate.`;
 
   const desc = truncatePlainText(
     markdownToPlainText(description || fallbackDesc),

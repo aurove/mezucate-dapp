@@ -173,8 +173,8 @@ export function GrowthCreatorPanel({
           Creator tools
         </h2>
         <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-          You are the on-chain creator of this Growth Campaign. Pull gauge
-          avMEZOm into the vault, then allocate the precomputed referral ballot.
+          You own this Growth Campaign. Pull gauge avMEZOm into the vault, then
+          allocate the precomputed referral ballot.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <AppStat

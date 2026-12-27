@@ -1,6 +1,6 @@
 # Mezucate dapp
 
-Next.js app for Mezucate — yield-funded community marketing on Mezo.
+Next.js app for Mezucate — a multi-platform, performance-verified UGC marketplace for Web3 and fintech brands, powered by zero-burn DeFi yield.
 
 Nested under [`aurove/mezucate`](https://github.com/aurove/mezucate) as the `dapp` submodule (same pattern as `contracts` → `mezucate-contracts`).
 
@@ -42,7 +42,7 @@ Import helpers via `@/contracts` (e.g. `getContractAddress(chainId, "CampaignFac
 
 ## MUSD integration
 
-Campaign claims pay **Id20**. The dApp uses **MUSD** as a practical medium of exchange for:
+Campaign claims pay **Id20**. The app uses **MUSD** as a practical medium of exchange for:
 
 1. **Cash-out** — claimed Id20 → MUSD on Mezo CL (`/app/claims`)
 2. **Donate / deposit** — MUSD → campaign Id20 (surplus or mPOS)

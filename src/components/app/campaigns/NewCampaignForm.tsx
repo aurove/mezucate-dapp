@@ -54,9 +54,9 @@ export function NewCampaignForm() {
   const appChain = getAppChain();
   const markets = useMemo(() => getId20Markets(), []);
 
-  const [name, setName] = useState("Matsnet Builders Week");
+  const [name, setName] = useState("Product demo week");
   const [description, setDescription] = useState(
-    "Reward quality builders shipping on Mezo this week.\n\n- Ship something public\n- Share a proof link\n- Earn a cut of yield",
+    "Reward verified creator content that moves the needle this week.\n\n- Publish a demo, tutorial, thread, or review\n- Share a trackable proof link\n- Compete for capped winner seats",
   );
   const [maxRecipients, setMaxRecipients] = useState("8");
   const [marketKey, setMarketKey] = useState<Id20Market["key"]>(markets[0].key);
@@ -77,7 +77,7 @@ export function NewCampaignForm() {
     () => [
       makeContractWriteStep({
         key: "create-campaign",
-        label: "Deploy campaign",
+        label: "Launch campaign",
         displayLabelBtn: true,
         contractName: "CampaignFactory",
         variables: {
@@ -101,7 +101,7 @@ export function NewCampaignForm() {
       if (campaign) {
         setCreatedAddress(campaign);
         const explorer = getExplorerAddressUrl(chainId, campaign);
-        notify.success("Campaign deployed", shortAddress(campaign));
+        notify.success("Campaign launched", shortAddress(campaign));
         notify.push({
           type: "success",
           title: "Campaign ready",
@@ -159,12 +159,12 @@ export function NewCampaignForm() {
     <div className="flex min-h-[min(70vh,40rem)] flex-col gap-5">
       <section className="rounded-2xl border border-forest/10 bg-white p-6">
         <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest">
-          Launch a campaign
+          Launch a UGC campaign
         </h2>
         <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute">
-          Create a Campaign clone for a Mezo dApp. Fund it with yield from
-          Aurove liquid locked Earn positions. Set a recipient cap (1–
-          {MAX_RECIPIENTS_CAP}).
+          Open a perpetual creator brief for your brand or project. Fund rewards
+          with yield from Aurove liquid Earn positions—principal stays
+          withdrawable. Set a winner-seat cap (1–{MAX_RECIPIENTS_CAP}).
         </p>
       </section>
 
@@ -180,7 +180,7 @@ export function NewCampaignForm() {
           </label>
           <label className="flex flex-col gap-2">
             <span className="mono-label text-tan">
-              Max recipients (per allocation)
+              Max winner seats (per allocation)
             </span>
             <input
               inputMode="numeric"
@@ -210,20 +210,20 @@ export function NewCampaignForm() {
             </select>
           </label>
           <label className="flex flex-col gap-2">
-            <span className="mono-label text-tan">Creator wallet</span>
+            <span className="mono-label text-tan">Brand wallet</span>
             <input
               readOnly
               disabled
-              value={address ? address : "Connect wallet to set creator"}
+              value={address ? address : "Connect wallet to set brand owner"}
               className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream/70 font-mono text-xs text-mute"
             />
           </label>
         </div>
 
         <p className="m-0 mt-5 rounded-xl bg-sage/20 px-3.5 py-3 text-sm text-forest-deep">
-          You remain the creator (only you can{" "}
+          You remain the campaign owner (only you can{" "}
           <span className="font-mono">allocateRewards</span>). Sponsors can
-          deposit principal later. Deploy uses{" "}
+          deposit principal later. Launch uses{" "}
           <span className="font-mono">CampaignFactory.create</span>
           {factoryAddress ? (
             <>
@@ -250,14 +250,14 @@ export function NewCampaignForm() {
 
         {!maxRecipientsValid ? (
           <p className="m-0 mt-3 text-xs font-semibold text-sage-deep">
-            Max recipients must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
-            (limits one allocateRewards ballot, not a weekly on-chain cap).
+            Max winner seats must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
+            (limits one reward allocation, not a weekly on-chain cap).
           </p>
         ) : null}
 
         {createdAddress ? (
           <p className="m-0 mt-3 text-sm font-semibold text-forest">
-            Deployed · {shortAddress(createdAddress)}
+            Launched · {shortAddress(createdAddress)}
           </p>
         ) : null}
 
@@ -267,7 +267,7 @@ export function NewCampaignForm() {
             disabled={!formValid}
             onComplete={onComplete}
           >
-            Deploy campaign
+            Launch campaign
           </TransactionFlowButton>
           <Link
             href="/app/campaigns"

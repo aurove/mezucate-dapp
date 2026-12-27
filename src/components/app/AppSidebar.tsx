@@ -110,7 +110,7 @@ export function AppSidebar({ className = "" }: AppSidebarProps) {
       >
         {!collapsed ? (
           <>
-            <p className="px-2 text-xs text-mute m-0">Yield → attention</p>
+            <p className="px-2 text-xs text-mute m-0">Yield → verified UGC</p>
             <Link
               href="/"
               className="px-2 inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline underline-offset-2"

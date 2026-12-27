@@ -104,11 +104,12 @@ export function ClaimPanel({
   const canClaimSelf = detail.viewerShareOf > BigInt(0);
 
   return (
-    <Panel title="Contributor / claim">
+    <Panel title="Creator claim">
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
-          Anyone can call claim for a recipient; Id20 always goes to that
-          address. Ballot shares and Merkle round leaves are separate.
+          Claim Id20 rewards for verified content. Anyone can submit the claim;
+          tokens always go to the recipient. Cash out to MUSD from Cash out.
+          Ballot shares and Merkle round leaves are separate.
         </p>
         <UsdAmount
           amount={detail.viewerShareOf}

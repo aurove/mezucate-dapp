@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { NewCampaignForm } from "@/components/app/campaigns/NewCampaignForm";
 
 export const metadata: Metadata = {
-  title: "New campaign",
+  title: "Launch a campaign",
 };
 
 export default function NewCampaignPage() {

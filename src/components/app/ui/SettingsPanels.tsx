@@ -59,7 +59,7 @@ export function SettingsPanels() {
         <section className="rounded-2xl border border-forest/10 bg-white p-6">
           <h2 className="m-0 mb-1 text-lg font-bold text-forest">Wallet</h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-            Connect a wallet to create campaigns, sponsor, allocate, and claim.
+            Connect a wallet to launch campaigns, sponsor yield, reward creators, and claim.
             You can optionally link{" "}
             <ExternalLink href={links.matchbox}>Matchbox</ExternalLink> below.
           </p>

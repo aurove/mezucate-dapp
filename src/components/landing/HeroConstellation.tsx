@@ -57,7 +57,7 @@ export function HeroConstellation() {
       <article className="absolute left-2 top-2 md:left-[6%] md:top-10 w-[148px] md:w-[220px] rounded-[18px] md:rounded-[22px] border border-forest/10 bg-white p-3.5 md:p-4 shadow-[0_16px_40px_rgba(36,60,53,0.12)] md:-rotate-[8deg] -rotate-[7deg]">
         <div className="mono-label text-mute mb-2">Campaign</div>
         <h3 className="m-0 text-sm md:text-lg font-bold tracking-tight leading-snug">
-          avBTCm growth week
+          UGC growth week
         </h3>
         <div className="mt-3 flex justify-between text-xs text-mute">
           <span>Sponsors</span>
@@ -87,7 +87,7 @@ export function HeroConstellation() {
             />
           </div>
           <div className="rounded-[10px] md:rounded-[14px] border border-forest/8 bg-white p-2 md:p-3 text-[10px] md:text-xs">
-            Unallocated surplus
+            Creator reward pool
             <b className="mt-1 block text-xs md:text-base tracking-tight">
               Open · claim ready
             </b>
@@ -97,9 +97,9 @@ export function HeroConstellation() {
 
       {/* Contributor - desktop */}
       <article className="absolute right-1.5 top-[70px] md:right-[22%] md:top-7 z-20 w-[148px] md:w-[200px] rounded-[18px] md:rounded-[22px] border border-forest/10 bg-white p-3.5 md:p-4 shadow-[0_16px_40px_rgba(36,60,53,0.12)] rotate-[6deg] md:rotate-[7deg]">
-        <div className="mono-label text-mute mb-2">Contributor</div>
+        <div className="mono-label text-mute mb-2">Creator</div>
         <h3 className="m-0 text-sm md:text-lg font-bold tracking-tight leading-snug">
-          Thread that moved the needle
+          Demo that moved the needle
         </h3>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-mint px-2 py-1 text-[9px] md:text-[10px] font-semibold text-forest">
@@ -123,7 +123,7 @@ export function HeroConstellation() {
           />
         </div>
         <p className="m-0 text-center text-xl font-bold tracking-tight leading-snug">
-          Spend the surplus. Keep the stack.
+          Keep principal. Fund UGC.
         </p>
         <div className="mt-4 flex justify-between text-xs text-cream/70">
           <span>
@@ -148,7 +148,7 @@ export function HeroConstellation() {
           />
         </div>
         <p className="m-0 text-[15px] font-bold tracking-tight leading-snug">
-          Spend surplus. Keep stack.
+          Keep stack. Fund UGC.
         </p>
       </article>
 
@@ -179,7 +179,7 @@ export function HeroConstellation() {
       <article className="absolute bottom-[18px] right-[14px] md:right-[18%] md:bottom-5 w-[150px] md:w-[200px] rounded-[18px] md:rounded-[22px] border border-forest/10 bg-white p-3.5 md:p-4 shadow-[0_16px_40px_rgba(36,60,53,0.12)] -rotate-[5deg] md:rotate-[5deg]">
         <div className="mono-label text-mute mb-2">Sponsor</div>
         <h3 className="m-0 text-sm md:text-lg font-bold tracking-tight leading-snug">
-          Anyone can back a dApp
+          Back a brand you believe in
         </h3>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-mint px-2 py-1 text-[9px] md:text-[10px] font-semibold text-forest">

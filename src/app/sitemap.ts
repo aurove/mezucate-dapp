@@ -3,7 +3,7 @@ import { siteConfig } from "@/lib/site";
 
 // Fixed dates: update when the page content meaningfully changes.
 const LAST_MODIFIED = {
-  home: new Date("2026-12-12"),
+  home: new Date("2026-12-27"),
   legal: new Date("2026-12-12"),
 };
 

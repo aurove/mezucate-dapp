@@ -166,13 +166,13 @@ export function ContributionPanel({
   const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
-          Contributors submit one proof per off-chain proof week (
+          Creators submit one proof per 7-day Proof Week (
           <span className="font-mono">timestamp / 1 week</span>, same cadence as
           Mezo/Aurove RewardsBook). Current proof week{" "}
           <span className="font-mono text-forest font-semibold">{epoch}</span>
           {" · "}
-          {formatEpochWindow(epoch)}. Creators reward last week’s submitters in
-          the following week (still creator-timed on-chain).
+          {formatEpochWindow(epoch)}. Brands reward last week’s verified
+          submissions in the following week.
           {matchboxProofGate ? (
             <>
               {" "}
@@ -261,7 +261,7 @@ export function ContributionPanel({
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="What did you ship this week?"
+                placeholder="What content did you publish this week?"
                 className={fieldClass()}
               />
             </label>
@@ -271,7 +271,7 @@ export function ContributionPanel({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 rows={3}
-                placeholder="Short note for the creator"
+                placeholder="Short note for the brand"
                 className={`${fieldClass()} min-h-[88px] py-3`}
               />
             </label>
@@ -280,7 +280,7 @@ export function ContributionPanel({
               <input
                 value={proofUrl}
                 onChange={(e) => setProofUrl(e.target.value)}
-                placeholder="https://…"
+                placeholder="TikTok, X, YouTube, Reels, or Substack URL"
                 className={fieldClass()}
               />
             </label>
@@ -290,7 +290,7 @@ export function ContributionPanel({
                 value={proofText}
                 onChange={(e) => setProofText(e.target.value)}
                 rows={2}
-                placeholder="Paste hashes, PR links, or notes"
+                placeholder="Views, engagement notes, or extra links"
                 className={`${fieldClass()} min-h-[72px] py-3`}
               />
             </label>
@@ -313,7 +313,7 @@ export function ContributionPanel({
                   }
                   className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep disabled:opacity-50 disabled:pointer-events-none"
                 >
-                  {submitting ? "Signing…" : "Submit proof for this week"}
+                  {submitting ? "Signing…" : "Submit this week’s content proof"}
                 </button>
                 {submitDisabledReason ? (
                   <p
@@ -340,5 +340,5 @@ export function ContributionPanel({
   );
 
   if (embedded) return body;
-  return <Panel title="Weekly contribution proofs">{body}</Panel>;
+  return <Panel title="Weekly content proofs">{body}</Panel>;
 }

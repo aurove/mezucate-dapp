@@ -35,7 +35,7 @@ export function CampaignRow({
       <div className="min-w-0">
         <p className="m-0 text-sm font-bold text-forest truncate">{title}</p>
         <p className="m-0 mt-1 text-xs text-mute break-words">
-          {campaign.marketLabel} · creator {shortAddress(campaign.creator)} ·{" "}
+          {campaign.marketLabel} · brand {shortAddress(campaign.creator)} ·{" "}
           {shortAddress(campaign.address)}
         </p>
       </div>
