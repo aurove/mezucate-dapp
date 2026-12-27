@@ -22,4 +22,6 @@ export type PublicAuthSession = {
   authenticated: boolean;
   user: MatchboxUser | null;
   configured: boolean;
+  /** Server policy: proofs require Matchbox Discord membership. */
+  matchboxProofGate: boolean;
 };

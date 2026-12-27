@@ -13,6 +13,7 @@ import {
   evaluateProofDiscordEligibility,
   proofDiscordGateMessage,
 } from "./discord-eligibility";
+import { isMatchboxProofGateEnabled } from "./matchbox-proof-gate";
 
 export type UpsertMatchboxProfileInput = {
   user: MatchboxUser;
@@ -83,12 +84,15 @@ export async function getMatchboxProfileByWallet(
 }
 
 /**
- * Contribution proofs require Matchbox-linked Mezo Discord membership of at
- * least 30 days (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`) for the signing wallet.
+ * When server env `MATCHBOX_PROOF_GATE` is on, contribution proofs require
+ * Matchbox-linked Mezo Discord membership of at least 30 days
+ * (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`) for the signing wallet.
+ * Default is off: wallet signature alone is enough.
  */
 export async function assertContributorDiscordEligibleForProofs(
   contributorWallet: string,
 ): Promise<void> {
+  if (!isMatchboxProofGateEnabled()) return;
   const profile = await getMatchboxProfileByWallet(contributorWallet);
   const result = evaluateProofDiscordEligibility({
     discordId: profile?.discordId,

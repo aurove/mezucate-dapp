@@ -208,6 +208,7 @@ export async function fetchContributionProofs(
   configured: boolean;
   epoch: number;
   proofs: ContributionProofDto[];
+  matchboxProofGate?: boolean;
 }> {
   const qs = new URLSearchParams({ chainId: String(chainId) });
   if (epoch != null) qs.set("epoch", String(epoch));

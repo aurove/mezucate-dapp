@@ -25,8 +25,15 @@ function formatJoinedAt(value: string | null | undefined) {
 }
 
 export function SettingsPanels() {
-  const { user, authenticated, configured, loading, loginHref, logoutHref } =
-    useAuth();
+  const {
+    user,
+    authenticated,
+    configured,
+    matchboxProofGate,
+    loading,
+    loginHref,
+    logoutHref,
+  } = useAuth();
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
   const { openDrawer } = useUserDrawer();
@@ -95,9 +102,10 @@ export function SettingsPanels() {
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Link Matchbox to store your Discord ID, wallet address, and{" "}
             <ExternalLink href={links.mezo}>Mezo</ExternalLink> Discord join
-            date. Contribution proof submission requires that link with Mezo
-            Discord membership of at least 30 days, using the same connected
-            wallet.
+            date.
+            {matchboxProofGate
+              ? " Contribution proof submission requires that link with Mezo Discord membership of at least 30 days, using the same connected wallet."
+              : " Linking is optional; proofs only need a connected wallet signature."}
           </p>
 
           {loading ? (

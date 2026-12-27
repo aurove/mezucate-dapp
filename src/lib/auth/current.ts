@@ -12,6 +12,7 @@ import {
   loadSession,
   persistSession,
 } from "./session";
+import { isMatchboxProofGateEnabled } from "@/lib/storage/matchbox-proof-gate";
 import type { AuthSessionPayload, PublicAuthSession } from "./types";
 
 export type { AuthSessionPayload };
@@ -22,6 +23,7 @@ function toPublic(session: AuthSessionPayload | null): PublicAuthSession {
     authenticated: Boolean(session?.user),
     user: session?.user ?? null,
     configured,
+    matchboxProofGate: isMatchboxProofGateEnabled(),
   };
 }
 

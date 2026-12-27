@@ -9,6 +9,7 @@ import {
   listContributionProofs,
 } from "@/lib/storage/campaigns";
 import { assertContributorDiscordEligibleForProofs } from "@/lib/storage/matchbox-profiles";
+import { isMatchboxProofGateEnabled } from "@/lib/storage/matchbox-proof-gate";
 import {
   buildContributionProofMessage,
   verifyWalletSignature,
@@ -34,6 +35,7 @@ export async function GET(request: Request, ctx: Ctx) {
         configured: false,
         epoch: currentEpoch(),
         proofs: [],
+        matchboxProofGate: isMatchboxProofGateEnabled(),
       });
     }
     const { address } = await ctx.params;
@@ -60,6 +62,7 @@ export async function GET(request: Request, ctx: Ctx) {
       configured: true,
       epoch: currentEpoch(),
       proofs,
+      matchboxProofGate: isMatchboxProofGateEnabled(),
     });
   } catch (error) {
     return jsonError(
@@ -135,7 +138,7 @@ export async function POST(request: Request, ctx: Ctx) {
       chainId,
     });
 
-    // Mezo Discord ≥30d via Matchbox profile for the signing wallet.
+    // Optional Matchbox Discord gate (`MATCHBOX_PROOF_GATE`, server-only).
     await assertContributorDiscordEligibleForProofs(signer);
 
     const existing = await getContributorProofForEpoch({

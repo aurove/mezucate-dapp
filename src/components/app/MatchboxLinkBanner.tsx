@@ -12,7 +12,7 @@ const DISMISS_KEY = "mz:matchbox-link-banner-dismissed";
  */
 export function MatchboxLinkBanner() {
   const pathname = usePathname();
-  const { authenticated, loading, configured } = useAuth();
+  const { authenticated, loading, configured, matchboxProofGate } = useAuth();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -23,7 +23,9 @@ export function MatchboxLinkBanner() {
     }
   }, []);
 
-  if (loading || authenticated || !configured || dismissed) return null;
+  if (loading || !matchboxProofGate || authenticated || !configured || dismissed) {
+    return null;
+  }
   if (pathname?.startsWith("/app/settings")) return null;
 
   return (

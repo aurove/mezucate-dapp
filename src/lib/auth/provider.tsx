@@ -15,6 +15,7 @@ type AuthContextValue = {
   user: MatchboxUser | null;
   authenticated: boolean;
   configured: boolean;
+  matchboxProofGate: boolean;
   loading: boolean;
   refresh: () => Promise<PublicAuthSession | null>;
   loginHref: (returnTo?: string) => string;
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<MatchboxUser | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
   const [configured, setConfigured] = useState(false);
+  const [matchboxProofGate, setMatchboxProofGate] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -54,16 +56,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setAuthenticated(false);
         setConfigured(false);
+        setMatchboxProofGate(false);
         return null;
       }
       const data = (await res.json()) as PublicAuthSession;
       setUser(data.user);
       setAuthenticated(data.authenticated);
       setConfigured(data.configured);
+      setMatchboxProofGate(Boolean(data.matchboxProofGate));
       return data;
     } catch {
       setUser(null);
       setAuthenticated(false);
+      setMatchboxProofGate(false);
       return null;
     } finally {
       setLoading(false);
@@ -81,12 +86,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       authenticated,
       configured,
+      matchboxProofGate,
       loading,
       refresh,
       loginHref,
       logoutHref,
     }),
-    [user, authenticated, configured, loading, refresh],
+    [user, authenticated, configured, matchboxProofGate, loading, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

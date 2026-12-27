@@ -55,7 +55,7 @@ The `/` route is the marketing landing (Epic Social–inspired hero constellatio
 
 ## Auth (Matchbox ID)
 
-Users sign in with [Matchbox ID](https://id.matchbox.markets) (OIDC authorization code + PKCE S256). Identity key is `wallet_address` (pairwise `sub` differs per app/environment). Default scopes are `openid` and `wallet`. Add `discord:id` via `MATCHBOX_SCOPES` only after Matchbox approves it for the client (unapproved scopes return `invalid_scope` and abort authorize).
+Users sign in with [Matchbox ID](https://id.matchbox.markets) (OIDC authorization code + PKCE S256). Identity key is `wallet_address` (pairwise `sub` differs per app/environment). Default scopes are `openid` and `wallet`. Add `discord:id` via `MATCHBOX_SCOPES` only after Matchbox approves it for the client (unapproved scopes return `invalid_scope` and abort authorize). Matchbox linking stays optional. Contribution proofs require Matchbox Discord membership only when server env `MATCHBOX_PROOF_GATE` is enabled (default off).
 
 Scaffold follows aurove root `docs/id.matchbox.md` and `@matchbox-dev/sdk/oidc` `1.0.0-beta.3`.
 

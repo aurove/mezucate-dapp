@@ -41,7 +41,13 @@ export function ContributionPanel({
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { openDrawer } = useUserDrawer();
-  const { user, authenticated, loading: authLoading, loginHref } = useAuth();
+  const {
+    user,
+    authenticated,
+    loading: authLoading,
+    loginHref,
+    matchboxProofGate,
+  } = useAuth();
   const queryClient = useQueryClient();
   const epoch = currentEpoch();
 
@@ -80,11 +86,13 @@ export function ContributionPanel({
     [address, authenticated, user],
   );
 
+  const discordGateOk = !matchboxProofGate || discordGate.ok;
+
   const canSubmit =
     isConnected &&
     Boolean(walletClient && address) &&
     !myProof &&
-    discordGate.ok &&
+    discordGateOk &&
     Boolean(title.trim()) &&
     Boolean(proofUrl.trim() || proofText.trim()) &&
     !submitting;
@@ -97,7 +105,7 @@ export function ContributionPanel({
     if (!walletClient || !address) {
       return "Reconnect your wallet to sign the proof.";
     }
-    if (!discordGate.ok) {
+    if (matchboxProofGate && !discordGate.ok) {
       return proofDiscordGateMessage(discordGate);
     }
     if (!title.trim()) {
@@ -111,6 +119,7 @@ export function ContributionPanel({
     address,
     discordGate,
     isConnected,
+    matchboxProofGate,
     proofText,
     proofUrl,
     proofsQuery.data?.configured,
@@ -163,18 +172,25 @@ export function ContributionPanel({
           <span className="font-mono text-forest font-semibold">{epoch}</span>
           {" · "}
           {formatEpochWindow(epoch)}. Creators reward last week’s submitters in
-          the following week (still creator-timed on-chain). Submitting requires
-          a Matchbox-linked{" "}
-          <a
-            href={links.mezo}
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-forest hover:underline"
-          >
-            Mezo
-          </a>{" "}
-          Discord membership of at least {PROOF_DISCORD_MIN_MEMBERSHIP_DAYS}{" "}
-          days.
+          the following week (still creator-timed on-chain).
+          {matchboxProofGate ? (
+            <>
+              {" "}
+              Submitting requires a Matchbox-linked{" "}
+              <a
+                href={links.mezo}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-forest hover:underline"
+              >
+                Mezo
+              </a>{" "}
+              Discord membership of at least {PROOF_DISCORD_MIN_MEMBERSHIP_DAYS}{" "}
+              days.
+            </>
+          ) : (
+            <> Submitting requires a connected wallet signature.</>
+          )}
         </p>
 
         {!proofsQuery.data?.configured ? (
@@ -183,7 +199,7 @@ export function ContributionPanel({
           </p>
         ) : null}
 
-        {!authLoading && isConnected && !discordGate.ok ? (
+        {matchboxProofGate && !authLoading && isConnected && !discordGate.ok ? (
           <div className="rounded-xl border border-tan/50 bg-tan/10 px-4 py-3">
             <p className="m-0 text-sm font-bold text-forest">
               Mezo Discord membership required
