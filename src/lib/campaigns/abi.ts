@@ -45,6 +45,13 @@ const campaignVaultAbi = [
   },
   {
     type: "function",
+    name: "asset",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "address" }],
+  },
+  {
+    type: "function",
     name: "id20",
     stateMutability: "view",
     inputs: [],
@@ -98,6 +105,13 @@ const campaignVaultAbi = [
     stateMutability: "nonpayable",
     inputs: [{ name: "amount", type: "uint256" }],
     outputs: [{ name: "tokenId", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "donate",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "amount", type: "uint256" }],
+    outputs: [{ name: "received", type: "uint256" }],
   },
   {
     type: "function",
