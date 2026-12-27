@@ -10,6 +10,7 @@ import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import {
   campaignAbi,
   campaignSupportsMerkle,
+  legacyCampaignAbi,
   formatId20Amount,
   type CampaignDetail,
 } from "@/lib/campaigns";
@@ -329,7 +330,7 @@ export function CreatorPanel({
         key: "allocate",
         label: "Allocate rewards",
         displayLabelBtn: true,
-        abi: campaignAbi as never,
+        abi: legacyCampaignAbi as never,
         address: detail.address,
         variables: {
           functionName: "allocateRewards",

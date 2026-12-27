@@ -1,6 +1,12 @@
 export {
   campaignAbi,
+  campaignCreatedEvent,
+  campaignFactoryAbi,
   erc20Abi,
+  LEGACY_CAMPAIGN_FACTORY,
+  legacyCampaignAbi,
+  legacyCampaignCreatedEvent,
+  legacyCampaignFactoryAbi,
   positionRegistryAbi,
 } from "./abi";
 export {

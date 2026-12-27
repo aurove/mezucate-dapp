@@ -30,7 +30,7 @@ export async function loadDiscoverSeed(
   try {
     const rows = await listCampaignMetas({ chainId });
     return rows.flatMap((row) => {
-      if (!row.creator || !row.id20 || !row.gauge || row.maxRecipients == null) {
+      if (!row.creator || !row.id20 || !row.gauge) {
         return [];
       }
       const id20 = getAddress(row.id20);
@@ -42,7 +42,7 @@ export async function loadDiscoverSeed(
           creator: getAddress(row.creator),
           id20,
           gauge: getAddress(row.gauge),
-          maxRecipients: row.maxRecipients,
+          maxRecipients: row.maxRecipients ?? 0,
           name: row.name?.trim() ?? "",
           description: row.description?.trim() ?? "",
           marketKey: row.marketKey ?? market.key,

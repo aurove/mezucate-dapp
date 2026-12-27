@@ -3,7 +3,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { campaignAbi } from "./abi";
+import { campaignAbi, legacyCampaignAbi } from "./abi";
 
 /** Max `claim` calls packed into one Multicall3 transaction. */
 export const CLAIM_MULTICALL_BATCH_SIZE = 25;
@@ -54,7 +54,7 @@ export function encodeCampaignClaimCall(
     // (outer Multicall3 succeeds, claim never runs, no YieldClaimed / Transfer).
     allowFailure: false,
     callData: encodeFunctionData({
-      abi: campaignAbi,
+      abi: legacyCampaignAbi,
       functionName: "claim",
       args: [recipient],
     }),

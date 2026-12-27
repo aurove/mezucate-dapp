@@ -22,6 +22,16 @@ import { MarkdownDescriptionField } from "@/components/app/ui/MarkdownDescriptio
 
 const MAX_RECIPIENTS_CAP = 64;
 
+function factoryCreateTakesMaxRecipients(chainId: number): boolean {
+  const abi = getContractAbi(chainId, "CampaignFactory");
+  if (!abi) return true;
+  const create = abi.find(
+    (item) => item.type === "function" && item.name === "create",
+  );
+  if (!create || create.type !== "function") return true;
+  return create.inputs.some((input) => input.name === "maxRecipients_");
+}
+
 function parseCampaignCreated(
   logs: Log[],
   chainId: number,
@@ -56,7 +66,7 @@ export function NewCampaignForm() {
 
   const [name, setName] = useState("Product demo week");
   const [description, setDescription] = useState(
-    "Reward verified creator content that moves the needle this week.\n\n- Publish a demo, tutorial, thread, or review\n- Share a trackable proof link\n- Compete for capped winner seats",
+    "Reward verified creator content that moves the needle this week.\n\n- Publish a demo, tutorial, thread, or review\n- Share a trackable proof link\n- Compete for weekly Merkle reward seats",
   );
   const [maxRecipients, setMaxRecipients] = useState("8");
   const [marketKey, setMarketKey] = useState<Id20Market["key"]>(markets[0].key);
@@ -64,12 +74,14 @@ export function NewCampaignForm() {
 
   const market = markets.find((m) => m.key === marketKey) ?? markets[0];
   const factoryAddress = getContractAddress(appChain.id, "CampaignFactory");
+  const legacyBallotFactory = factoryCreateTakesMaxRecipients(appChain.id);
 
   const maxRecipientsNum = Number.parseInt(maxRecipients, 10);
   const maxRecipientsValid =
-    Number.isInteger(maxRecipientsNum) &&
-    maxRecipientsNum >= 1 &&
-    maxRecipientsNum <= MAX_RECIPIENTS_CAP;
+    !legacyBallotFactory ||
+    (Number.isInteger(maxRecipientsNum) &&
+      maxRecipientsNum >= 1 &&
+      maxRecipientsNum <= MAX_RECIPIENTS_CAP);
 
   const formValid = Boolean(name.trim()) && maxRecipientsValid && Boolean(factoryAddress);
 
@@ -82,11 +94,13 @@ export function NewCampaignForm() {
         contractName: "CampaignFactory",
         variables: {
           functionName: "create",
-          args: [market.id20, market.gauge, BigInt(maxRecipientsNum || 1)],
+          args: legacyBallotFactory
+            ? [market.id20, market.gauge, BigInt(maxRecipientsNum || 1)]
+            : [market.id20, market.gauge],
         },
       }),
     ],
-    [market.gauge, market.id20, maxRecipientsNum],
+    [legacyBallotFactory, market.gauge, market.id20, maxRecipientsNum],
   );
 
   const onComplete = (results: TxStepResult[]) => {
@@ -164,7 +178,10 @@ export function NewCampaignForm() {
         <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute">
           Open a perpetual creator brief for your brand or project. Fund rewards
           with yield from Aurove liquid Earn positions—principal stays
-          withdrawable. Set a winner-seat cap (1–{MAX_RECIPIENTS_CAP}).
+          withdrawable.
+          {legacyBallotFactory
+            ? ` Set a winner-seat cap (1–${MAX_RECIPIENTS_CAP}).`
+            : " Weekly seats are enforced off-chain when the Merkle round is built."}
         </p>
       </section>
 
@@ -178,17 +195,19 @@ export function NewCampaignForm() {
               className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
             />
           </label>
-          <label className="flex flex-col gap-2">
-            <span className="mono-label text-tan">
-              Max winner seats (per allocation)
-            </span>
-            <input
-              inputMode="numeric"
-              value={maxRecipients}
-              onChange={(e) => setMaxRecipients(e.target.value)}
-              className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
-            />
-          </label>
+          {legacyBallotFactory ? (
+            <label className="flex flex-col gap-2">
+              <span className="mono-label text-tan">
+                Max winner seats (per allocation)
+              </span>
+              <input
+                inputMode="numeric"
+                value={maxRecipients}
+                onChange={(e) => setMaxRecipients(e.target.value)}
+                className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
+              />
+            </label>
+          ) : null}
           <MarkdownDescriptionField
             value={description}
             onChange={setDescription}
@@ -222,8 +241,10 @@ export function NewCampaignForm() {
 
         <p className="m-0 mt-5 rounded-xl bg-sage/20 px-3.5 py-3 text-sm text-forest-deep">
           You remain the campaign owner (only you can{" "}
-          <span className="font-mono">allocateRewards</span>). Sponsors can
-          deposit principal later. Launch uses{" "}
+          <span className="font-mono">
+            {legacyBallotFactory ? "allocateRewards" : "publishMerkleRound"}
+          </span>
+          ). Sponsors can deposit principal later. Launch uses{" "}
           <span className="font-mono">CampaignFactory.create</span>
           {factoryAddress ? (
             <>
@@ -248,7 +269,7 @@ export function NewCampaignForm() {
           </p>
         ) : null}
 
-        {!maxRecipientsValid ? (
+        {legacyBallotFactory && !maxRecipientsValid ? (
           <p className="m-0 mt-3 text-xs font-semibold text-sage-deep">
             Max winner seats must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
             (limits one reward allocation, not a weekly on-chain cap).

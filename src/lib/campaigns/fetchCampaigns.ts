@@ -13,10 +13,15 @@ import {
   campaignAbi,
   campaignCreatedEvent,
   erc20Abi,
+  LEGACY_CAMPAIGN_FACTORY,
+  legacyCampaignAbi,
+  legacyCampaignCreatedEvent,
   positionMintedEvent,
   positionRegistryAbi,
   yieldAllocatedEvent,
 } from "./abi";
+import { MERKLE_MAX_SEATS } from "@/lib/merkle/config";
+import { campaignSupportsMerkle } from "./merkleClaims";
 import {
   ensureContractEventsIndexed,
   ensureYieldAllocatedIndexed,
@@ -69,7 +74,13 @@ export type FetchCampaignSummariesOpts = {
   funds?: boolean;
 };
 
-const createdEvent = parseAbiItem(campaignCreatedEvent);
+function createdEventForFactory(chainId: number, factory: Address) {
+  const legacy = LEGACY_CAMPAIGN_FACTORY[chainId as keyof typeof LEGACY_CAMPAIGN_FACTORY];
+  if (legacy && factory.toLowerCase() === legacy.address.toLowerCase()) {
+    return parseAbiItem(legacyCampaignCreatedEvent);
+  }
+  return parseAbiItem(campaignCreatedEvent);
+}
 const mintedEvent = parseAbiItem(positionMintedEvent);
 const allocatedEvent = parseAbiItem(yieldAllocatedEvent);
 
@@ -148,7 +159,7 @@ function bigintFromDecimalString(value: string | null | undefined): bigint {
 }
 
 function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
-  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+  if (!dto.creator || !dto.id20 || !dto.gauge) {
     return null;
   }
   const address = getAddress(dto.address);
@@ -161,7 +172,7 @@ function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
     creator: getAddress(dto.creator),
     id20,
     gauge: getAddress(dto.gauge),
-    maxRecipients: dto.maxRecipients,
+    maxRecipients: dto.maxRecipients ?? MERKLE_MAX_SEATS,
     blockNumber: BigInt(dto.createBlockNumber ?? 0),
     transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
     totalPrincipal: bigintFromDecimalString(dto.totalPrincipal),
@@ -315,7 +326,6 @@ function parseCreatedLogs(logs: readonly CreatedLog[], creatorFilter?: Address) 
         !args.campaign ||
         !args.id20 ||
         !args.gauge ||
-        args.maxRecipients == null ||
         !args.creator
       ) {
         return null;
@@ -326,7 +336,10 @@ function parseCreatedLogs(logs: readonly CreatedLog[], creatorFilter?: Address) 
         creator: getAddress(args.creator),
         id20: getAddress(args.id20),
         gauge: getAddress(args.gauge),
-        maxRecipients: Number(args.maxRecipients),
+        maxRecipients:
+          args.maxRecipients == null
+            ? MERKLE_MAX_SEATS
+            : Number(args.maxRecipients),
         blockNumber: log.blockNumber ?? BigInt(0),
         transactionHash: log.transactionHash ?? null,
       };
@@ -363,7 +376,7 @@ async function fetchCreatedRowsFromIndex(
       creator: getAddress(row.creator),
       id20: getAddress(row.id20),
       gauge: getAddress(row.gauge),
-      maxRecipients: row.maxRecipients,
+      maxRecipients: row.maxRecipients || MERKLE_MAX_SEATS,
       blockNumber: BigInt(row.blockNumber),
       transactionHash: row.txHash,
     }));
@@ -441,7 +454,7 @@ export async function fetchCampaignSummaries(
 
   const logs = await getLogsChunked(publicClient, {
     address: factory,
-    event: createdEvent,
+    event: createdEventForFactory(chainId, factory),
     fromBlock: BigInt(fromBlock),
     toBlock: "latest",
   });
@@ -651,6 +664,7 @@ export async function fetchCampaignDetail(
   const address = getAddress(campaign);
   const factoryFrom = getContractDeploymentBlock(chainId, "CampaignFactory");
 
+  const merkleCapable = await campaignSupportsMerkle(publicClient, address);
   const [
     creator,
     id20,
@@ -682,11 +696,13 @@ export async function fetchCampaignDetail(
       abi: campaignAbi,
       functionName: "registry",
     }),
-    publicClient.readContract({
-      address,
-      abi: campaignAbi,
-      functionName: "maxRecipients",
-    }),
+    merkleCapable
+      ? Promise.resolve(BigInt(MERKLE_MAX_SEATS))
+      : publicClient.readContract({
+          address,
+          abi: legacyCampaignAbi,
+          functionName: "maxRecipients",
+        }),
     publicClient.readContract({
       address,
       abi: campaignAbi,
@@ -736,12 +752,14 @@ export async function fetchCampaignDetail(
     // Index-only positions on the detail path: RPC getLogs fallback was the
     // main signed-in delay (Sponsor button ~16s in wallet evidence for #23).
     const [share, balance, allowance, positions] = await Promise.all([
-      publicClient.readContract({
-        address,
-        abi: campaignAbi,
-        functionName: "shareOf",
-        args: [viewer],
-      }),
+      merkleCapable
+        ? Promise.resolve(BigInt(0))
+        : publicClient.readContract({
+            address,
+            abi: legacyCampaignAbi,
+            functionName: "shareOf",
+            args: [viewer],
+          }),
       publicClient.readContract({
         address: id20Addr,
         abi: erc20Abi,
@@ -934,7 +952,7 @@ export async function fetchCampaignsWithShareFor(
     publicClient.multicall({
       contracts: candidates.map((c) => ({
         address: c.address,
-        abi: campaignAbi,
+        abi: legacyCampaignAbi,
         functionName: "shareOf" as const,
         args: [recipient] as const,
       })),
@@ -1137,7 +1155,7 @@ export async function fetchCampaignsSponsoredBy(
         },
         {
           address: vault,
-          abi: campaignAbi,
+          abi: legacyCampaignAbi,
           functionName: "maxRecipients" as const,
         },
       ]),
@@ -1152,8 +1170,7 @@ export async function fetchCampaignsSponsoredBy(
       if (
         creatorRes?.status !== "success" ||
         id20Res?.status !== "success" ||
-        gaugeRes?.status !== "success" ||
-        maxRes?.status !== "success"
+        gaugeRes?.status !== "success"
       ) {
         continue;
       }
@@ -1162,7 +1179,10 @@ export async function fetchCampaignsSponsoredBy(
         creator: getAddress(creatorRes.result as Address),
         id20: getAddress(id20Res.result as Address),
         gauge: getAddress(gaugeRes.result as Address),
-        maxRecipients: Number(maxRes.result),
+        maxRecipients:
+          maxRes?.status === "success"
+            ? Number(maxRes.result)
+            : MERKLE_MAX_SEATS,
         blockNumber: BigInt(0),
         transactionHash: null,
       };

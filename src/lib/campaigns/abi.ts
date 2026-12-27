@@ -1,5 +1,18 @@
-export const campaignCreatedEvent =
+/** Live Matsnet ballot factory. Keep for leftover share claims and migration ops. */
+export const LEGACY_CAMPAIGN_FACTORY = {
+  31611: {
+    address: "0x04aa089A3B1EC7f75EBE1D280224dA21C9B8856A",
+    implementation: "0x39B712922279D45ea09c90A6E662FE4Df5be8f76",
+    registry: "0xB5048d82d945E11de7F1BeDbbE6933d0ccf568d6",
+    deploymentBlock: 17328089,
+  },
+} as const;
+
+export const legacyCampaignCreatedEvent =
   "event CampaignCreated(address indexed campaign, address indexed id20, address indexed gauge, uint256 maxRecipients, address creator, bytes32 salt)" as const;
+
+export const campaignCreatedEvent =
+  "event CampaignCreated(address indexed campaign, address indexed id20, address indexed gauge, address creator, bytes32 salt)" as const;
 
 export const yieldAllocatedEvent =
   "event YieldAllocated(address indexed recipient, uint256 amount)" as const;
@@ -22,7 +35,7 @@ export const erc20TransferEvent =
 export const positionMintedEvent =
   "event PositionMinted(uint256 indexed tokenId, address indexed vault, address indexed to, uint256 amount)" as const;
 
-export const campaignAbi = [
+const campaignVaultAbi = [
   {
     type: "function",
     name: "creator",
@@ -50,13 +63,6 @@ export const campaignAbi = [
     stateMutability: "view",
     inputs: [],
     outputs: [{ type: "address" }],
-  },
-  {
-    type: "function",
-    name: "maxRecipients",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [{ type: "uint256" }],
   },
   {
     type: "function",
@@ -88,13 +94,6 @@ export const campaignAbi = [
   },
   {
     type: "function",
-    name: "shareOf",
-    stateMutability: "view",
-    inputs: [{ name: "recipient", type: "address" }],
-    outputs: [{ type: "uint256" }],
-  },
-  {
-    type: "function",
     name: "deposit",
     stateMutability: "nonpayable",
     inputs: [{ name: "amount", type: "uint256" }],
@@ -117,6 +116,25 @@ export const campaignAbi = [
     inputs: [],
     outputs: [{ name: "claimed", type: "uint256" }],
   },
+] as const;
+
+/** Pre-Merkle Campaign clones: ballot allocateRewards / shareOf / claim. */
+export const legacyCampaignAbi = [
+  ...campaignVaultAbi,
+  {
+    type: "function",
+    name: "maxRecipients",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "shareOf",
+    stateMutability: "view",
+    inputs: [{ name: "recipient", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
   {
     type: "function",
     name: "allocateRewards",
@@ -134,6 +152,49 @@ export const campaignAbi = [
     inputs: [{ name: "recipient", type: "address" }],
     outputs: [{ name: "total", type: "uint256" }],
   },
+] as const;
+
+export const legacyCampaignFactoryAbi = [
+  {
+    type: "function",
+    name: "create",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "id20_", type: "address" },
+      { name: "gauge_", type: "address" },
+      { name: "maxRecipients_", type: "uint256" },
+    ],
+    outputs: [{ name: "campaign", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "createDeterministic",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "id20_", type: "address" },
+      { name: "gauge_", type: "address" },
+      { name: "maxRecipients_", type: "uint256" },
+      { name: "salt", type: "bytes32" },
+    ],
+    outputs: [{ name: "campaign", type: "address" }],
+  },
+  {
+    type: "event",
+    name: "CampaignCreated",
+    inputs: [
+      { name: "campaign", type: "address", indexed: true },
+      { name: "id20", type: "address", indexed: true },
+      { name: "gauge", type: "address", indexed: true },
+      { name: "maxRecipients", type: "uint256", indexed: false },
+      { name: "creator", type: "address", indexed: false },
+      { name: "salt", type: "bytes32", indexed: false },
+    ],
+  },
+] as const;
+
+/** Merkle-only Campaign clones from the current factory implementation. */
+export const campaignAbi = [
+  ...campaignVaultAbi,
   {
     type: "function",
     name: "merkleRoundCount",
@@ -191,6 +252,41 @@ export const campaignAbi = [
       { name: "total", type: "uint256" },
       { name: "claimed", type: "uint256" },
       { name: "active", type: "bool" },
+    ],
+  },
+] as const;
+
+export const campaignFactoryAbi = [
+  {
+    type: "function",
+    name: "create",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "id20_", type: "address" },
+      { name: "gauge_", type: "address" },
+    ],
+    outputs: [{ name: "campaign", type: "address" }],
+  },
+  {
+    type: "function",
+    name: "createDeterministic",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "id20_", type: "address" },
+      { name: "gauge_", type: "address" },
+      { name: "salt", type: "bytes32" },
+    ],
+    outputs: [{ name: "campaign", type: "address" }],
+  },
+  {
+    type: "event",
+    name: "CampaignCreated",
+    inputs: [
+      { name: "campaign", type: "address", indexed: true },
+      { name: "id20", type: "address", indexed: true },
+      { name: "gauge", type: "address", indexed: true },
+      { name: "creator", type: "address", indexed: false },
+      { name: "salt", type: "bytes32", indexed: false },
     ],
   },
 ] as const;

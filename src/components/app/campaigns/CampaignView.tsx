@@ -63,7 +63,7 @@ function detailShellFromMeta(
   campaignAddress: Address,
   dto: CampaignMetaDto,
 ): CampaignDetail | null {
-  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+  if (!dto.creator || !dto.id20 || !dto.gauge) {
     return null;
   }
   const id20 = getAddress(dto.id20);
@@ -75,7 +75,7 @@ function detailShellFromMeta(
     id20,
     gauge: getAddress(dto.gauge),
     registry,
-    maxRecipients: dto.maxRecipients,
+    maxRecipients: dto.maxRecipients ?? 0,
     blockNumber: BigInt(dto.createBlockNumber ?? 0),
     transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
     totalPrincipal: bigintOrZero(dto.totalPrincipal),

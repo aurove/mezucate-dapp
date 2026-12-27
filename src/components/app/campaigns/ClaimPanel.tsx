@@ -10,6 +10,7 @@ import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import {
   campaignAbi,
   fetchUnclaimedMerkleLeaves,
+  legacyCampaignAbi,
   type CampaignDetail,
 } from "@/lib/campaigns";
 import {
@@ -68,7 +69,7 @@ export function ClaimPanel({
         key: "claim",
         label: "Claim ballot share",
         displayLabelBtn: true,
-        abi: campaignAbi as never,
+        abi: legacyCampaignAbi as never,
         address: detail.address,
         variables: {
           functionName: "claim",

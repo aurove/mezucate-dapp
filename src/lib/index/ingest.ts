@@ -101,7 +101,10 @@ function normalizedEventArgs(
       campaign: storageAddressKey(requireAddress(args.campaign, "args.campaign")),
       id20: storageAddressKey(requireAddress(args.id20, "args.id20")),
       gauge: storageAddressKey(requireAddress(args.gauge, "args.gauge")),
-      maxRecipients: uintToNumericString(args.maxRecipients, "args.maxRecipients"),
+      maxRecipients:
+        args.maxRecipients == null
+          ? "0"
+          : uintToNumericString(args.maxRecipients, "args.maxRecipients"),
       creator: storageAddressKey(requireAddress(args.creator, "args.creator")),
       salt: requireHex(args.salt, "args.salt").toLowerCase(),
     };
@@ -312,8 +315,11 @@ async function upsertCampaignCreated(
     const creator = storageAddressKey(
       requireAddress(row.args.creator, "args.creator"),
     );
-    const maxRecipients = Number(row.args.maxRecipients);
-    if (!Number.isInteger(maxRecipients) || maxRecipients < 1) {
+    const maxRecipients =
+      row.args.maxRecipients == null || row.args.maxRecipients === ""
+        ? 0
+        : Number(row.args.maxRecipients);
+    if (!Number.isInteger(maxRecipients) || maxRecipients < 0) {
       throw new Error("Invalid args.maxRecipients");
     }
     const salt =

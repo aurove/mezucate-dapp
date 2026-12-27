@@ -6,7 +6,7 @@ import { formatUnits, type Address } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 import { CampaignSideDrawer } from "@/components/app/campaigns/CampaignSideDrawer";
 import { AppStat } from "@/components/app/ui/AppStat";
-import { campaignAbi } from "@/lib/campaigns/abi";
+import { campaignAbi, legacyCampaignAbi } from "@/lib/campaigns/abi";
 import { formatId20Amount } from "@/lib/campaigns/format";
 import {
   TransactionFlowButton,
@@ -78,7 +78,7 @@ export function GrowthCreatorPanel({
         }),
         publicClient.readContract({
           address: campaignAddress,
-          abi: campaignAbi,
+          abi: legacyCampaignAbi,
           functionName: "maxRecipients",
         }),
       ]);
@@ -143,7 +143,7 @@ export function GrowthCreatorPanel({
         key: "growth-allocate",
         label: "Allocate referral rewards",
         displayLabelBtn: true,
-        abi: campaignAbi as never,
+        abi: legacyCampaignAbi as never,
         address: campaignAddress,
         variables: {
           functionName: "allocateRewards",

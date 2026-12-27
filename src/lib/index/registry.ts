@@ -4,7 +4,7 @@ import {
   getContractDeploymentBlock,
 } from "@/contracts";
 import {
-  campaignCreatedEvent,
+  legacyCampaignCreatedEvent,
   erc20TransferEvent,
   gaugeRewardsClaimedEvent,
   merkleClaimedEvent,
@@ -39,8 +39,9 @@ export type IndexedEventDefinition = {
 export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
   {
     key: "campaign_created",
-    signature: campaignCreatedEvent,
-    abiEvent: parseAbiItem(campaignCreatedEvent) as AbiEvent,
+    // Live Matsnet factory still emits the ballot CampaignCreated shape.
+    signature: legacyCampaignCreatedEvent,
+    abiEvent: parseAbiItem(legacyCampaignCreatedEvent) as AbiEvent,
     sourceKind: "contract",
     contractName: "CampaignFactory",
     description: "CampaignFactory.create / createDeterministic",
