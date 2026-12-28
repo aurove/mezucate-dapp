@@ -1,6 +1,6 @@
 # Cookie Policy
 
-**Last updated:** 14 December 2026
+**Last updated:** 28 December 2026
 
 ## 1. What this policy covers
 
@@ -25,6 +25,8 @@ When you first visit, a banner asks you to accept or reject analytics. "Accept a
 | --- | --- | --- | --- | --- |
 | mz_consent (local storage) | Mezucate (first party) | Remembers your cookie choice and the policy version | Strictly necessary | Until you clear it or change it |
 | mz_session (cookie) | Mezucate (first party) | Encrypted, HTTP-only sign-in session, set only if you link Matchbox | Strictly necessary | Up to 30 days |
+| Supabase Auth cookies (names starting with sb-) | Mezucate (first party), set by Supabase Auth | Keep you signed in with Google after you choose Sign in with Google | Strictly necessary | Session / refresh, as set by Supabase Auth |
+| mz:faucet:<Google user id> (local storage) | Mezucate (first party) | Remembers when this Gmail account can next request the optional testnet faucet | Strictly necessary for the faucet feature | Until you clear it |
 | mz_oauth_state, mz_oauth_nonce, mz_oauth_verifier, mz_oauth_return (cookies) | Mezucate (first party) | Protect the Matchbox sign-in flow against forgery and return you to the right page | Strictly necessary | 10 minutes |
 | mz_ref (cookie) and mz_ref_code (local storage) | Mezucate (first party) | Remember the referral code from an invite link you opened until you confirm it or it is cleared | Strictly necessary for the referral feature you opened | Cookie up to 30 days; local storage until cleared |
 | wagmi.store, wagmi.recentConnectorId, wagmi.injected.connected, wagmi.<wallet>.disconnected (cookies) | Mezucate (first party), set by the wagmi wallet library | Remembers your wallet connection state so you stay connected between pages | Strictly necessary | Session (deleted when you close the browser) |

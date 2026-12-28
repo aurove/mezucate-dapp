@@ -13,6 +13,10 @@ import {
   buildCampaignMetaMessage,
   verifyWalletSignature,
 } from "@/lib/storage/wallet-auth";
+import {
+  GoogleAuthError,
+  requireGmailLinkedWallet,
+} from "@/lib/auth/google-session";
 
 type Ctx = { params: Promise<{ address: string }> };
 
@@ -156,6 +160,8 @@ export async function PUT(request: Request, ctx: Ctx) {
       chainId,
     });
 
+    await requireGmailLinkedWallet(signer);
+
     const campaignAddr = normalizeAddress(address);
     const onChainCreator = await readOnChainCreator(chainId, campaignAddr);
     assertSignerMatches(signer, onChainCreator, "Campaign metadata");
@@ -188,9 +194,14 @@ export async function PUT(request: Request, ctx: Ctx) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to save campaign meta";
+    if (error instanceof GoogleAuthError) {
+      return jsonError(error.message, error.status);
+    }
     const status = /signature|must be signed|Invalid/i.test(message)
       ? 401
-      : 500;
+      : /Gmail|Google/i.test(message)
+        ? 403
+        : 500;
     return jsonError(message, status);
   }
 }

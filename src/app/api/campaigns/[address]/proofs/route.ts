@@ -15,6 +15,10 @@ import {
   buildContributionProofMessage,
   verifyWalletSignature,
 } from "@/lib/storage/wallet-auth";
+import {
+  GoogleAuthError,
+  requireGmailLinkedWallet,
+} from "@/lib/auth/google-session";
 
 type Ctx = { params: Promise<{ address: string }> };
 
@@ -140,6 +144,8 @@ export async function POST(request: Request, ctx: Ctx) {
       chainId,
     });
 
+    await requireGmailLinkedWallet(signer);
+
     // Optional Matchbox Discord gate (`MATCHBOX_PROOF_GATE`, server-only).
     await assertContributorDiscordEligibleForProofs(signer);
 
@@ -171,9 +177,12 @@ export async function POST(request: Request, ctx: Ctx) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to submit proof";
+    if (error instanceof GoogleAuthError) {
+      return jsonError(error.message, error.status);
+    }
     const status = /Already submitted/i.test(message)
       ? 409
-      : /Link Matchbox|Mezo Discord|discord:id|discord:membership|Connect the wallet linked/i.test(
+      : /Link Matchbox|Mezo Discord|discord:id|discord:membership|Connect the wallet linked|Gmail|Google/i.test(
             message,
           )
         ? 403
