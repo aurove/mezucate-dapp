@@ -22,6 +22,8 @@ import {
 } from "@/lib/tx-flow";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
+import { GmailLinkNotice } from "@/components/app/ui/GmailLinkNotice";
+import { useGmailWalletLink } from "@/lib/auth/use-gmail-link";
 
 type Props = {
   detail: CampaignDetail;
@@ -40,6 +42,7 @@ export function MigrateLegacyCampaignPanel({
   const { address } = useAccount();
   const chainId = useChainId();
   const { data: walletClient } = useWalletClient();
+  const gmailLink = useGmailWalletLink();
   const appChain = getAppChain();
   const [migratedAddress, setMigratedAddress] = useState<Address | null>(null);
 
@@ -173,6 +176,12 @@ export function MigrateLegacyCampaignPanel({
         </p>
       ) : null}
 
+      {address && isCreator && !gmailLink.loading && !gmailLink.linked ? (
+        <div className="mt-4">
+          <GmailLinkNotice message={gmailLink.message} />
+        </div>
+      ) : null}
+
       {migratedAddress ? (
         <p className="m-0 mt-3 text-sm font-semibold text-forest">
           Deployed · {shortAddress(migratedAddress)}
@@ -182,7 +191,11 @@ export function MigrateLegacyCampaignPanel({
       <div className="mt-5">
         <TransactionFlowButton
           steps={steps}
-          disabled={!merkleFactoryReady || Boolean(address && !isCreator)}
+          disabled={
+            !merkleFactoryReady ||
+            Boolean(address && !isCreator) ||
+            !gmailLink.linked
+          }
           onComplete={onComplete}
         >
           Deploy new campaign

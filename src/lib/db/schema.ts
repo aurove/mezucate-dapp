@@ -285,6 +285,54 @@ export const idxPositionMinted = pgTable(
   ],
 );
 
+/** Supabase Google account linked to one wallet. One Gmail, one wallet. */
+export const googleWalletLinks = pgTable(
+  "google_wallet_links",
+  {
+    userId: uuid("user_id").primaryKey(),
+    email: text("email").notNull(),
+    walletAddress: text("wallet_address").notNull(),
+    linkedAt: timestamp("linked_at", { withTimezone: true })
+      .notNull()
+      .default(sql`public.mezucate_blockchain_now()`),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .default(sql`public.mezucate_blockchain_now()`),
+  },
+  (table) => [
+    uniqueIndex("google_wallet_links_wallet_uidx").on(table.walletAddress),
+    uniqueIndex("google_wallet_links_email_uidx").on(table.email),
+    check(
+      "google_wallet_links_wallet_lowercase",
+      sql`${table.walletAddress} = lower(${table.walletAddress})`,
+    ),
+    check(
+      "google_wallet_links_email_lowercase",
+      sql`${table.email} = lower(${table.email})`,
+    ),
+  ],
+);
+
+/** Per Google-account faucet cooldown. */
+export const faucetClaims = pgTable(
+  "faucet_claims",
+  {
+    userId: uuid("user_id").primaryKey(),
+    walletAddress: text("wallet_address").notNull(),
+    lastClaimAt: timestamp("last_claim_at", { withTimezone: true }).notNull(),
+    nextEligibleAt: timestamp("next_eligible_at", {
+      withTimezone: true,
+    }).notNull(),
+    txHash: text("tx_hash"),
+  },
+  (table) => [
+    check(
+      "faucet_claims_wallet_lowercase",
+      sql`${table.walletAddress} = lower(${table.walletAddress})`,
+    ),
+  ],
+);
+
 /**
  * Optional Matchbox-linked profile. Primary key is wallet_address (lowercase).
  * Written on Matchbox OAuth callback when the user links from Settings.
@@ -625,6 +673,8 @@ export type ScanCursorRow = typeof scanCursors.$inferSelect;
 export type IdxCampaignCreatedRow = typeof idxCampaignCreated.$inferSelect;
 export type IdxYieldAllocatedRow = typeof idxYieldAllocated.$inferSelect;
 export type IdxPositionMintedRow = typeof idxPositionMinted.$inferSelect;
+export type GoogleWalletLinkRow = typeof googleWalletLinks.$inferSelect;
+export type FaucetClaimRow = typeof faucetClaims.$inferSelect;
 export type MatchboxProfileRow = typeof matchboxProfiles.$inferSelect;
 export type NewMatchboxProfileRow = typeof matchboxProfiles.$inferInsert;
 export type GrowthCampaignRow = typeof growthCampaigns.$inferSelect;

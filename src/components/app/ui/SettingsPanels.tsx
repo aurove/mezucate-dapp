@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
 import { useUserDrawer } from "../UserDrawerContext";
+import { GoogleAccountPanel } from "./GoogleAccountPanel";
 
 function formatJoinedAt(value: string | null | undefined) {
   if (!value) return "—";
@@ -176,6 +177,8 @@ export function SettingsPanels() {
             </div>
           )}
         </section>
+
+        <GoogleAccountPanel />
 
         <section className="rounded-2xl border border-forest/10 bg-white p-6 lg:col-span-2">
           <h2 className="m-0 mb-4 text-lg font-bold text-forest">Preferences</h2>

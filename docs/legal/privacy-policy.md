@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 27 December 2026
+**Last updated:** 28 December 2026
 
 ## 1. Who we are
 
@@ -19,17 +19,17 @@ The Service currently runs on the Mezo testnet (chain ID 31611). Testnet assets 
 
 ## 2. What this policy covers
 
-This policy covers the Mezucate website and application. It does not cover the smart contracts themselves (the CampaignFactory and PositionRegistry contracts and the campaign contracts they create), which are public and run on a blockchain that we do not control. It also does not cover third-party sites, wallets or services that we link to, such as your wallet provider, Matchbox, Discord, X, Telegram, or the Mezo network.
+This policy covers the Mezucate website and application. It does not cover the smart contracts themselves (the CampaignFactory and PositionRegistry contracts and the campaign contracts they create), which are public and run on a blockchain that we do not control. It also does not cover third-party sites, wallets or services that we link to, such as your wallet provider, Google, Matchbox, Discord, X, Telegram, or the Mezo network.
 
 ## 3. Important: blockchain data is public and permanent
 
 When you send a transaction (for example creating a campaign, depositing, donating, allocating rewards or claiming), the transaction and your wallet address are recorded on the Mezo blockchain. This data is public, is copied across many independent computers, and cannot be altered or deleted by us or anyone else. Because of this, we cannot honour a request to erase on-chain data. This limits your rights of erasure and rectification for on-chain data (see section 11).
 
-A wallet address is a pseudonymous identifier. We treat it as personal data whenever it can be linked to you, for example when you link a Matchbox or Discord account, contact us, or when we combine it with other information.
+A wallet address is a pseudonymous identifier. We treat it as personal data whenever it can be linked to you, for example when you link a Gmail, Matchbox or Discord account, contact us, or when we combine it with other information.
 
 ## 4. What data we collect
 
-We aim to collect as little as possible. We do not ask for your name, email address, phone number or postal address to use the core Service.
+We aim to collect as little as possible. We do not ask for your name, phone number or postal address. We ask for a Gmail address only when you sign in with Google to link a wallet.
 
 ### 4.1 Data you provide or generate by using the Service
 
@@ -41,6 +41,7 @@ We aim to collect as little as possible. We do not ask for your name, email addr
 | Contribution proofs: title, summary, proof link or text, contributor address, campaign, week | When you submit a weekly proof | Our database (visible to other users of the campaign) |
 | Referral data: referral code, referrer address, referred address, status, timestamp | When you open an invite link or confirm a referral | Our database; the code is also kept in your browser (see our Cookie Policy) |
 | Optional Matchbox link: wallet address and network, a Matchbox-specific user identifier, Discord ID, Discord username, display name, avatar link and the date you joined the Mezo Discord (as permitted by the scopes you approve) | Only if you choose "Link Matchbox" in Settings | Our database (keyed by wallet address) and an encrypted session cookie |
+| Gmail Google account: email address, Google/Supabase user identifier, and the wallet you link to it | When you sign in with Google and link a wallet in Settings. A linked Gmail wallet is required to post proofs, create a campaign, and use the optional testnet faucet | Our database and Supabase Auth session cookies |
 | Messages you send us | When you contact us by email, X or Telegram | Our email system and those platforms |
 
 ### 4.2 Data from the blockchain
@@ -64,6 +65,7 @@ We do not knowingly collect special categories of personal data, government iden
 | --- | --- | --- |
 | Run the application: show campaigns, record proofs, calculate points and rewards, process referrals | Wallet address, proofs, referral data, indexed blockchain data | Providing the features you ask for when you connect a wallet and use the Service, and legitimate interests in operating it |
 | Optionally link your Matchbox / Discord identity (Settings) | Matchbox and Discord data | Your consent, which you can withdraw by unlinking |
+| Require a Gmail-linked wallet before proofs, campaign creation, and the optional testnet faucet | Gmail address, Google user identifier, linked wallet, faucet claim times | Providing the features you ask for, and legitimate interests in limiting abuse of proofs, campaign creation, and the faucet |
 | Keep the Service secure, prevent abuse and fraudulent referrals | Wallet address, IP address, logs | Legitimate interests |
 | Measure and improve how the Service is used (reach, pages, device types) | Analytics data | Your consent (cookie banner) |
 | Respond to your messages and requests | Contact details and message content | Legitimate interests |
@@ -78,8 +80,9 @@ We share personal data only with providers that help us run the Service, and whe
 | Recipient | Role | Purpose |
 | --- | --- | --- |
 | Vercel Inc. | Processor (hosting) | Host the website and APIs; request logs |
-| Hosted PostgreSQL database provider | Processor | Store campaign, proof, referral, indexed blockchain and Matchbox profile data. We do not currently name the provider in this policy; ask us through the channels above if you need it |
-| Google LLC / Google Ireland Limited | Processor (analytics), only after consent | Google Analytics 4 |
+| Hosted PostgreSQL database provider | Processor | Store campaign, proof, referral, indexed blockchain, Matchbox profile, Gmail wallet-link and faucet cooldown data. We do not currently name the provider in this policy; ask us through the channels above if you need it |
+| Google LLC / Google Ireland Limited | Processor (analytics), only after consent; independent controller / identity provider if you sign in with Google | Google Analytics 4; Google sign-in |
+| Supabase | Processor | Google sign-in sessions and the hosted database when that deployment uses Supabase |
 | Matchbox ID (id.matchbox.markets) | Independent controller / identity provider | Authenticate you if you link Matchbox |
 | Mezo public RPC endpoints | Independent infrastructure | Read blockchain data and broadcast your signed transactions |
 | Your wallet provider (and WalletConnect / Reown, only if the deployment you use has it enabled) | Independent controller | Connect your wallet |
@@ -105,6 +108,7 @@ Our Cookie Policy lists every cookie and storage item and how to control them.
 | --- | --- |
 | Analytics data in Google Analytics | 14 months, then deleted automatically by Google Analytics |
 | Matchbox profile data (wallet, Discord fields) | Until you ask us to delete it. We also aim to delete profiles with no activity for 12 months. There is no automatic deletion yet, so this review is done by hand |
+| Gmail wallet link and faucet cooldown | Until you unlink Gmail or ask us to delete it |
 | Contribution proofs, campaign metadata, referral records | 24 months after the campaign ends, because they support reward calculation and dispute handling |
 | Indexed blockchain data | As long as the Service operates; it mirrors public data |
 | Encrypted session cookie | Up to 30 days |
