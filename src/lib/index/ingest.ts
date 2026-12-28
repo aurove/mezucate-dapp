@@ -220,7 +220,11 @@ async function verifyAndLoadCanonicalLogs(input: {
     }
   }
 
-  const def = getIndexedEvent(input.eventKey, input.chainId);
+  const def = getIndexedEvent(
+    input.eventKey,
+    input.chainId,
+    input.sourceAddress,
+  );
   if (!def) throw new Error(`Unknown eventKey: ${input.eventKey}`);
   const rpcLogs = (await publicClient.getLogs({
     address: input.sourceAddress,
@@ -685,10 +689,10 @@ export async function ingestEventBatch(
   requireIndexDatabase();
   assertAllowedChain(body.chainId);
 
-  const def = getIndexedEvent(body.eventKey, body.chainId);
+  const sourceAddress = requireAddress(body.sourceAddress, "sourceAddress");
+  const def = getIndexedEvent(body.eventKey, body.chainId, sourceAddress);
   if (!def) throw new Error(`Unknown eventKey: ${body.eventKey}`);
 
-  const sourceAddress = requireAddress(body.sourceAddress, "sourceAddress");
   const fromBlock = parseBlock(body.fromBlock, "fromBlock");
   const toBlock = parseBlock(body.toBlock, "toBlock");
   if (toBlock < fromBlock) throw new Error("toBlock must be >= fromBlock");

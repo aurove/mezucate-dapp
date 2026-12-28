@@ -17,6 +17,7 @@ export {
   getIndexedEvent,
   isIndexedEventKey,
   resolveContractSource,
+  resolveContractSources,
 } from "./registry";
 export type { IndexedEventDefinition, SourceKind } from "./registry";
 export type {
