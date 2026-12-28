@@ -110,7 +110,7 @@ export function DiscoverFilters({
   initialSeed?: DiscoverSeedCampaign[];
 }) {
   const [query, setQuery] = useState("");
-  const [chip, setChip] = useState<string>("Live");
+  const [chip, setChip] = useState<string>("High pool");
   const appChain = getAppChain();
   const chainId = appChain.id;
   const contractsReady = contractsDeployedOn(chainId);
