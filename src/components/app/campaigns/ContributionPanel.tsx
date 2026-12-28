@@ -28,8 +28,6 @@ import {
 import { notify } from "@/lib/notifications";
 import type { Address } from "viem";
 import { ProofThread } from "./ProofThread";
-import { GmailLinkNotice } from "@/components/app/ui/GmailLinkNotice";
-import { useGmailWalletLink } from "@/lib/auth/use-gmail-link";
 
 function fieldClass() {
   return "w-full min-h-11 px-4 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30";
@@ -54,7 +52,6 @@ export function ContributionPanel({
     matchboxProofGate,
   } = useAuth();
   const queryClient = useQueryClient();
-  const gmailLink = useGmailWalletLink();
   const blockchainTime = useBlockchainTimeMs();
   const epoch =
     blockchainTime == null
@@ -107,7 +104,6 @@ export function ContributionPanel({
     discordGateOk &&
     Boolean(title.trim()) &&
     Boolean(proofUrl.trim() || proofText.trim()) &&
-    gmailLink.linked &&
     !submitting;
 
   const submitDisabledReason = useMemo(() => {
@@ -121,9 +117,6 @@ export function ContributionPanel({
     if (matchboxProofGate && !discordGate.ok) {
       return proofDiscordGateMessage(discordGate);
     }
-    if (!gmailLink.linked) {
-      return gmailLink.message || "Link this wallet to a Gmail account.";
-    }
     if (!title.trim()) {
       return "Add a title to enable submit.";
     }
@@ -134,8 +127,6 @@ export function ContributionPanel({
   }, [
     address,
     discordGate,
-    gmailLink.linked,
-    gmailLink.message,
     isConnected,
     matchboxProofGate,
     proofText,
@@ -215,10 +206,7 @@ export function ContributionPanel({
               days.
             </>
           ) : (
-            <>
-              {" "}
-              Submitting requires a connected wallet linked to a Gmail account.
-            </>
+            <> Submitting requires a connected wallet signature.</>
           )}
         </p>
 
@@ -226,10 +214,6 @@ export function ContributionPanel({
           <p className="m-0 text-xs font-semibold text-tan">
             Storage offline — set DATABASE_URL to enable proofs.
           </p>
-        ) : null}
-
-        {isConnected && !gmailLink.loading && !gmailLink.linked ? (
-          <GmailLinkNotice message={gmailLink.message} />
         ) : null}
 
         {matchboxProofGate && !authLoading && isConnected && !discordGate.ok ? (

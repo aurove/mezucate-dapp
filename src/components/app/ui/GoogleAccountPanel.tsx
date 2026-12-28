@@ -205,16 +205,15 @@ export function GoogleAccountPanel() {
     if (session.linkedWallet) {
       return `This Gmail is linked to ${shortAddress(session.linkedWallet)}. Connect that wallet, or link the connected wallet to move the link.`;
     }
-    return `${session.email} is signed in. Link the connected wallet to post proofs and create campaigns.`;
+    return `${session.email} is signed in. Link the connected wallet to use the optional testnet faucet.`;
   }, [session]);
 
   return (
     <section className="rounded-2xl border border-forest/10 bg-white p-6 lg:col-span-2">
       <h2 className="m-0 mb-1 text-lg font-bold text-forest">Gmail account</h2>
       <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-        Proof posts and campaign launches need a wallet linked to a Gmail
-        account through Google sign-in. Each Gmail account keeps its own faucet
-        cooldown.
+        Google sign-in is optional. Link a Gmail wallet to use the optional
+        testnet faucet. Each Gmail account keeps its own faucet cooldown.
       </p>
       <p className="m-0 mb-4 rounded-xl bg-sage/20 px-3.5 py-3 text-sm text-forest-deep">
         {statusLine}

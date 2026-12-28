@@ -27,8 +27,6 @@ import {
 } from "@/lib/tx-flow";
 import { getAppChain } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
-import { GmailLinkNotice } from "@/components/app/ui/GmailLinkNotice";
-import { useGmailWalletLink } from "@/lib/auth/use-gmail-link";
 
 type Props = {
   detail: CampaignDetail;
@@ -50,7 +48,6 @@ export function MigrateLegacyCampaignPanel({
   const chainId = useChainId();
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
-  const gmailLink = useGmailWalletLink();
   const appChain = getAppChain();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -259,12 +256,6 @@ export function MigrateLegacyCampaignPanel({
         </p>
       ) : null}
 
-      {address && isCreator && !gmailLink.loading && !gmailLink.linked ? (
-        <div className="mt-4">
-          <GmailLinkNotice message={gmailLink.message} />
-        </div>
-      ) : null}
-
       {existingSuccessor ? (
         <p className="m-0 mt-3 text-sm font-semibold text-forest">
           Successor ·{" "}
@@ -290,8 +281,7 @@ export function MigrateLegacyCampaignPanel({
               busy ||
               !merkleFactoryReady ||
               Boolean(address && !isCreator) ||
-              !walletClient ||
-              !gmailLink.linked
+              !walletClient
             }
             className="inline-flex min-h-11 items-center justify-center rounded-full bg-forest px-5 text-sm font-semibold text-cream disabled:opacity-50"
           >
@@ -303,8 +293,7 @@ export function MigrateLegacyCampaignPanel({
             disabled={
               busy ||
               !merkleFactoryReady ||
-              Boolean(address && !isCreator) ||
-              !gmailLink.linked
+              Boolean(address && !isCreator)
             }
             onComplete={onComplete}
           >
