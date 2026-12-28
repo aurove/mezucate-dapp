@@ -16,8 +16,13 @@ import {
 import { useAuth } from "@/lib/auth/provider";
 import { getAppChain } from "@/lib/web3/chains";
 import { shortAddress } from "@/lib/web3/format";
-import { hasWalletConnect } from "@/lib/web3/wagmi";
+import { hasWalletConnect, showBurner } from "@/lib/web3/wagmi";
 import { ensureWalletConnectConnector } from "@/lib/web3/walletConnectLazy";
+import {
+  findLocalBurnerByAddress,
+  isLocalTestnetRpc,
+} from "@/lib/web3/burners";
+import { BurnerWalletPicker } from "./BurnerWalletPicker";
 import { useUserDrawer } from "./UserDrawerContext";
 
 function connectorLabel(id: string, name: string) {
@@ -76,16 +81,20 @@ export function UserDrawer() {
     };
   }, [open]);
 
+  const showLocalBurnerPicker = mounted && showBurner && isLocalTestnetRpc();
+  const activeLocalBurner = findLocalBurnerByAddress(address);
+
   const uniqueConnectors = useMemo(() => {
     if (!mounted) return [];
     const seen = new Set<string>();
     return connectors.filter((c) => {
       if (seen.has(c.id)) return false;
       if (c.id === "walletConnect" && !hasWalletConnect) return false;
+      if (c.id === "burnerWallet" && showLocalBurnerPicker) return false;
       seen.add(c.id);
       return true;
     });
-  }, [connectors, mounted]);
+  }, [connectors, mounted, showLocalBurnerPicker]);
 
   useEffect(() => {
     if (!open) {
@@ -205,7 +214,11 @@ export function UserDrawer() {
                 <div>
                   <p className="m-0 text-xs font-semibold text-mute mb-1">
                     Connected
-                    {connector?.name ? ` · ${connector.name}` : ""}
+                    {activeLocalBurner
+                      ? ` · ${activeLocalBurner.label}`
+                      : connector?.name
+                        ? ` · ${connector.name}`
+                        : ""}
                   </p>
                   <p className="m-0 font-mono text-[12px] text-forest break-all">
                     {address}
@@ -249,6 +262,8 @@ export function UserDrawer() {
                   </p>
                 ) : null}
 
+                {showLocalBurnerPicker ? <BurnerWalletPicker compact /> : null}
+
                 <button
                   type="button"
                   onClick={() => disconnect()}
@@ -268,6 +283,7 @@ export function UserDrawer() {
                     <p className="m-0 text-xs text-mute">Loading wallets…</p>
                   ) : (
                     <>
+                      {showLocalBurnerPicker ? <BurnerWalletPicker /> : null}
                       {uniqueConnectors.map((c) => (
                         <button
                           key={c.uid}
