@@ -388,6 +388,40 @@ export function CampaignView({
             <div className="mt-2">
               <CampaignMarkdown source={description} />
             </div>
+            {storedMeta?.migratedTo ? (
+              <div className="mt-4 rounded-2xl border border-tan/40 bg-tan/10 p-4">
+                <p className="m-0 text-sm font-semibold text-forest">
+                  This campaign has moved
+                </p>
+                <p className="m-0 mt-1 text-sm leading-relaxed text-mute">
+                  {storedMeta.migrationNotice ||
+                    "Continue on the Merkle replacement campaign."}
+                </p>
+                <Link
+                  href={`/app/campaigns/${storedMeta.migratedTo}`}
+                  className="mt-2 inline-flex text-sm font-semibold text-forest underline"
+                >
+                  Open {shortAddress(storedMeta.migratedTo)}
+                </Link>
+              </div>
+            ) : null}
+            {storedMeta?.migratedFrom ? (
+              <div className="mt-4 rounded-2xl border border-forest/10 bg-cream p-4">
+                <p className="m-0 text-sm font-semibold text-forest">
+                  Continues a legacy campaign
+                </p>
+                <p className="m-0 mt-1 text-sm leading-relaxed text-mute">
+                  {storedMeta.migrationNotice ||
+                    "This Merkle campaign replaces an earlier ballot campaign."}
+                </p>
+                <Link
+                  href={`/app/campaigns/${storedMeta.migratedFrom}`}
+                  className="mt-2 inline-flex text-sm font-semibold text-forest underline"
+                >
+                  Open {shortAddress(storedMeta.migratedFrom)}
+                </Link>
+              </div>
+            ) : null}
             <dl className="m-0 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono text-mute">
               <div>
                 <dt className="inline text-tan">Campaign </dt>
@@ -489,6 +523,7 @@ export function CampaignView({
           name={title}
           description={description}
           marketKey={storedMeta?.marketKey ?? detail.marketKey}
+          migratedTo={storedMeta?.migratedTo}
         />
       ) : null}
 

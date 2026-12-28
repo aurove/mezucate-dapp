@@ -34,6 +34,9 @@ export type CampaignMetaDto = {
   id20Symbol: string | null;
   id20Decimals: number | null;
   fundsUpdatedAt: string | null;
+  migratedTo: string | null;
+  migratedFrom: string | null;
+  migrationNotice: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -60,14 +63,28 @@ async function signAndPutMeta(input: {
   name: string;
   description: string;
   marketKey?: string | null;
+  migratedTo?: string | null;
+  migratedFrom?: string | null;
+  migrationNotice?: string | null;
 }) {
   const at = await getBlockchainISOString();
+  const migration =
+    input.migratedTo !== undefined ||
+    input.migratedFrom !== undefined ||
+    input.migrationNotice !== undefined
+      ? {
+          migratedTo: input.migratedTo ?? null,
+          migratedFrom: input.migratedFrom ?? null,
+          migrationNotice: input.migrationNotice ?? null,
+        }
+      : null;
   const message = buildCampaignMetaMessage({
     chainId: input.chainId,
     campaign: input.campaign,
     name: input.name,
     description: input.description,
     at,
+    ...(migration ?? {}),
   });
   const signature = (await input.walletClient.signMessage({
     account: input.account,
@@ -82,6 +99,7 @@ async function signAndPutMeta(input: {
       name: input.name,
       description: input.description,
       marketKey: input.marketKey ?? null,
+      ...(migration ?? {}),
       at,
       address: input.account,
       signature,
@@ -149,6 +167,9 @@ export async function saveCampaignMeta(input: {
   name: string;
   description: string;
   marketKey?: string | null;
+  migratedTo?: string | null;
+  migratedFrom?: string | null;
+  migrationNotice?: string | null;
 }) {
   return signAndPutMeta(input);
 }

@@ -53,6 +53,9 @@ export type ResolvedCampaignMeta = {
   id20Symbol: string | null;
   id20Decimals: number | null;
   fundsUpdatedAt: Date | null;
+  migratedTo: string | null;
+  migratedFrom: string | null;
+  migrationNotice: string | null;
   createdAt: Date;
   updatedAt: Date;
   linked: boolean;
@@ -100,9 +103,23 @@ function mapResolved(
     createBlockNumber: created?.blockNumber ?? null,
     createdTxHash: row.createTxHash,
     ...mapFundsFromRow(row),
+    migratedTo: row.migratedTo ?? null,
+    migratedFrom: row.migratedFrom ?? null,
+    migrationNotice: row.migrationNotice ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     linked: Boolean(row.createTxHash && created),
+  };
+}
+
+function emptyMigrationPointer(): Pick<
+  ResolvedCampaignMeta,
+  "migratedTo" | "migratedFrom" | "migrationNotice"
+> {
+  return {
+    migratedTo: null,
+    migratedFrom: null,
+    migrationNotice: null,
   };
 }
 
@@ -312,6 +329,7 @@ export async function listCampaignMetas(input: {
         createBlockNumber: created.blockNumber,
         createdTxHash: created.txHash,
         ...emptyFundsSnapshot(),
+        ...emptyMigrationPointer(),
         createdAt: now,
         updatedAt: now,
         linked: true,
@@ -406,12 +424,20 @@ export async function ensureCampaignsSubscribedToCreateEvents(
  * Upsert off-chain name/description(/market_key). Links to idx_campaign_created
  * when present; never overwrites an existing create-event FK.
  */
+function optionalAddressKey(value: string | null | undefined): string | null {
+  if (value == null || value.trim() === "") return null;
+  return storageAddressKey(value);
+}
+
 export async function upsertCampaignMeta(input: {
   chainId: number;
   address: string;
   name: string;
   description: string;
   marketKey?: string | null;
+  migratedTo?: string | null;
+  migratedFrom?: string | null;
+  migrationNotice?: string | null;
 }): Promise<ResolvedCampaignMeta> {
   requireDatabase();
   const address = storageAddressKey(input.address);
@@ -420,6 +446,25 @@ export async function upsertCampaignMeta(input: {
     ? new Date((await getBlockTime(created.blockNumber, input.chainId)).timestampMs)
     : await getBlockchainDate(input.chainId);
   const now = sql`public.mezucate_blockchain_now()`;
+  const migratedTo =
+    input.migratedTo === undefined
+      ? undefined
+      : optionalAddressKey(input.migratedTo);
+  const migratedFrom =
+    input.migratedFrom === undefined
+      ? undefined
+      : optionalAddressKey(input.migratedFrom);
+  const migrationNotice =
+    input.migrationNotice === undefined
+      ? undefined
+      : input.migrationNotice?.trim() || null;
+
+  if (migratedTo && migratedTo === address) {
+    throw new Error("migratedTo cannot be the same campaign");
+  }
+  if (migratedFrom && migratedFrom === address) {
+    throw new Error("migratedFrom cannot be the same campaign");
+  }
 
   const [row] = await db
     .insert(campaigns)
@@ -429,6 +474,9 @@ export async function upsertCampaignMeta(input: {
       name: input.name.trim(),
       description: input.description.trim(),
       marketKey: input.marketKey ?? null,
+      migratedTo: migratedTo ?? null,
+      migratedFrom: migratedFrom ?? null,
+      migrationNotice: migrationNotice ?? null,
       createTxHash: created?.txHash ?? null,
       createLogIndex: created?.logIndex ?? null,
       createdAt,
@@ -440,6 +488,9 @@ export async function upsertCampaignMeta(input: {
         name: input.name.trim(),
         description: input.description.trim(),
         marketKey: input.marketKey ?? null,
+        ...(migratedTo !== undefined ? { migratedTo } : {}),
+        ...(migratedFrom !== undefined ? { migratedFrom } : {}),
+        ...(migrationNotice !== undefined ? { migrationNotice } : {}),
         // Immutable-when-set: only fill FK if still null (also enforced by trigger).
         ...(created
           ? {
