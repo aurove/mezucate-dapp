@@ -19,6 +19,7 @@ import { UnverifiedBadge } from "@/components/app/ui/UnverifiedBadge";
 import {
   campaignDisplayName,
   campaignStatusFromFunds,
+  campaignSupportsMerkle,
   fetchCampaignDetail,
   formatRpcError,
   type CampaignDetail,
@@ -37,6 +38,7 @@ import { absoluteUrl } from "@/lib/site";
 import { CampaignSideDrawer } from "./CampaignSideDrawer";
 import { ContributionPanel } from "./ContributionPanel";
 import { CreatorPanel } from "./CreatorPanel";
+import { MigrateLegacyCampaignPanel } from "./MigrateLegacyCampaignPanel";
 import { ProofThread } from "./ProofThread";
 import { SponsorPanel } from "./SponsorPanel";
 
@@ -258,6 +260,18 @@ export function CampaignView({
     staleTime: 15_000,
   });
 
+  const merkleQuery = useQuery({
+    queryKey: ["campaign-merkle", chainId, campaignAddress],
+    enabled: Boolean(campaignAddress && publicClient),
+    queryFn: async () => {
+      if (!campaignAddress || !publicClient) {
+        throw new Error("Missing campaign or client");
+      }
+      return campaignSupportsMerkle(publicClient, campaignAddress);
+    },
+    staleTime: 30_000,
+  });
+
   const dbShell = useMemo(() => {
     if (!campaignAddress || !metaQuery.data?.campaign) return null;
     return detailShellFromMeta(campaignAddress, metaQuery.data.campaign);
@@ -468,6 +482,15 @@ export function CampaignView({
           </div>
         </div>
       </section>
+
+      {merkleQuery.data === false ? (
+        <MigrateLegacyCampaignPanel
+          detail={detail}
+          name={title}
+          description={description}
+          marketKey={storedMeta?.marketKey ?? detail.marketKey}
+        />
+      ) : null}
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppStat

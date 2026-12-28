@@ -5,10 +5,14 @@ import { getBlockchainTimeMs, getBlockTime } from "@/lib/web3/blockchain-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { decodeEventLog, type Address, type Log } from "viem";
+import { type Address, type Log } from "viem";
 import { useAccount, useChainId, useWalletClient } from "wagmi";
-import { getContractAbi, getContractAddress } from "@/contracts";
-import { writeCampaignLocalMeta } from "@/lib/campaigns";
+import { getContractAddress } from "@/contracts";
+import {
+  factoryCreateTakesMaxRecipients,
+  parseCampaignCreated,
+  writeCampaignLocalMeta,
+} from "@/lib/campaigns";
 import { notify } from "@/lib/notifications";
 import { getExplorerAddressUrl, shortHash } from "@/lib/notifications/urls";
 import { getId20Markets, type Id20Market } from "@/lib/markets/id20";
@@ -23,40 +27,6 @@ import { getAppChain } from "@/lib/web3/chains";
 import { MarkdownDescriptionField } from "@/components/app/ui/MarkdownDescriptionField";
 
 const MAX_RECIPIENTS_CAP = 64;
-
-function factoryCreateTakesMaxRecipients(chainId: number): boolean {
-  const abi = getContractAbi(chainId, "CampaignFactory");
-  if (!abi) return true;
-  const create = abi.find(
-    (item) => item.type === "function" && item.name === "create",
-  );
-  if (!create || create.type !== "function") return true;
-  return create.inputs.some((input) => input.name === "maxRecipients_");
-}
-
-function parseCampaignCreated(
-  logs: Log[],
-  chainId: number,
-): Address | null {
-  const abi = getContractAbi(chainId, "CampaignFactory");
-  if (!abi) return null;
-
-  for (const log of logs) {
-    try {
-      const decoded = decodeEventLog({
-        abi,
-        data: log.data,
-        topics: log.topics,
-      });
-      if (decoded.eventName !== "CampaignCreated") continue;
-      const args = decoded.args as { campaign?: Address };
-      if (args.campaign) return args.campaign;
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
 
 export function NewCampaignForm() {
   const router = useRouter();

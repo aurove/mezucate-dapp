@@ -22,6 +22,10 @@ export {
   type FetchCampaignSummariesOpts,
 } from "./fetchCampaigns";
 export {
+  factoryCreateTakesMaxRecipients,
+  parseCampaignCreated,
+} from "./create";
+export {
   campaignDisplayName,
   formatId20Amount,
   formatId20AmountExact,
