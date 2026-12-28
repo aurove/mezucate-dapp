@@ -1,3 +1,4 @@
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
 import { NextResponse } from "next/server";
 import { isAddress, type Hex } from "viem";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         configured: false,
         campaign: null,
-        epoch: currentEpoch(),
+        epoch: currentEpoch(await getBlockchainSeconds()),
       });
     }
 
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      assertSignedAtFresh(at);
+      await assertSignedAtFresh(at);
     } catch (error) {
       return NextResponse.json(
         {
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
     const epochRaw = body.epoch;
     const epoch =
       epochRaw == null || epochRaw === ""
-        ? currentEpoch()
+        ? currentEpoch(await getBlockchainSeconds())
         : Number(epochRaw);
     if (!Number.isInteger(epoch) || epoch < 0) {
       return NextResponse.json({ error: "Invalid epoch" }, { status: 400 });

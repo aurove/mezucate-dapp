@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockchainISOString } from "@/lib/web3/blockchain-time";
+
 import Link from "next/link";
 import { ArrowRight, X as CloseIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -99,7 +101,7 @@ export function UserDrawer() {
       const message = [
         "Mezucate wallet verification",
         `Address: ${address}`,
-        `At: ${new Date().toISOString()}`,
+        `At: ${await getBlockchainISOString()}`,
       ].join("\n");
       await signMessageAsync({ message });
       setSignStatus("ok");

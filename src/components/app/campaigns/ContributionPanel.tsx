@@ -1,5 +1,8 @@
 "use client";
 
+import { useBlockchainTimeMs } from "@/lib/web3/useBlockchainTime";
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -49,7 +52,11 @@ export function ContributionPanel({
     matchboxProofGate,
   } = useAuth();
   const queryClient = useQueryClient();
-  const epoch = currentEpoch();
+  const blockchainTime = useBlockchainTimeMs();
+  const epoch =
+    blockchainTime == null
+      ? null
+      : currentEpoch(Math.floor(blockchainTime / 1000));
 
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -82,14 +89,16 @@ export function ContributionPanel({
         discordJoinedAt: authenticated ? user?.discordJoinedAt : null,
         matchboxWallet: authenticated ? user?.walletAddress : null,
         contributorWallet: address ?? null,
+        nowMs: blockchainTime ?? undefined,
       }),
-    [address, authenticated, user],
+    [address, authenticated, user, blockchainTime],
   );
 
   const discordGateOk = !matchboxProofGate || discordGate.ok;
 
   const canSubmit =
     isConnected &&
+    epoch != null &&
     Boolean(walletClient && address) &&
     !myProof &&
     discordGateOk &&
@@ -131,6 +140,7 @@ export function ContributionPanel({
     if (!walletClient || !address) return;
     setSubmitting(true);
     try {
+      const epoch = currentEpoch(await getBlockchainSeconds());
       await submitContributionProof({
         walletClient,
         account: address,
@@ -169,9 +179,16 @@ export function ContributionPanel({
           Creators submit one proof per 7-day Proof Week (
           <span className="font-mono">timestamp / 1 week</span>, same cadence as
           Mezo/Aurove RewardsBook). Current proof week{" "}
-          <span className="font-mono text-forest font-semibold">{epoch}</span>
-          {" · "}
-          {formatEpochWindow(epoch)}. Brands reward last week’s verified
+          {epoch == null ? (
+            <span>Loading blockchain time…</span>
+          ) : (
+            <>
+              <span className="font-mono text-forest font-semibold">{epoch}</span>
+              {" · "}
+              {formatEpochWindow(epoch)}.
+            </>
+          )}{" "}
+          Brands reward last week’s verified
           submissions in the following week.
           {matchboxProofGate ? (
             <>

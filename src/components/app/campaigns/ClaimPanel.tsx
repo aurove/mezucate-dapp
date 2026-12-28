@@ -8,9 +8,15 @@ import { Panel } from "@/components/app/ui/Panel";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import {
+  CLAIM_MULTICALL_BATCH_SIZE,
   campaignAbi,
+  campaignSupportsMerkle,
+  chunkClaimCampaigns,
+  encodeCampaignSettleMerkleCall,
+  fetchCampaignClaimable,
   fetchUnclaimedMerkleLeaves,
   legacyCampaignAbi,
+  multicall3Abi,
   type CampaignDetail,
 } from "@/lib/campaigns";
 import {
@@ -18,6 +24,7 @@ import {
   makeAddressWriteStep,
   type TxStep,
 } from "@/lib/tx-flow";
+import { MULTICALL3_ADDRESS } from "@/lib/web3/chains";
 
 function fieldClass() {
   return "w-full min-h-11 px-4 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30";
@@ -41,26 +48,45 @@ export function ClaimPanel({
       ? getAddress(recipient.trim())
       : address ?? null;
 
-  const merkleQuery = useQuery({
-    queryKey: ["merkle-proofs", chainId, detail.address, claimTo ?? "none"],
-    enabled: Boolean(claimTo && chainId && publicClient),
+  const merkleCapableQuery = useQuery({
+    queryKey: ["campaign-merkle-capable", chainId, detail.address],
+    enabled: Boolean(publicClient),
     queryFn: async () => {
-      if (!claimTo || !publicClient) return [];
-      return fetchUnclaimedMerkleLeaves(
-        publicClient,
-        chainId,
-        claimTo,
-        detail.address,
-      );
+      if (!publicClient) return false;
+      return campaignSupportsMerkle(publicClient, detail.address);
+    },
+    staleTime: 60_000,
+  });
+  const merkleCapable = merkleCapableQuery.data === true;
+
+  const merkleQuery = useQuery({
+    queryKey: ["merkle-claimable", chainId, detail.address, claimTo ?? "none"],
+    enabled: Boolean(merkleCapable && claimTo && chainId && publicClient),
+    queryFn: async () => {
+      if (!claimTo || !publicClient) {
+        return { claimable: BigInt(0), leaves: [] };
+      }
+      const [claimable, leaves] = await Promise.all([
+        fetchCampaignClaimable(publicClient, detail.address, claimTo),
+        fetchUnclaimedMerkleLeaves(
+          publicClient,
+          chainId,
+          claimTo,
+          detail.address,
+        ),
+      ]);
+      return { claimable, leaves };
     },
     staleTime: 5_000,
   });
 
-  const merkleLeaves = merkleQuery.data ?? [];
-  const merkleTotal = merkleLeaves.reduce(
+  const merkleLeaves = merkleQuery.data?.leaves ?? [];
+  const settledClaimable = merkleQuery.data?.claimable ?? BigInt(0);
+  const unsettledTotal = merkleLeaves.reduce(
     (sum, leaf) => sum + BigInt(leaf.amount),
     BigInt(0),
   );
+  const merkleTotal = settledClaimable + unsettledTotal;
 
   const shareSteps = useMemo((): TxStep[] => {
     if (!claimTo) return [];
@@ -80,27 +106,52 @@ export function ClaimPanel({
   }, [claimTo, detail.address]);
 
   const merkleSteps = useMemo((): TxStep[] => {
-    if (!claimTo || merkleLeaves.length === 0) return [];
-    return merkleLeaves.map((leaf) =>
+    if (!claimTo || merkleTotal === BigInt(0)) return [];
+    const settleCalls = merkleLeaves.map((leaf) =>
+      encodeCampaignSettleMerkleCall({
+        campaign: detail.address,
+        roundId: BigInt(leaf.roundId),
+        index: BigInt(leaf.index),
+        account: getAddress(leaf.account),
+        amount: BigInt(leaf.amount),
+        proof: leaf.proof as Hex[],
+      }),
+    );
+    const settleChunks = chunkClaimCampaigns(
+      settleCalls,
+      CLAIM_MULTICALL_BATCH_SIZE,
+    );
+    const settleSteps = settleChunks.map((chunk, i) =>
       makeAddressWriteStep({
-        key: `claim-merkle-${leaf.roundId}-${leaf.index}`,
-        label: `Claim Merkle round ${leaf.roundId}`,
+        key: `settle-merkle-batch-${i}`,
+        label:
+          settleChunks.length > 1
+            ? `Settle Merkle batch ${i + 1}/${settleChunks.length}`
+            : `Settle ${chunk.length} Merkle leaf${chunk.length === 1 ? "" : "s"}`,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [chunk],
+        },
+      }),
+    );
+    return [
+      ...settleSteps,
+      makeAddressWriteStep({
+        key: "claim-rewards",
+        label: "Claim accumulated rewards",
         displayLabelBtn: true,
         abi: campaignAbi as never,
         address: detail.address,
         variables: {
-          functionName: "claimMerkle",
-          args: [
-            BigInt(leaf.roundId),
-            BigInt(leaf.index),
-            getAddress(leaf.account),
-            BigInt(leaf.amount),
-            leaf.proof as Hex[],
-          ],
+          functionName: "claim",
+          args: [claimTo],
         },
       }),
-    );
-  }, [claimTo, detail.address, merkleLeaves]);
+    ];
+  }, [claimTo, detail.address, merkleLeaves, merkleTotal]);
 
   const canClaimSelf = detail.viewerShareOf > BigInt(0);
 
@@ -109,8 +160,10 @@ export function ClaimPanel({
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
           Claim Id20 rewards for verified content. Anyone can submit the claim;
-          tokens always go to the recipient. Cash out to MUSD from Cash out.
-          Ballot shares and Merkle round leaves are separate.
+          tokens always go to the recipient. Cash out to MUSD from Cash out.{" "}
+          {merkleCapable
+            ? "Merkle rounds accumulate into one withdrawable balance."
+            : "Ballot shares are claimed separately from cash-out."}
         </p>
         <UsdAmount
           amount={detail.viewerShareOf}
@@ -140,21 +193,27 @@ export function ClaimPanel({
           </button>
         ) : (
           <div className="flex flex-col gap-3">
-            <TransactionFlowButton
-              steps={shareSteps}
-              disabled={!claimTo || (claimTo === address && !canClaimSelf)}
-              onComplete={onDone}
-            >
-              {canClaimSelf ? "Claim ballot share" : "Claim ballot for recipient"}
-            </TransactionFlowButton>
+            {merkleCapableQuery.data === false ? (
+              <TransactionFlowButton
+                steps={shareSteps}
+                disabled={!claimTo || (claimTo === address && !canClaimSelf)}
+                onComplete={onDone}
+              >
+                {canClaimSelf ? "Claim ballot share" : "Claim ballot for recipient"}
+              </TransactionFlowButton>
+            ) : null}
 
-            {merkleQuery.isLoading ? (
-              <p className="m-0 text-xs text-mute">Checking Merkle leaves…</p>
-            ) : merkleLeaves.length > 0 ? (
+            {merkleCapable && merkleQuery.isLoading ? (
+              <p className="m-0 text-xs text-mute">Checking claimable rewards…</p>
+            ) : merkleCapable && merkleTotal > BigInt(0) ? (
               <>
                 <p className="m-0 text-xs text-mute">
-                  {merkleLeaves.length} unclaimed Merkle leaf
-                  {merkleLeaves.length === 1 ? "" : "s"}
+                  Withdrawable Merkle rewards
+                  {merkleLeaves.length > 0
+                    ? ` · ${merkleLeaves.length} leaf${
+                        merkleLeaves.length === 1 ? "" : "s"
+                      } still settling`
+                    : ""}
                 </p>
                 <UsdAmount
                   amount={merkleTotal}
@@ -168,13 +227,12 @@ export function ClaimPanel({
                   disabled={!claimTo}
                   onComplete={onDone}
                 >
-                  Claim Merkle reward
-                  {merkleLeaves.length === 1 ? "" : "s"}
+                  Claim rewards
                 </TransactionFlowButton>
               </>
-            ) : merkleQuery.data ? (
+            ) : merkleCapable && merkleQuery.data ? (
               <p className="m-0 text-xs text-mute">
-                No unclaimed Merkle leaf for this address on this campaign.
+                No withdrawable Merkle rewards for this address on this campaign.
               </p>
             ) : null}
           </div>

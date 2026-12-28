@@ -50,7 +50,7 @@ This is cheaper than storing every scanned range.
 | `idx_campaign_inbound_transfer` | Id20 `Transfer` → campaign | `campaign`, `epoch` (donate classified at score time) |
 | `idx_position_minted` | `PositionMinted` | `vault`+`to`, `to` |
 | `idx_merkle_round_published` | `MerkleRoundPublished` | `campaign` |
-| `idx_merkle_claimed` | `MerkleClaimed` | `account`, `campaign` |
+| `idx_merkle_claimed` | `MerkleSettled` | `account`, `campaign` |
 
 No raw `topics` / calldata blobs. Amounts are `numeric` (wei). Addresses are
 lowercase text with CHECK constraints.

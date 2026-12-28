@@ -1,3 +1,4 @@
+import { getBlockchainISOString } from "@/lib/web3/blockchain-time";
 import type { SpotPrices } from "./types";
 
 const VEZO_PRICES_URL = "https://www.vezo.exchange/api/prices";
@@ -170,7 +171,7 @@ async function fetchSpotPricesUncached(): Promise<SpotPrices> {
     avBTCmUsd,
     avMEZOmUsd,
     source: sources.join("+"),
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: await getBlockchainISOString(),
   };
 }
 

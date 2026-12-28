@@ -89,7 +89,7 @@ function detailShellFromMeta(
           name: dto.name,
           description: dto.description,
           market: dto.marketKey ?? market.key ?? "",
-          createdAt: Date.now(),
+          createdAt: Date.parse(dto.createdAt) || 0,
           txHash: dto.createdTxHash,
         }
       : null,

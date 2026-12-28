@@ -1,5 +1,5 @@
 /**
- * Off-chain Merkle tree for Campaign.publishMerkleRound / claimMerkle.
+ * Off-chain Merkle tree for Campaign.publishMerkleRound / settleMerkle.
  * Leaf encoding matches OpenZeppelin StandardMerkleTree:
  *   ["uint256", "address", "uint256"] → (index, account, amount)
  * On-chain: keccak256(bytes.concat(keccak256(abi.encode(index, account, amount))))
@@ -108,7 +108,7 @@ export function getProofForAccount(
   return null;
 }
 
-/** Double-hashed leaf bytes32 as Campaign.claimMerkle verifies (for tests/parity). */
+/** Double-hashed leaf bytes32 as Campaign.settleMerkle verifies (for tests/parity). */
 export function leafHash(
   index: number,
   account: Address,

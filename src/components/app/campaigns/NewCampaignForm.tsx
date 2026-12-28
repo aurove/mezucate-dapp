@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockchainTimeMs, getBlockTime } from "@/lib/web3/blockchain-time";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -127,11 +129,20 @@ export function NewCampaignForm() {
         });
 
         // Always keep a local cache; persist to Postgres when DATABASE_URL is set.
+        let createdAt = 0;
+        try {
+          createdAt = create?.receipt
+            ? (await getBlockTime(Number(create.receipt.blockNumber), chainId)).timestampMs
+            : await getBlockchainTimeMs();
+        } catch {
+          // Preserve local metadata even if the timestamp cannot be read.
+          // The server records the blockchain time when persisting to Postgres.
+        }
         writeCampaignLocalMeta(campaign, {
           name: name.trim(),
           description: description.trim(),
           market: market.key,
-          createdAt: Date.now(),
+          createdAt,
           txHash: create?.hash ?? null,
         });
 

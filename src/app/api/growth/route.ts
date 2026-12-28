@@ -1,3 +1,4 @@
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
 import { NextResponse } from "next/server";
 import { currentEpoch, formatEpochWindow } from "@/lib/epochs";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -18,13 +19,13 @@ export async function GET(request: Request) {
       return NextResponse.json({
         configured: false,
         campaign: null,
-        epoch: currentEpoch(),
+        epoch: currentEpoch(await getBlockchainSeconds()),
       });
     }
     const url = new URL(request.url);
     const chainId = parseChainId(url.searchParams.get("chainId"));
     const campaign = await getActiveGrowthCampaign(chainId);
-    const epoch = currentEpoch();
+    const epoch = currentEpoch(await getBlockchainSeconds());
     return NextResponse.json({
       configured: true,
       campaign,

@@ -1,3 +1,4 @@
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 import type { Address } from "viem";
 import { erc20Abi } from "@/lib/campaigns/abi";
 import {
@@ -182,7 +183,7 @@ export function buildCashOutToMusdSteps(input: {
           expectedOut != null
             ? applySlippageMinOut(expectedOut, slippageBps)
             : BigInt(0);
-        const deadline = swapDeadlineSeconds();
+        const deadline = swapDeadlineSeconds(await getBlockchainTimeMs());
 
         if (route.kind === "single") {
           return {

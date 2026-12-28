@@ -41,6 +41,8 @@ export {
 export { campaignStatusFromFunds } from "./status";
 export {
   campaignSupportsMerkle,
+  fetchCampaignClaimable,
+  fetchMerkleLeavesForCampaignAccount,
   fetchUnclaimedMerkleLeaves,
   type UnclaimedMerkleLeaf,
 } from "./merkleClaims";
@@ -48,7 +50,8 @@ export {
   CLAIM_MULTICALL_BATCH_SIZE,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
-  encodeCampaignClaimMerkleCall,
+  encodeCampaignClaimRewardsCall,
+  encodeCampaignSettleMerkleCall,
   multicall3Abi,
   type Multicall3Call3,
 } from "./claimBatch";

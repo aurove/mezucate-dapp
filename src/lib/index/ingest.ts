@@ -220,7 +220,7 @@ async function verifyAndLoadCanonicalLogs(input: {
     }
   }
 
-  const def = getIndexedEvent(input.eventKey);
+  const def = getIndexedEvent(input.eventKey, input.chainId);
   if (!def) throw new Error(`Unknown eventKey: ${input.eventKey}`);
   const rpcLogs = (await publicClient.getLogs({
     address: input.sourceAddress,
@@ -537,7 +537,7 @@ async function upsertMerkleClaimed(
   let inserted = 0;
   for (const row of rows) {
     if (row.address !== sourceAddress) {
-      throw new Error("MerkleClaimed log.address must match sourceAddress");
+      throw new Error("MerkleSettled log.address must match sourceAddress");
     }
     const roundId = uintToNumericString(row.args.roundId, "args.roundId");
     const leafIndex = uintToNumericString(row.args.index, "args.index");
@@ -685,7 +685,7 @@ export async function ingestEventBatch(
   requireIndexDatabase();
   assertAllowedChain(body.chainId);
 
-  const def = getIndexedEvent(body.eventKey);
+  const def = getIndexedEvent(body.eventKey, body.chainId);
   if (!def) throw new Error(`Unknown eventKey: ${body.eventKey}`);
 
   const sourceAddress = requireAddress(body.sourceAddress, "sourceAddress");

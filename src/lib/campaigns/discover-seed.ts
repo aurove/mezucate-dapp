@@ -49,6 +49,7 @@ export async function loadDiscoverSeed(
           marketLabel: market.label,
           createBlockNumber: row.createBlockNumber ?? 0,
           createdTxHash: row.createdTxHash,
+          createdAt: row.createdAt.toISOString(),
           totalPrincipal: row.totalPrincipal ?? "0",
           allocatedYield: row.allocatedYield ?? "0",
           unallocatedYield: row.unallocatedYield ?? "0",

@@ -22,7 +22,8 @@ import {
   cashOutMarketSummary,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
-  encodeCampaignClaimMerkleCall,
+  encodeCampaignClaimRewardsCall,
+  encodeCampaignSettleMerkleCall,
   fetchCampaignsWithShareFor,
   multicall3Abi,
 } from "@/lib/campaigns";
@@ -143,9 +144,9 @@ export function ClaimsList() {
       },
     };
 
-    const merkleCalls = rows.flatMap((row) =>
+    const settleCalls = rows.flatMap((row) =>
       row.merkleLeaves.map((leaf) =>
-        encodeCampaignClaimMerkleCall({
+        encodeCampaignSettleMerkleCall({
           campaign: row.address,
           roundId: BigInt(leaf.roundId),
           index: BigInt(leaf.index),
@@ -155,17 +156,17 @@ export function ClaimsList() {
         }),
       ),
     );
-    const merkleChunks = chunkClaimCampaigns(
-      merkleCalls,
+    const settleChunks = chunkClaimCampaigns(
+      settleCalls,
       CLAIM_MULTICALL_BATCH_SIZE,
     );
-    const merkleSteps = merkleChunks.map((chunk, i) =>
+    const settleSteps = settleChunks.map((chunk, i) =>
       makeAddressWriteStep({
-        key: `claim-merkle-batch-${i}`,
+        key: `settle-merkle-batch-${i}`,
         label:
-          merkleChunks.length > 1
-            ? `Claim Merkle batch ${i + 1}/${merkleChunks.length}`
-            : `Claim ${chunk.length} Merkle leaf${chunk.length === 1 ? "" : "s"}`,
+          settleChunks.length > 1
+            ? `Settle Merkle batch ${i + 1}/${settleChunks.length}`
+            : `Settle ${chunk.length} Merkle leaf${chunk.length === 1 ? "" : "s"}`,
         displayLabelBtn: true,
         abi: multicall3Abi as never,
         address: MULTICALL3_ADDRESS,
@@ -176,6 +177,31 @@ export function ClaimsList() {
       }),
     );
 
+    const merkleClaimRows = rows.filter((row) => row.merkleClaimable > BigInt(0));
+    const merkleClaimChunks = chunkClaimCampaigns(
+      merkleClaimRows,
+      CLAIM_MULTICALL_BATCH_SIZE,
+    );
+    const merkleClaimSteps = merkleClaimChunks.map((chunk, i) => {
+      const calls = chunk.map((row) =>
+        encodeCampaignClaimRewardsCall(row.address, address),
+      );
+      return makeAddressWriteStep({
+        key: `claim-rewards-batch-${i}`,
+        label:
+          merkleClaimChunks.length > 1
+            ? `Claim rewards batch ${i + 1}/${merkleClaimChunks.length}`
+            : `Claim ${chunk.length} campaign${chunk.length === 1 ? "" : "s"}`,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [calls],
+        },
+      });
+    });
+
     const swapSteps = buildCashOutToMusdSteps({
       rows,
       prices: pricesQuery.data,
@@ -185,7 +211,8 @@ export function ClaimsList() {
     return [
       beginCashOut,
       ...claimSteps,
-      ...merkleSteps,
+      ...settleSteps,
+      ...merkleClaimSteps,
       syncAfterClaim,
       ...swapSteps,
     ];
@@ -264,11 +291,12 @@ export function ClaimsList() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="m-0 text-sm text-mute max-w-xl">
-              Cash-out claims Id20 in Multicall3 batches of{" "}
-              {CLAIM_MULTICALL_BATCH_SIZE}, then swaps received tokens to MUSD
-              on Mezo CL ({CASH_OUT_SLIPPAGE_BPS / 100}% slippage). Each claim
-              in a batch must succeed or the whole batch reverts (so wallets
-              estimate enough gas for the transfers).
+              Cash-out settles any remaining Merkle leaves, claims accumulated
+              Id20 in Multicall3 batches of {CLAIM_MULTICALL_BATCH_SIZE}, then
+              swaps received tokens to MUSD on Mezo CL (
+              {CASH_OUT_SLIPPAGE_BPS / 100}% slippage). Each call in a batch
+              must succeed or the whole batch reverts (so wallets estimate
+              enough gas for the transfers).
             </p>
             <TransactionFlowButton
               steps={cashOutSteps}

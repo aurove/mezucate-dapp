@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockchainISOString } from "@/lib/web3/blockchain-time";
+
 import type { Address, Hex, WalletClient } from "viem";
 import {
   buildCampaignMetaMessage,
@@ -59,7 +61,7 @@ async function signAndPutMeta(input: {
   description: string;
   marketKey?: string | null;
 }) {
-  const at = new Date().toISOString();
+  const at = await getBlockchainISOString();
   const message = buildCampaignMetaMessage({
     chainId: input.chainId,
     campaign: input.campaign,
@@ -256,7 +258,7 @@ export async function submitContributionProof(input: {
   proofUrl?: string;
   proofText?: string;
 }) {
-  const at = new Date().toISOString();
+  const at = await getBlockchainISOString();
   const proofUrl = input.proofUrl?.trim() ?? "";
   const proofText = input.proofText?.trim() ?? "";
   const message = buildContributionProofMessage({
@@ -329,7 +331,7 @@ export async function persistMerkleRound(input: {
     proof: Hex[];
   }>;
 }): Promise<void> {
-  const at = new Date().toISOString();
+  const at = await getBlockchainISOString();
   const message = buildMerkleRoundMessage({
     chainId: input.chainId,
     campaign: input.campaign,

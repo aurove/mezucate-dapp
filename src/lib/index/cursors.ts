@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getAddress, type Address } from "viem";
 import {
   getContractAddress,
@@ -174,7 +174,7 @@ export async function ensureCursor(input: {
       fromBlock: input.fromBlock,
       cursorBlock: initialCursor,
       cursorBlockHash: null,
-      updatedAt: new Date(),
+      updatedAt: sql`public.mezucate_blockchain_now()`,
     })
     .onConflictDoNothing()
     .returning();
@@ -285,7 +285,7 @@ export async function advanceCursor(input: {
       cursorBlockHash: input.tipBlockHash
         ? input.tipBlockHash.toLowerCase()
         : existing.cursorBlockHash,
-      updatedAt: new Date(),
+      updatedAt: sql`public.mezucate_blockchain_now()`,
     })
     .where(
       and(
@@ -309,7 +309,7 @@ export async function getCursorOrThrow(input: {
   sourceAddress: Address;
 }): Promise<IndexCursor> {
   requireIndexDatabase();
-  const def = getIndexedEvent(input.eventKey);
+  const def = getIndexedEvent(input.eventKey, input.chainId);
   if (!def) throw new Error(`Unknown eventKey: ${input.eventKey}`);
 
   const [campaignSources, avmezomSource] = await Promise.all([

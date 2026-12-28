@@ -1,3 +1,4 @@
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { currentEpoch } from "@/lib/epochs";
@@ -33,7 +34,7 @@ export async function GET(request: Request, ctx: Ctx) {
     if (!isDatabaseConfigured()) {
       return NextResponse.json({
         configured: false,
-        epoch: currentEpoch(),
+        epoch: currentEpoch(await getBlockchainSeconds()),
         proofs: [],
         matchboxProofGate: isMatchboxProofGateEnabled(),
       });
@@ -60,7 +61,7 @@ export async function GET(request: Request, ctx: Ctx) {
 
     return NextResponse.json({
       configured: true,
-      epoch: currentEpoch(),
+      epoch: currentEpoch(await getBlockchainSeconds()),
       proofs,
       matchboxProofGate: isMatchboxProofGateEnabled(),
     });
@@ -94,7 +95,8 @@ export async function POST(request: Request, ctx: Ctx) {
     };
 
     const chainId = body.chainId ?? getAppChain().id;
-    const epoch = body.epoch ?? currentEpoch();
+    const activeEpoch = currentEpoch(await getBlockchainSeconds());
+    const epoch = body.epoch ?? activeEpoch;
     const title = body.title?.trim() ?? "";
     const summary = body.summary?.trim() ?? "";
     const proofUrl = body.proofUrl?.trim() ?? "";
@@ -107,9 +109,9 @@ export async function POST(request: Request, ctx: Ctx) {
     if (!Number.isInteger(epoch) || epoch < 0) {
       return jsonError("Invalid epoch", 400);
     }
-    if (epoch !== currentEpoch()) {
+    if (epoch !== activeEpoch) {
       return jsonError(
-        `Proofs can only be submitted for the current epoch (${currentEpoch()})`,
+        `Proofs can only be submitted for the current epoch (${activeEpoch})`,
         400,
       );
     }

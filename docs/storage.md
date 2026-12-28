@@ -33,7 +33,7 @@ Funds snapshot is written by `POST /api/campaigns/funds-snapshot` after client o
 
 ### `allocation_rounds` / `allocation_leaves`
 
-Off-chain Merkle proof store for `Campaign.publishMerkleRound`. Unique `(chain_id, campaign, round_id)`. Leaves store `(leaf_index, account, amount, proof)`. Written by creator-signed `POST /api/campaigns/[address]/merkle-rounds` after the server re-reads the on-chain round root/total and verifies each leaf proof against that root. Claims fetch proofs via `GET /api/campaigns/[address]/merkle-proof` or `GET /api/merkle-leaves`. Payout authority remains on-chain `claimMerkle`.
+Off-chain Merkle proof store for `Campaign.publishMerkleRound`. Unique `(chain_id, campaign, round_id)`. Leaves store `(leaf_index, account, amount, proof)`. Written by creator-signed `POST /api/campaigns/[address]/merkle-rounds` after the server re-reads the on-chain round root/total and verifies each leaf proof against that root. Claims fetch proofs via `GET /api/campaigns/[address]/merkle-proof` or `GET /api/merkle-leaves`. Payout authority remains on-chain `settleMerkle` into `claimable`, then `claim(account)`.
 
 ### `contribution_proofs`
 

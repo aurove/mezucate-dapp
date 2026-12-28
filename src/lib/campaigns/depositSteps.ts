@@ -1,3 +1,4 @@
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 import type { Address } from "viem";
 import { campaignAbi, erc20Abi } from "@/lib/campaigns/abi";
 import {
@@ -237,7 +238,7 @@ export function buildSponsorDepositSteps(input: {
     label: `Swap ${musd.symbol} → ${market.key}`,
     displayLabelBtn: true,
     prepare: async (ctx) => {
-      const deadline = swapDeadlineSeconds();
+      const deadline = swapDeadlineSeconds(await getBlockchainTimeMs());
       const quote = await quoteMusdToId20(ctx.publicClient, {
         account: ctx.account,
         router,

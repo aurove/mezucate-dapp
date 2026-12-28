@@ -61,7 +61,7 @@ export function encodeCampaignClaimCall(
   };
 }
 
-export function encodeCampaignClaimMerkleCall(input: {
+export function encodeCampaignSettleMerkleCall(input: {
   campaign: Address;
   roundId: bigint;
   index: bigint;
@@ -74,7 +74,7 @@ export function encodeCampaignClaimMerkleCall(input: {
     allowFailure: false,
     callData: encodeFunctionData({
       abi: campaignAbi,
-      functionName: "claimMerkle",
+      functionName: "settleMerkle",
       args: [
         input.roundId,
         input.index,
@@ -82,6 +82,21 @@ export function encodeCampaignClaimMerkleCall(input: {
         input.amount,
         input.proof,
       ],
+    }),
+  };
+}
+
+export function encodeCampaignClaimRewardsCall(
+  campaign: Address,
+  account: Address,
+): Multicall3Call3 {
+  return {
+    target: campaign,
+    allowFailure: false,
+    callData: encodeFunctionData({
+      abi: campaignAbi,
+      functionName: "claim",
+      args: [account],
     }),
   };
 }

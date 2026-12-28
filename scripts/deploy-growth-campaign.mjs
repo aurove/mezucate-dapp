@@ -250,12 +250,21 @@ if (!databaseUrl) {
 
 const sql = postgres(databaseUrl, { max: 1 });
 try {
+  const block = await publicClient.getBlock({ blockTag: "latest" });
+  await sql`
+    INSERT INTO public.mezucate_blockchain_clock (id, chain_id, block_number, block_timestamp)
+    VALUES (1, ${market.chainId}, ${Number(block.number)}, to_timestamp(${Number(block.timestamp)}))
+    ON CONFLICT (id) DO UPDATE SET
+      chain_id = EXCLUDED.chain_id,
+      block_number = EXCLUDED.block_number,
+      block_timestamp = EXCLUDED.block_timestamp
+  `;
   const campaignKey = campaign.toLowerCase();
   const creatorKey = creator.toLowerCase();
 
   await sql`
     UPDATE growth_campaigns
-    SET status = 'ended', updated_at = now()
+    SET status = 'ended', updated_at = public.mezucate_blockchain_now()
     WHERE chain_id = ${market.chainId}
       AND status = 'active'
       AND campaign_address <> ${campaignKey}
@@ -278,7 +287,7 @@ try {
       market_key = EXCLUDED.market_key,
       name = EXCLUDED.name,
       status = 'active',
-      updated_at = now()
+      updated_at = public.mezucate_blockchain_now()
   `;
 
   // Off-chain meta stub so the address is labeled if opened directly.
@@ -295,7 +304,7 @@ try {
       name = EXCLUDED.name,
       description = EXCLUDED.description,
       market_key = EXCLUDED.market_key,
-      updated_at = now()
+      updated_at = public.mezucate_blockchain_now()
   `;
 
   console.log("Registered growth_campaigns row (creator = on-chain creator)");

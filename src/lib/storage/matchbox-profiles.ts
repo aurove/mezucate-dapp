@@ -1,4 +1,5 @@
 import "server-only";
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 
 import { eq, sql } from "drizzle-orm";
 import {
@@ -50,7 +51,7 @@ export async function upsertMatchboxProfile(
       discordUsername: input.user.discordUsername,
       discordDisplayName: input.user.discordDisplayName,
       discordAvatarUrl: input.user.discordAvatarUrl,
-      updatedAt: sql`now()`,
+      updatedAt: sql`public.mezucate_blockchain_now()`,
     })
     .onConflictDoUpdate({
       target: matchboxProfiles.walletAddress,
@@ -62,7 +63,7 @@ export async function upsertMatchboxProfile(
         discordUsername: input.user.discordUsername,
         discordDisplayName: input.user.discordDisplayName,
         discordAvatarUrl: input.user.discordAvatarUrl,
-        updatedAt: sql`now()`,
+        updatedAt: sql`public.mezucate_blockchain_now()`,
       },
     })
     .returning();
@@ -95,6 +96,7 @@ export async function assertContributorDiscordEligibleForProofs(
   if (!isMatchboxProofGateEnabled()) return;
   const profile = await getMatchboxProfileByWallet(contributorWallet);
   const result = evaluateProofDiscordEligibility({
+    nowMs: await getBlockchainTimeMs(),
     discordId: profile?.discordId,
     discordJoinedAt: profile?.discordJoinedAt,
     matchboxWallet: profile?.walletAddress ?? null,

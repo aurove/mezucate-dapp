@@ -48,7 +48,7 @@ function seedToSummary(seed: DiscoverSeedCampaign): CampaignSummary {
           name: seed.name,
           description: seed.description,
           market: seed.marketKey ?? "",
-          createdAt: Date.now(),
+          createdAt: seed.createdAt ? Date.parse(seed.createdAt) : 0,
           txHash: seed.createdTxHash,
         }
       : seed.description
@@ -56,7 +56,7 @@ function seedToSummary(seed: DiscoverSeedCampaign): CampaignSummary {
             name: "",
             description: seed.description,
             market: seed.marketKey ?? "",
-            createdAt: Date.now(),
+            createdAt: seed.createdAt ? Date.parse(seed.createdAt) : 0,
             txHash: seed.createdTxHash,
           }
         : null,

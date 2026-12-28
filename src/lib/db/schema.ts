@@ -14,6 +14,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+/** Latest block time synchronized by the server before database writes. */
+export const blockchainClock = pgTable("mezucate_blockchain_clock", {
+  id: integer("id").primaryKey(),
+  chainId: integer("chain_id").notNull(),
+  blockNumber: bigint("block_number", { mode: "number" }).notNull(),
+  blockTimestamp: timestamp("block_timestamp", { withTimezone: true }).notNull(),
+});
+
 /**
  * Off-chain campaign metadata (name/description are not on-chain).
  * On-chain create facts live in `idx_campaign_created`; this row optionally
@@ -42,10 +50,10 @@ export const campaigns = pgTable(
     fundsUpdatedAt: timestamp("funds_updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.address] }),
@@ -90,10 +98,10 @@ export const contributionProofs = pgTable(
     proofText: text("proof_text"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("contribution_proofs_once_per_epoch_idx").on(
@@ -136,7 +144,7 @@ export const scanCursors = pgTable(
     cursorBlockHash: text("cursor_block_hash"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({
@@ -169,7 +177,7 @@ export const idxCampaignCreated = pgTable(
     salt: text("salt").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -212,7 +220,7 @@ export const idxYieldAllocated = pgTable(
     amount: numeric("amount").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -251,7 +259,7 @@ export const idxPositionMinted = pgTable(
     amount: numeric("amount").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -294,10 +302,10 @@ export const matchboxProfiles = pgTable(
     discordAvatarUrl: text("discord_avatar_url"),
     linkedAt: timestamp("linked_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.walletAddress] }),
@@ -327,10 +335,10 @@ export const growthCampaigns = pgTable(
     discordMinDays: integer("discord_min_days").notNull().default(30),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("growth_campaigns_chain_campaign_uidx").on(
@@ -371,7 +379,7 @@ export const referralCodes = pgTable(
     referrer: text("referrer").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("referral_codes_code_uidx").on(table.code),
@@ -400,10 +408,10 @@ export const referrals = pgTable(
     status: text("status").notNull().default("verified"),
     attributedAt: timestamp("attributed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("referrals_campaign_referred_uidx").on(
@@ -449,7 +457,7 @@ export const idxYieldClaimed = pgTable(
     amount: numeric("amount").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -492,7 +500,7 @@ export const idxGaugeRewardsClaimed = pgTable(
     unallocatedYield: numeric("unallocated_yield").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -537,7 +545,7 @@ export const idxCampaignInboundTransfer = pgTable(
     token: text("token").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -585,7 +593,7 @@ export const growthActivityRanks = pgTable(
     levelName: text("level_name").notNull(),
     computedAt: timestamp("computed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.wallet] }),
@@ -645,7 +653,7 @@ export const allocationRounds = pgTable(
     treeDump: jsonb("tree_dump"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("allocation_rounds_campaign_round_uidx").on(
@@ -678,7 +686,7 @@ export const allocationLeaves = pgTable(
     proof: jsonb("proof").notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     uniqueIndex("allocation_leaves_round_index_uidx").on(
@@ -710,7 +718,7 @@ export const idxMerkleRoundPublished = pgTable(
     totalAmount: numeric("total_amount").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
@@ -739,7 +747,7 @@ export const idxMerkleClaimed = pgTable(
     amount: numeric("amount").notNull(),
     indexedAt: timestamp("indexed_at", { withTimezone: true })
       .notNull()
-      .default(sql`now()`),
+      .default(sql`public.mezucate_blockchain_now()`),
   },
   (table) => [
     primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),

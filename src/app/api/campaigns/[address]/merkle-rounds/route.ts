@@ -121,7 +121,7 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 
   try {
-    assertSignedAtFresh(b.at);
+    await assertSignedAtFresh(b.at);
     const signer = await verifyWalletSignature({
       address: b.address,
       signature: b.signature as Hex,

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBlockchainTimeMs } from "@/lib/web3/useBlockchainTime";
+
 import { useMemo } from "react";
 import { ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -184,7 +186,11 @@ export function ProofThread({
 }) {
   const chainId = useChainId();
   const { address } = useAccount();
-  const epochNow = currentEpoch();
+  const blockchainTime = useBlockchainTimeMs();
+  const epochNow =
+    blockchainTime == null
+      ? -1
+      : currentEpoch(Math.floor(blockchainTime / 1000));
 
   const proofsQuery = useQuery({
     queryKey: ["campaign-proofs", chainId, campaign, "thread"],
@@ -217,17 +223,29 @@ export function ProofThread({
       <p className="m-0 text-sm text-mute">
         Your submissions for this campaign, newest proof week first. Current
         proof week{" "}
-        <span className="font-mono font-semibold text-forest">{epochNow}</span>
-        {" · "}
-        {formatEpochWindow(epochNow)}.
+        {epochNow < 0 ? (
+          "Loading blockchain time…"
+        ) : (
+          <>
+            <span className="font-mono font-semibold text-forest">{epochNow}</span>
+            {" · "}
+            {formatEpochWindow(epochNow)}.
+          </>
+        )}
       </p>
     ) : (
       <p className="m-0 text-sm text-mute">
         Verified content submissions for this campaign, newest first. Current
         Proof Week{" "}
-        <span className="font-mono font-semibold text-forest">{epochNow}</span>
-        {" · "}
-        {formatEpochWindow(epochNow)}.
+        {epochNow < 0 ? (
+          "Loading blockchain time…"
+        ) : (
+          <>
+            <span className="font-mono font-semibold text-forest">{epochNow}</span>
+            {" · "}
+            {formatEpochWindow(epochNow)}.
+          </>
+        )}
       </p>
     );
 

@@ -21,7 +21,12 @@ import {
   yieldAllocatedEvent,
 } from "./abi";
 import { MERKLE_MAX_SEATS } from "@/lib/merkle/config";
-import { campaignSupportsMerkle } from "./merkleClaims";
+import {
+  campaignSupportsMerkle,
+  fetchCampaignClaimable,
+  fetchMerkleLeavesForCampaignAccount,
+  fetchUnclaimedMerkleLeaves,
+} from "./merkleClaims";
 import {
   ensureContractEventsIndexed,
   ensureYieldAllocatedIndexed,
@@ -33,7 +38,6 @@ import {
   scheduleCampaignFundsSnapshot,
   type CampaignMetaDto,
 } from "@/lib/storage/client";
-import { fetchUnclaimedMerkleLeaves } from "./merkleClaims";
 import { getLogsChunked } from "./getLogsChunked";
 import {
   readCampaignLocalMeta,
@@ -115,6 +119,12 @@ function kickYieldAllocatedSync(publicClient: PublicClient, chainId: number) {
   void ensureYieldAllocatedIndexed({ publicClient, chainId }).catch(() => {});
 }
 
+function recordedTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
 function metaFromDto(
   campaign: CampaignMetaDto,
   fallbackMarketKey: string | null,
@@ -127,7 +137,7 @@ function metaFromDto(
     name,
     description: campaign.description?.trim() ?? "",
     market: campaign.marketKey ?? fallbackMarketKey ?? local?.market ?? "",
-    createdAt: local?.createdAt ?? Date.now(),
+    createdAt: recordedTime(campaign.createdAt) ?? local?.createdAt ?? 0,
     txHash: campaign.createdTxHash ?? local?.txHash ?? null,
   };
   writeCampaignLocalMeta(campaign.address, meta);
@@ -751,32 +761,48 @@ export async function fetchCampaignDetail(
   if (viewer) {
     // Index-only positions on the detail path: RPC getLogs fallback was the
     // main signed-in delay (Sponsor button ~16s in wallet evidence for #23).
-    const [share, balance, allowance, positions] = await Promise.all([
-      merkleCapable
-        ? Promise.resolve(BigInt(0))
-        : publicClient.readContract({
-            address,
-            abi: legacyCampaignAbi,
-            functionName: "shareOf",
-            args: [viewer],
-          }),
-      publicClient.readContract({
-        address: id20Addr,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [viewer],
-      }),
-      publicClient.readContract({
-        address: id20Addr,
-        abi: erc20Abi,
-        functionName: "allowance",
-        args: [viewer, address],
-      }),
-      fetchSponsorPositions(publicClient, chainId, address, viewer, {
-        allowRpcFallback: false,
-      }),
-    ]);
-    viewerShareOf = share as bigint;
+    const [share, merkleClaimable, unsettledLeaves, balance, allowance, positions] =
+      await Promise.all([
+        merkleCapable
+          ? Promise.resolve(BigInt(0))
+          : publicClient.readContract({
+              address,
+              abi: legacyCampaignAbi,
+              functionName: "shareOf",
+              args: [viewer],
+            }),
+        merkleCapable
+          ? fetchCampaignClaimable(publicClient, address, viewer)
+          : Promise.resolve(BigInt(0)),
+        merkleCapable
+          ? fetchUnclaimedMerkleLeaves(
+              publicClient,
+              chainId,
+              viewer,
+              address,
+            ).catch(() => [])
+          : Promise.resolve([]),
+        publicClient.readContract({
+          address: id20Addr,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [viewer],
+        }),
+        publicClient.readContract({
+          address: id20Addr,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [viewer, address],
+        }),
+        fetchSponsorPositions(publicClient, chainId, address, viewer, {
+          allowRpcFallback: false,
+        }),
+      ]);
+    const unsettledTotal = unsettledLeaves.reduce(
+      (sum, leaf) => sum + BigInt(leaf.amount),
+      BigInt(0),
+    );
+    viewerShareOf = (share as bigint) + merkleClaimable + unsettledTotal;
     viewerId20Balance = balance as bigint;
     viewerId20Allowance = allowance as bigint;
     viewerPositions = positions;
@@ -889,7 +915,7 @@ async function resolveShareCandidatesFromIndex(
 }
 
 export type ClaimableCampaign = CampaignSummary & {
-  /** Ballot `shareOf` plus unclaimed Merkle leaves. */
+  /** Ballot `shareOf` plus settled claimable and unsettled Merkle leaves. */
   shareOf: bigint;
   ballotShare: bigint;
   merkleClaimable: bigint;
@@ -902,7 +928,7 @@ export type ClaimableCampaign = CampaignSummary & {
   }>;
 };
 
-/** Campaigns where `recipient` has a positive shareOf or unclaimed Merkle leaf. */
+/** Campaigns where `recipient` has a positive shareOf, claimable, or unsettled Merkle leaf. */
 export async function fetchCampaignsWithShareFor(
   publicClient: PublicClient,
   chainId: number,
@@ -917,18 +943,19 @@ export async function fetchCampaignsWithShareFor(
     fromIndex ??
     (await fetchCampaignSummaries(publicClient, chainId, { funds: false }));
 
-  const merkleLeaves = await fetchUnclaimedMerkleLeaves(
-    publicClient,
-    chainId,
-    recipient,
-  ).catch(() => []);
+  const [merkleLeaves, storedLeaves] = await Promise.all([
+    fetchUnclaimedMerkleLeaves(publicClient, chainId, recipient).catch(
+      () => [],
+    ),
+    fetchMerkleLeavesForCampaignAccount(chainId, recipient).catch(() => []),
+  ]);
 
   const byAddr = new Map(
     candidates.map((c) => [c.address.toLowerCase(), c] as const),
   );
   const missing = [
     ...new Set(
-      merkleLeaves
+      [...merkleLeaves, ...storedLeaves]
         .map((leaf) => leaf.campaign.toLowerCase())
         .filter((addr) => !byAddr.has(addr)),
     ),
@@ -946,14 +973,23 @@ export async function fetchCampaignsWithShareFor(
   candidates = [...byAddr.values()];
   if (candidates.length === 0) return [];
 
-  // Claims UI shows pool + share; enrich funds in parallel with shareOf.
-  const [withFunds, shares] = await Promise.all([
+  // Claims UI shows pool + share; enrich funds in parallel with shareOf/claimable.
+  const [withFunds, shares, claimables] = await Promise.all([
     enrichCampaignFunds(publicClient, candidates),
     publicClient.multicall({
       contracts: candidates.map((c) => ({
         address: c.address,
         abi: legacyCampaignAbi,
         functionName: "shareOf" as const,
+        args: [recipient] as const,
+      })),
+      allowFailure: true,
+    }),
+    publicClient.multicall({
+      contracts: candidates.map((c) => ({
+        address: c.address,
+        abi: campaignAbi,
+        functionName: "claimable" as const,
         args: [recipient] as const,
       })),
       allowFailure: true,
@@ -975,11 +1011,16 @@ export async function fetchCampaignsWithShareFor(
         shares[i]?.status === "success"
           ? (shares[i].result as bigint)
           : BigInt(0);
+      const settledClaimable =
+        claimables[i]?.status === "success"
+          ? (claimables[i].result as bigint)
+          : BigInt(0);
       const leaves = leavesByCampaign.get(c.address.toLowerCase()) ?? [];
-      const merkleClaimable = leaves.reduce(
+      const unsettled = leaves.reduce(
         (sum, leaf) => sum + BigInt(leaf.amount),
         BigInt(0),
       );
+      const merkleClaimable = settledClaimable + unsettled;
       return {
         ...c,
         shareOf: share + merkleClaimable,

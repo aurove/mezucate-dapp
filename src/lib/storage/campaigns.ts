@@ -12,6 +12,7 @@ import {
   type IdxCampaignCreatedRow,
 } from "@/lib/db";
 import { getAppChain } from "@/lib/web3/chains";
+import { getBlockchainDate, getBlockTime } from "@/lib/web3/blockchain-time";
 import { storageAddressKey } from "./addresses";
 
 export function requireDatabase() {
@@ -286,14 +287,16 @@ export async function listCampaignMetas(input: {
       : getActiveGrowthCampaignAddress(input.chainId),
   ]);
 
-  const now = new Date();
-  const resolved = rows
+  const resolved = await Promise.all(rows
     .filter(
       ({ created }) =>
         !growthAddress || created.campaign !== growthAddress,
     )
-    .map(({ created, meta }) => {
+    .map(async ({ created, meta }) => {
       if (meta) return mapResolved(meta, created);
+      const now = new Date(
+        (await getBlockTime(created.blockNumber, created.chainId)).timestampMs,
+      );
       return {
         chainId: created.chainId,
         address: created.campaign,
@@ -313,7 +316,7 @@ export async function listCampaignMetas(input: {
         updatedAt: now,
         linked: true,
       } satisfies ResolvedCampaignMeta;
-    });
+    }));
 
   listMetasCache.set(cacheKey, { at: Date.now(), rows: resolved });
   return resolved;
@@ -336,7 +339,11 @@ export async function linkCampaignMetaToCreateEvent(input: {
   requireDatabase();
   const address = storageAddressKey(input.campaign);
   const txHash = input.txHash.toLowerCase();
-  const now = new Date();
+  const createEvent = await findCreateEvent(input.chainId, address);
+  const createdAt = createEvent
+    ? new Date((await getBlockTime(createEvent.blockNumber, input.chainId)).timestampMs)
+    : await getBlockchainDate(input.chainId);
+  const now = sql`public.mezucate_blockchain_now()`;
 
   const [row] = await db
     .insert(campaigns)
@@ -348,7 +355,7 @@ export async function linkCampaignMetaToCreateEvent(input: {
       marketKey: null,
       createTxHash: txHash,
       createLogIndex: input.logIndex,
-      createdAt: now,
+      createdAt,
       updatedAt: now,
     })
     .onConflictDoUpdate({
@@ -408,8 +415,11 @@ export async function upsertCampaignMeta(input: {
 }): Promise<ResolvedCampaignMeta> {
   requireDatabase();
   const address = storageAddressKey(input.address);
-  const now = new Date();
   const created = await findCreateEvent(input.chainId, address);
+  const createdAt = created
+    ? new Date((await getBlockTime(created.blockNumber, input.chainId)).timestampMs)
+    : await getBlockchainDate(input.chainId);
+  const now = sql`public.mezucate_blockchain_now()`;
 
   const [row] = await db
     .insert(campaigns)
@@ -421,7 +431,7 @@ export async function upsertCampaignMeta(input: {
       marketKey: input.marketKey ?? null,
       createTxHash: created?.txHash ?? null,
       createLogIndex: created?.logIndex ?? null,
-      createdAt: now,
+      createdAt,
       updatedAt: now,
     })
     .onConflictDoUpdate({
@@ -492,7 +502,7 @@ export async function upsertCampaignFundsSnapshot(input: {
 
   const skipped: string[] = [];
   let updated = 0;
-  const now = new Date();
+  const now = sql`public.mezucate_blockchain_now()`;
 
   for (const item of input.campaigns) {
     const address = storageAddressKey(item.address);
@@ -694,7 +704,7 @@ export async function insertContributionProof(input: {
     );
   }
 
-  const now = new Date();
+  const now = sql`public.mezucate_blockchain_now()`;
   const [row] = await db
     .insert(contributionProofs)
     .values({

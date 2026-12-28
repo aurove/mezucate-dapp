@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockchainISOString } from "@/lib/web3/blockchain-time";
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAccount, useSignMessage, useWalletClient } from "wagmi";
@@ -112,7 +114,7 @@ export function ReferralCapture() {
     setStatus("working");
     setError(null);
     try {
-      const at = new Date().toISOString();
+      const at = await getBlockchainISOString();
       const message = buildGrowthAttributeMessage({
         chainId: chain.id,
         code: pendingCode,

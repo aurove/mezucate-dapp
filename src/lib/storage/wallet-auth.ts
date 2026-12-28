@@ -9,6 +9,7 @@ import {
   mezoMainnetChain,
   mezoTestnetChain,
 } from "@/lib/web3/chains";
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 import { addressesEqual, normalizeAddress } from "./addresses";
 
 export type SignedWalletPayload = {
@@ -174,7 +175,7 @@ export const GROWTH_READ_SIGNATURE_MAX_AGE_MS = 15 * 60 * 1000;
  * Reject stale or future `at` timestamps on signed read requests.
  * Allows 60s clock skew into the future.
  */
-export function assertSignedAtFresh(
+export async function assertSignedAtFresh(
   at: string,
   maxAgeMs = GROWTH_READ_SIGNATURE_MAX_AGE_MS,
 ) {
@@ -182,7 +183,7 @@ export function assertSignedAtFresh(
   if (!Number.isFinite(ts)) {
     throw new Error("Invalid signature timestamp");
   }
-  const now = Date.now();
+  const now = await getBlockchainTimeMs();
   if (ts > now + 60_000) {
     throw new Error("Signature timestamp is in the future");
   }

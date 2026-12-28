@@ -23,8 +23,11 @@ export const yieldClaimedEvent =
 export const merkleRoundPublishedEvent =
   "event MerkleRoundPublished(uint256 indexed roundId, bytes32 root, uint256 totalAmount)" as const;
 
-export const merkleClaimedEvent =
-  "event MerkleClaimed(uint256 indexed roundId, uint256 indexed index, address indexed account, uint256 amount)" as const;
+export const merkleSettledEvent =
+  "event MerkleSettled(uint256 indexed roundId, uint256 indexed index, address indexed account, uint256 amount)" as const;
+
+export const rewardsClaimedEvent =
+  "event RewardsClaimed(address indexed account, uint256 amount)" as const;
 
 export const gaugeRewardsClaimedEvent =
   "event GaugeRewardsClaimed(address indexed caller, uint256 claimed, uint256 unallocatedYield)" as const;
@@ -228,7 +231,7 @@ export const campaignAbi = [
   },
   {
     type: "function",
-    name: "claimMerkle",
+    name: "settleMerkle",
     stateMutability: "nonpayable",
     inputs: [
       { name: "roundId", type: "uint256" },
@@ -237,6 +240,39 @@ export const campaignAbi = [
       { name: "amount", type: "uint256" },
       { name: "proof", type: "bytes32[]" },
     ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "settleMerkleBatch",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "leaves",
+        type: "tuple[]",
+        components: [
+          { name: "roundId", type: "uint256" },
+          { name: "index", type: "uint256" },
+          { name: "account", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "proof", type: "bytes32[]" },
+        ],
+      },
+    ],
+    outputs: [{ name: "settled", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claim",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "amount", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claimable",
+    stateMutability: "view",
+    inputs: [{ name: "account", type: "address" }],
     outputs: [{ type: "uint256" }],
   },
   {

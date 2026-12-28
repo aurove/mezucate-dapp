@@ -1,3 +1,4 @@
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
@@ -142,7 +143,7 @@ export async function registerGrowthCampaign(input: {
 
   await db
     .update(growthCampaigns)
-    .set({ status: "ended", updatedAt: sql`now()` })
+    .set({ status: "ended", updatedAt: sql`public.mezucate_blockchain_now()` })
     .where(
       and(
         eq(growthCampaigns.chainId, input.chainId),
@@ -161,7 +162,7 @@ export async function registerGrowthCampaign(input: {
       name: input.name?.trim() || "Mezucate Growth Campaign",
       status: "active",
       discordMinDays: 30,
-      updatedAt: sql`now()`,
+      updatedAt: sql`public.mezucate_blockchain_now()`,
     })
     .onConflictDoUpdate({
       target: [growthCampaigns.chainId, growthCampaigns.campaignAddress],
@@ -170,7 +171,7 @@ export async function registerGrowthCampaign(input: {
         marketKey: "avMEZOm",
         name: input.name?.trim() || "Mezucate Growth Campaign",
         status: "active",
-        updatedAt: sql`now()`,
+        updatedAt: sql`public.mezucate_blockchain_now()`,
       },
     })
     .returning();
@@ -206,7 +207,7 @@ export async function ensureGrowthCampaign(
     if (indexed && indexed !== existing.creatorWallet) {
       const [updated] = await db
         .update(growthCampaigns)
-        .set({ creatorWallet: indexed, updatedAt: sql`now()` })
+        .set({ creatorWallet: indexed, updatedAt: sql`public.mezucate_blockchain_now()` })
         .where(eq(growthCampaigns.id, existing.id))
         .returning();
       return updated ?? existing;
@@ -552,7 +553,7 @@ export async function listReferralsForReferrer(input: {
     return { referrals: [], totalClaimed: "0", successfulCount: 0 };
   }
   const chainId = input.chainId ?? getAppChain().id;
-  const epoch = input.epoch ?? currentEpoch();
+  const epoch = input.epoch ?? currentEpoch(await getBlockchainSeconds());
   const campaign = await ensureGrowthCampaign(chainId);
   if (!campaign) {
     return { referrals: [], totalClaimed: "0", successfulCount: 0 };
@@ -606,7 +607,7 @@ export async function referrerActivityTotals(input: {
 }): Promise<Array<{ referrer: Address; activity: bigint; referralCount: number }>> {
   if (!isDatabaseConfigured()) return [];
   const chainId = input.chainId ?? getAppChain().id;
-  const epoch = input.epoch ?? currentEpoch();
+  const epoch = input.epoch ?? currentEpoch(await getBlockchainSeconds());
   const campaign = await ensureGrowthCampaign(chainId);
   if (!campaign) return [];
 
