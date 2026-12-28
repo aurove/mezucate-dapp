@@ -1,12 +1,12 @@
-import { type AbiEvent, type Address, parseAbiItem } from "viem";
+import { type AbiEvent, type Address, getAddress, parseAbiItem } from "viem";
 import {
   getContractAddress,
   getContractDeploymentBlock,
 } from "@/contracts";
 import {
   campaignCreatedEvent,
+  getLegacyCampaignFactory,
   legacyCampaignCreatedEvent,
-  LEGACY_CAMPAIGN_FACTORY,
   erc20TransferEvent,
   gaugeRewardsClaimedEvent,
   merkleSettledEvent,
@@ -41,9 +41,9 @@ export type IndexedEventDefinition = {
 export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
   {
     key: "campaign_created",
-    // Live Matsnet factory still emits the ballot CampaignCreated shape.
-    signature: legacyCampaignCreatedEvent,
-    abiEvent: parseAbiItem(legacyCampaignCreatedEvent) as AbiEvent,
+    // Current Merkle factory omits maxRecipients; legacy ballot factory keeps it.
+    signature: campaignCreatedEvent,
+    abiEvent: parseAbiItem(campaignCreatedEvent) as AbiEvent,
     sourceKind: "contract",
     contractName: "CampaignFactory",
     description: "CampaignFactory.create / createDeterministic",
@@ -104,11 +104,11 @@ export const INDEXED_EVENTS: readonly IndexedEventDefinition[] = [
 function campaignCreatedDefinition(
   chainId: number | undefined,
   fallback: IndexedEventDefinition,
+  sourceAddress?: string,
 ): IndexedEventDefinition {
   if (chainId == null) return fallback;
-  const factory = getContractAddress(chainId, "CampaignFactory");
-  const legacy =
-    LEGACY_CAMPAIGN_FACTORY[chainId as keyof typeof LEGACY_CAMPAIGN_FACTORY];
+  const factory = sourceAddress ?? getContractAddress(chainId, "CampaignFactory");
+  const legacy = getLegacyCampaignFactory(chainId);
   const useLegacy = Boolean(
     legacy &&
       factory &&
@@ -127,11 +127,12 @@ function campaignCreatedDefinition(
 export function getIndexedEvent(
   key: string,
   chainId?: number,
+  sourceAddress?: string,
 ): IndexedEventDefinition | undefined {
   const def = INDEXED_EVENTS.find((e) => e.key === key);
   if (!def) return undefined;
   if (def.key !== "campaign_created") return def;
-  return campaignCreatedDefinition(chainId, def);
+  return campaignCreatedDefinition(chainId, def, sourceAddress);
 }
 
 export function isIndexedEventKey(value: string): value is IndexedEventKey {
@@ -147,4 +148,37 @@ export function resolveContractSource(
   const fromBlock = getContractDeploymentBlock(chainId, def.contractName);
   if (!address || fromBlock == null) return null;
   return { address, fromBlock };
+}
+
+/** Current factory/registry plus the pre-Merkle Matsnet sources when they differ. */
+export function resolveContractSources(
+  chainId: number,
+  def: IndexedEventDefinition,
+): Array<{ address: Address; fromBlock: number }> {
+  const current = resolveContractSource(chainId, def);
+  const sources = current ? [current] : [];
+  const legacy = getLegacyCampaignFactory(chainId);
+  if (!legacy || def.sourceKind !== "contract" || !def.contractName) {
+    return sources;
+  }
+
+  const legacyAddress =
+    def.contractName === "CampaignFactory"
+      ? getAddress(legacy.address)
+      : def.contractName === "PositionRegistry"
+        ? getAddress(legacy.registry)
+        : null;
+  if (!legacyAddress) return sources;
+  if (
+    sources.some(
+      (source) => source.address.toLowerCase() === legacyAddress.toLowerCase(),
+    )
+  ) {
+    return sources;
+  }
+  sources.push({
+    address: legacyAddress,
+    fromBlock: legacy.deploymentBlock,
+  });
+  return sources;
 }

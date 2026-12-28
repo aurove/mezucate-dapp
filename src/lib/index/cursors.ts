@@ -23,7 +23,7 @@ import {
 import {
   getIndexedEvent,
   INDEXED_EVENTS,
-  resolveContractSource,
+  resolveContractSources,
   type IndexedEventDefinition,
 } from "./registry";
 import type { IndexCursor, IndexedEventKey } from "./types";
@@ -117,8 +117,7 @@ function resolveSources(
   avmezomSource: { address: Address; fromBlock: number } | null,
 ): Array<{ address: Address; fromBlock: number }> {
   if (def.sourceKind === "contract") {
-    const one = resolveContractSource(chainId, def);
-    return one ? [one] : [];
+    return resolveContractSources(chainId, def);
   }
   if (def.sourceKind === "indexed_campaigns") {
     return campaignSources;

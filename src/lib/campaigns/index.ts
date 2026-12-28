@@ -3,6 +3,7 @@ export {
   campaignCreatedEvent,
   campaignFactoryAbi,
   erc20Abi,
+  getLegacyCampaignFactory,
   LEGACY_CAMPAIGN_FACTORY,
   legacyCampaignAbi,
   legacyCampaignCreatedEvent,

@@ -13,7 +13,7 @@ import {
   campaignAbi,
   campaignCreatedEvent,
   erc20Abi,
-  LEGACY_CAMPAIGN_FACTORY,
+  getLegacyCampaignFactory,
   legacyCampaignAbi,
   legacyCampaignCreatedEvent,
   positionMintedEvent,
@@ -79,11 +79,76 @@ export type FetchCampaignSummariesOpts = {
 };
 
 function createdEventForFactory(chainId: number, factory: Address) {
-  const legacy = LEGACY_CAMPAIGN_FACTORY[chainId as keyof typeof LEGACY_CAMPAIGN_FACTORY];
+  const legacy = getLegacyCampaignFactory(chainId);
   if (legacy && factory.toLowerCase() === legacy.address.toLowerCase()) {
     return parseAbiItem(legacyCampaignCreatedEvent);
   }
   return parseAbiItem(campaignCreatedEvent);
+}
+
+function campaignFactorySources(chainId: number) {
+  const sources: Array<{ address: Address; fromBlock: bigint }> = [];
+  const current = getContractAddress(chainId, "CampaignFactory");
+  const currentFrom = getContractDeploymentBlock(chainId, "CampaignFactory");
+  if (current && currentFrom != null) {
+    sources.push({ address: current, fromBlock: BigInt(currentFrom) });
+  }
+  const legacy = getLegacyCampaignFactory(chainId);
+  if (
+    legacy &&
+    !sources.some(
+      (source) => source.address.toLowerCase() === legacy.address.toLowerCase(),
+    )
+  ) {
+    sources.push({
+      address: getAddress(legacy.address),
+      fromBlock: BigInt(legacy.deploymentBlock),
+    });
+  }
+  return sources;
+}
+
+function positionRegistrySources(chainId: number) {
+  const sources: Array<{ address: Address; fromBlock: bigint }> = [];
+  const current = getContractAddress(chainId, "PositionRegistry");
+  const currentFrom = getContractDeploymentBlock(chainId, "PositionRegistry");
+  if (current && currentFrom != null) {
+    sources.push({ address: current, fromBlock: BigInt(currentFrom) });
+  }
+  const legacy = getLegacyCampaignFactory(chainId);
+  if (
+    legacy &&
+    !sources.some(
+      (source) => source.address.toLowerCase() === legacy.registry.toLowerCase(),
+    )
+  ) {
+    sources.push({
+      address: getAddress(legacy.registry),
+      fromBlock: BigInt(legacy.deploymentBlock),
+    });
+  }
+  return sources;
+}
+
+function fromBlockForRegistry(chainId: number, registry: Address) {
+  const match = positionRegistrySources(chainId).find(
+    (source) => source.address.toLowerCase() === registry.toLowerCase(),
+  );
+  if (match) return match.fromBlock;
+  const legacy = getLegacyCampaignFactory(chainId);
+  return BigInt(legacy?.deploymentBlock ?? 0);
+}
+
+async function campaignRegistry(
+  publicClient: PublicClient,
+  campaign: Address,
+) {
+  const registry = (await publicClient.readContract({
+    address: campaign,
+    abi: campaignAbi,
+    functionName: "registry",
+  })) as Address;
+  return getAddress(registry);
 }
 const mintedEvent = parseAbiItem(positionMintedEvent);
 const allocatedEvent = parseAbiItem(yieldAllocatedEvent);
@@ -458,16 +523,21 @@ export async function fetchCampaignSummaries(
     return finalizeSummaries(publicClient, chainId, filtered, funds);
   }
 
-  const factory = getContractAddress(chainId, "CampaignFactory");
-  const fromBlock = getContractDeploymentBlock(chainId, "CampaignFactory");
-  if (!factory || fromBlock == null) return [];
+  const factories = campaignFactorySources(chainId);
+  if (factories.length === 0) return [];
 
-  const logs = await getLogsChunked(publicClient, {
-    address: factory,
-    event: createdEventForFactory(chainId, factory),
-    fromBlock: BigInt(fromBlock),
-    toBlock: "latest",
-  });
+  const logs = (
+    await Promise.all(
+      factories.map((factory) =>
+        getLogsChunked(publicClient, {
+          address: factory.address,
+          event: createdEventForFactory(chainId, factory.address),
+          fromBlock: factory.fromBlock,
+          toBlock: "latest",
+        }),
+      ),
+    )
+  ).flat();
 
   const parsed = await excludeGrowthCampaigns(
     chainId,
@@ -493,6 +563,7 @@ async function fetchMintedTokenIdsFromIndex(
   chainId: number,
   campaign: Address,
   sponsor: Address,
+  registry: Address,
   opts?: { kickSync?: boolean },
 ): Promise<bigint[] | null> {
   if (typeof window === "undefined") return null;
@@ -504,6 +575,7 @@ async function fetchMintedTokenIdsFromIndex(
     }
     const { configured, rows } = await fetchIndexedEventRows<{
       tokenId: string;
+      registry?: string;
     }>("position_minted", {
       chainId,
       vault: getAddress(campaign),
@@ -511,8 +583,16 @@ async function fetchMintedTokenIdsFromIndex(
       limit: 1000,
     });
     if (!configured) return null;
+    const registryLc = registry.toLowerCase();
     return [
-      ...new Set(rows.map((r) => BigInt(r.tokenId))),
+      ...new Set(
+        rows
+          .filter(
+            (row) =>
+              !row.registry || row.registry.toLowerCase() === registryLc,
+          )
+          .map((r) => BigInt(r.tokenId)),
+      ),
     ];
   } catch {
     return null;
@@ -552,9 +632,8 @@ export async function fetchSponsorPositions(
   sponsor: Address,
   opts?: { allowRpcFallback?: boolean },
 ): Promise<SponsorPosition[]> {
-  const registry = getContractAddress(chainId, "PositionRegistry");
-  const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
-  if (!registry || fromBlock == null) return [];
+  const registry = await campaignRegistry(publicClient, campaign);
+  const fromBlock = fromBlockForRegistry(chainId, registry);
 
   const allowRpcFallback = opts?.allowRpcFallback !== false;
   let tokenIds: bigint[] = [];
@@ -563,6 +642,7 @@ export async function fetchSponsorPositions(
     chainId,
     campaign,
     sponsor,
+    registry,
     { kickSync: false },
   );
   if (fromIndex != null) {
@@ -572,7 +652,7 @@ export async function fetchSponsorPositions(
       address: registry,
       event: mintedEvent,
       args: { vault: campaign, to: sponsor },
-      fromBlock: BigInt(fromBlock),
+      fromBlock,
       toBlock: "latest",
     });
 
@@ -672,7 +752,14 @@ export async function fetchCampaignDetail(
   viewer?: Address | null,
 ): Promise<CampaignDetail> {
   const address = getAddress(campaign);
-  const factoryFrom = getContractDeploymentBlock(chainId, "CampaignFactory");
+  const factoryFrom = campaignFactorySources(chainId).reduce<number | null>(
+    (earliest, source) => {
+      const block = Number(source.fromBlock);
+      if (earliest == null || block < earliest) return block;
+      return earliest;
+    },
+    null,
+  );
 
   const merkleCapable = await campaignSupportsMerkle(publicClient, address);
   const [
@@ -867,53 +954,6 @@ export async function fetchCampaignDetail(
   return detail;
 }
 
-async function resolveShareCandidatesFromIndex(
-  publicClient: PublicClient,
-  chainId: number,
-  recipient: Address,
-): Promise<CampaignSummary[] | null> {
-  if (typeof window === "undefined") return null;
-  try {
-    kickContractEventSync(publicClient, chainId, ["campaign_created"]);
-    kickYieldAllocatedSync(publicClient, chainId);
-    const { configured, rows } = await fetchIndexedEventRows<{
-      campaign: Address;
-    }>("yield_allocated", {
-      chainId,
-      recipient: getAddress(recipient),
-      limit: 1000,
-    });
-    if (!configured) return null;
-
-    const unique = [
-      ...new Set(rows.map((r) => getAddress(r.campaign).toLowerCase())),
-    ];
-    if (unique.length === 0) return [];
-
-    const fromDb = await fetchSummariesFromDb(chainId);
-    if (fromDb != null) {
-      const byAddr = new Map(
-        fromDb.map((c) => [c.address.toLowerCase(), c] as const),
-      );
-      return unique
-        .map((addr) => byAddr.get(addr))
-        .filter((c): c is CampaignSummary => c != null);
-    }
-
-    const created = await fetchCreatedRowsFromIndex(publicClient, chainId);
-    if (!created) return null;
-    const byAddr = new Map(
-      created.map((c) => [c.address.toLowerCase(), c] as const),
-    );
-    const partial = unique
-      .map((addr) => byAddr.get(addr))
-      .filter((c): c is NonNullable<typeof c> => c != null);
-    return attachSummaryMeta(chainId, partial);
-  } catch {
-    return null;
-  }
-}
-
 export type ClaimableCampaign = CampaignSummary & {
   /** Ballot `shareOf` plus settled claimable and unsettled Merkle leaves. */
   shareOf: bigint;
@@ -934,14 +974,11 @@ export async function fetchCampaignsWithShareFor(
   chainId: number,
   recipient: Address,
 ): Promise<ClaimableCampaign[]> {
-  const fromIndex = await resolveShareCandidatesFromIndex(
-    publicClient,
-    chainId,
-    recipient,
-  );
-  let candidates =
-    fromIndex ??
-    (await fetchCampaignSummaries(publicClient, chainId, { funds: false }));
+  // Scan every listed campaign so leftover ballot shares on the old factory
+  // still appear even when YieldAllocated indexing is incomplete.
+  let candidates = await fetchCampaignSummaries(publicClient, chainId, {
+    funds: false,
+  });
 
   const [merkleLeaves, storedLeaves] = await Promise.all([
     fetchUnclaimedMerkleLeaves(publicClient, chainId, recipient).catch(
@@ -1042,13 +1079,23 @@ type IndexedMintRow = {
   tokenId: string;
   vault: string;
   to: string;
+  registry?: string;
 };
 
-async function fetchMintedTokenIdsToSponsor(
+type MintRef = {
+  registry: Address;
+  tokenId: bigint;
+};
+
+function mintRefKey(ref: MintRef) {
+  return `${ref.registry.toLowerCase()}:${ref.tokenId.toString()}`;
+}
+
+async function fetchMintRefsToSponsor(
   publicClient: PublicClient,
   chainId: number,
   sponsor: Address,
-): Promise<bigint[] | null> {
+): Promise<MintRef[] | null> {
   if (typeof window === "undefined") return null;
   try {
     kickContractEventSync(publicClient, chainId, ["position_minted"]);
@@ -1061,10 +1108,45 @@ async function fetchMintedTokenIdsToSponsor(
       },
     );
     if (!configured) return null;
-    return [...new Set(rows.map((r) => BigInt(r.tokenId)))];
+    const fallbackRegistry = getContractAddress(chainId, "PositionRegistry");
+    const refs = new Map<string, MintRef>();
+    for (const row of rows) {
+      const registryRaw = row.registry || fallbackRegistry;
+      if (!registryRaw) continue;
+      const ref = {
+        registry: getAddress(registryRaw),
+        tokenId: BigInt(row.tokenId),
+      };
+      refs.set(mintRefKey(ref), ref);
+    }
+    return [...refs.values()];
   } catch {
     return null;
   }
+}
+
+async function fetchMintRefsToSponsorFromRpc(
+  publicClient: PublicClient,
+  chainId: number,
+  sponsor: Address,
+): Promise<MintRef[]> {
+  const refs = new Map<string, MintRef>();
+  for (const source of positionRegistrySources(chainId)) {
+    const logs = await getLogsChunked(publicClient, {
+      address: source.address,
+      event: mintedEvent,
+      args: { to: sponsor },
+      fromBlock: source.fromBlock,
+      toBlock: "latest",
+    });
+    for (const log of logs) {
+      const tokenId = (log as { args?: { tokenId?: bigint } }).args?.tokenId;
+      if (tokenId == null) continue;
+      const ref = { registry: source.address, tokenId };
+      refs.set(mintRefKey(ref), ref);
+    }
+  }
+  return [...refs.values()];
 }
 
 /**
@@ -1077,59 +1159,36 @@ export async function fetchCampaignsSponsoredBy(
   chainId: number,
   sponsor: Address,
 ): Promise<SponsoredCampaign[]> {
-  const registry = getContractAddress(chainId, "PositionRegistry");
-  const fromBlock = getContractDeploymentBlock(chainId, "PositionRegistry");
-  if (!registry || fromBlock == null) return [];
-
-  let tokenIds: bigint[] = [];
-  const fromIndex = await fetchMintedTokenIdsToSponsor(
+  const fromIndex = await fetchMintRefsToSponsor(
     publicClient,
     chainId,
     sponsor,
   );
-  if (fromIndex != null) {
-    tokenIds = fromIndex;
-  } else {
-    const logs = await getLogsChunked(publicClient, {
-      address: registry,
-      event: mintedEvent,
-      args: { to: sponsor },
-      fromBlock: BigInt(fromBlock),
-      toBlock: "latest",
-    });
-    tokenIds = [
-      ...new Set(
-        logs
-          .map((log) => {
-            const args = (log as { args?: { tokenId?: bigint } }).args;
-            return args?.tokenId;
-          })
-          .filter((id): id is bigint => id != null),
-      ),
-    ];
-  }
+  const mintRefs =
+    fromIndex ??
+    (await fetchMintRefsToSponsorFromRpc(publicClient, chainId, sponsor));
 
-  if (tokenIds.length === 0) return [];
+  if (mintRefs.length === 0) return [];
 
   const reads = await publicClient.multicall({
-    contracts: tokenIds.flatMap((tokenId) => [
+    contracts: mintRefs.flatMap((ref) => [
       {
-        address: registry,
+        address: ref.registry,
         abi: positionRegistryAbi,
         functionName: "ownerOf" as const,
-        args: [tokenId] as const,
+        args: [ref.tokenId] as const,
       },
       {
-        address: registry,
+        address: ref.registry,
         abi: positionRegistryAbi,
         functionName: "amountOf" as const,
-        args: [tokenId] as const,
+        args: [ref.tokenId] as const,
       },
       {
-        address: registry,
+        address: ref.registry,
         abi: positionRegistryAbi,
         functionName: "vaultOf" as const,
-        args: [tokenId] as const,
+        args: [ref.tokenId] as const,
       },
     ]),
     allowFailure: true,
@@ -1141,7 +1200,7 @@ export async function fetchCampaignsSponsoredBy(
     { vault: Address; positions: SponsorPosition[] }
   >();
 
-  for (let i = 0; i < tokenIds.length; i++) {
+  for (let i = 0; i < mintRefs.length; i++) {
     const ownerRes = reads[i * 3];
     const amountRes = reads[i * 3 + 1];
     const vaultRes = reads[i * 3 + 2];
@@ -1159,7 +1218,7 @@ export async function fetchCampaignsSponsoredBy(
     const vault = getAddress(vaultRes.result as Address);
     const key = vault.toLowerCase();
     const entry = byVault.get(key) ?? { vault, positions: [] };
-    entry.positions.push({ tokenId: tokenIds[i], amount });
+    entry.positions.push({ tokenId: mintRefs[i].tokenId, amount });
     byVault.set(key, entry);
   }
 

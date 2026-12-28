@@ -240,7 +240,11 @@ export async function syncCursorGap(input: {
       }
     }
 
-    const def = getIndexedEvent(cursor.eventKey, input.chainId);
+    const def = getIndexedEvent(
+      cursor.eventKey,
+      input.chainId,
+      cursor.sourceAddress,
+    );
     if (!def) throw new Error(`Unknown eventKey: ${cursor.eventKey}`);
 
     const latestNum =

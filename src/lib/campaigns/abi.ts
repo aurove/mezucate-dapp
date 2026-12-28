@@ -8,6 +8,12 @@ export const LEGACY_CAMPAIGN_FACTORY = {
   },
 } as const;
 
+export function getLegacyCampaignFactory(chainId: number) {
+  return LEGACY_CAMPAIGN_FACTORY[
+    chainId as keyof typeof LEGACY_CAMPAIGN_FACTORY
+  ];
+}
+
 export const legacyCampaignCreatedEvent =
   "event CampaignCreated(address indexed campaign, address indexed id20, address indexed gauge, uint256 maxRecipients, address creator, bytes32 salt)" as const;
 
