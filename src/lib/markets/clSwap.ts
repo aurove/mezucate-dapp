@@ -198,7 +198,7 @@ export function applySlippageMinOut(
   return (amountOut * BigInt(10_000 - bps)) / BigInt(10_000);
 }
 
-export function swapDeadlineSeconds(fromMs = Date.now(), ttlSec = 20 * 60): bigint {
+export function swapDeadlineSeconds(fromMs: number, ttlSec = 20 * 60): bigint {
   return BigInt(Math.floor(fromMs / 1000) + ttlSec);
 }
 

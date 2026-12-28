@@ -27,7 +27,7 @@ export function readCampaignLocalMeta(
         typeof parsed.description === "string" ? parsed.description : "",
       market: typeof parsed.market === "string" ? parsed.market : "",
       createdAt:
-        typeof parsed.createdAt === "number" ? parsed.createdAt : Date.now(),
+        typeof parsed.createdAt === "number" ? parsed.createdAt : 0,
       txHash: typeof parsed.txHash === "string" ? parsed.txHash : null,
     };
   } catch {

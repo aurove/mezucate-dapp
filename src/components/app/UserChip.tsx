@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/lib/auth/provider";
+import { findLocalBurnerByAddress } from "@/lib/web3/burners";
 import { shortAddress } from "@/lib/web3/format";
 import { ChevronDown } from "lucide-react";
 import { useAccount } from "wagmi";
@@ -13,8 +14,10 @@ export function UserChip() {
 
   const displayAddress =
     isConnected && address ? address : (user?.walletAddress ?? null);
-  const networkLabel =
-    user?.walletNetwork === "mezo-testnet"
+  const localBurner = isConnected ? findLocalBurnerByAddress(address) : undefined;
+  const networkLabel = localBurner
+    ? localBurner.label
+    : user?.walletNetwork === "mezo-testnet"
       ? "Mezo testnet"
       : user?.walletNetwork === "mezo"
         ? "Mezo"

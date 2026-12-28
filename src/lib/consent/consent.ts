@@ -8,6 +8,10 @@
  *   ("basic" Consent Mode: no request to Google before consent).
  */
 import { siteConfig } from "@/lib/site";
+import {
+  getBlockchainISOString,
+  getBrowserBlockchainTime,
+} from "@/lib/web3/blockchain-time";
 
 export const CONSENT_STORAGE_KEY = "mz_consent";
 /** Bump when the categories or policy wording change so we ask again. */
@@ -56,7 +60,7 @@ export function parseConsent(raw: string): ConsentRecord | null {
     return {
       v: parsed.v,
       analytics: parsed.analytics,
-      ts: typeof parsed.ts === "string" ? parsed.ts : new Date().toISOString(),
+      ts: typeof parsed.ts === "string" ? parsed.ts : "",
       source:
         parsed.source === "settings" || parsed.source === "gpc"
           ? parsed.source
@@ -75,18 +79,39 @@ export function writeConsent(
   analytics: boolean,
   source: ConsentRecord["source"],
 ): ConsentRecord {
+  const knownTime = getBrowserBlockchainTime();
   const record: ConsentRecord = {
     v: CONSENT_POLICY_VERSION,
     analytics,
-    ts: new Date().toISOString(),
+    ts: knownTime ? new Date(knownTime.timestampMs).toISOString() : "",
     source,
   };
+  const saved = JSON.stringify(record);
   try {
-    window.localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+    window.localStorage.setItem(CONSENT_STORAGE_KEY, saved);
   } catch {
     /* private mode: choice lasts for this page view only */
   }
   window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+  void getBlockchainISOString()
+    .then((ts) => {
+      record.ts = ts;
+      try {
+        // Preserve a newer choice if the user changed consent in the meantime.
+        if (window.localStorage.getItem(CONSENT_STORAGE_KEY) === saved) {
+          window.localStorage.setItem(
+            CONSENT_STORAGE_KEY,
+            JSON.stringify({ ...record, ts }),
+          );
+          window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+        }
+      } catch {
+        /* private mode */
+      }
+    })
+    .catch(() => {
+      // Consent remains effective even if blockchain time cannot be read.
+    });
   return record;
 }
 

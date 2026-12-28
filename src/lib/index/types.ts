@@ -7,6 +7,8 @@ export const INDEX_EVENT_KEYS = [
   "gauge_rewards_claimed",
   "campaign_inbound_transfer",
   "position_minted",
+  "merkle_round_published",
+  "merkle_claimed",
 ] as const;
 
 export type IndexedEventKey = (typeof INDEX_EVENT_KEYS)[number];

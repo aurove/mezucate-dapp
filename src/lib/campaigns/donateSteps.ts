@@ -1,3 +1,4 @@
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 import type { Address } from "viem";
 import { erc20Abi } from "@/lib/campaigns/abi";
 import {
@@ -47,6 +48,26 @@ export function marketKeyForDonateAsset(
   return null;
 }
 
+async function readErc20Balance(
+  publicClient: {
+    readContract: (args: {
+      address: Address;
+      abi: typeof erc20Abi;
+      functionName: "balanceOf";
+      args: readonly [Address];
+    }) => Promise<bigint>;
+  },
+  token: Address,
+  owner: Address,
+): Promise<bigint> {
+  return publicClient.readContract({
+    address: token,
+    abi: erc20Abi,
+    functionName: "balanceOf",
+    args: [owner],
+  });
+}
+
 async function readErc20Allowance(
   publicClient: {
     readContract: (args: {
@@ -71,9 +92,11 @@ async function readErc20Allowance(
 /**
  * Donate into a campaign as an unsolicited Id20 transfer (raises accruedYield).
  *
- * - Id20: `transfer` Id20 to the campaign.
+ * - Id20: `transfer` Id20 to the campaign. Surplus accounting uses the
+ *   campaign's post-transfer ERC-20 balance, so fee-on-transfer tokens credit
+ *   only what arrived.
  * - BTC / MEZO: approve Ledger → `depositErc20` (managed tranche) → wrap
- *   ERC-1155 → Id20 → `transfer` Id20 to the campaign.
+ *   ERC-1155 → Id20 → transfer the Id20 actually received to the campaign.
  * - MUSD: approve CL router → swap MUSD → campaign Id20 with recipient = campaign.
  */
 export function buildDonateSteps(input: {
@@ -122,6 +145,7 @@ export function buildDonateSteps(input: {
     const ledger = getLedgerAddress(env);
     const amount = input.amount;
     const account = input.account;
+    let id20BeforeWrap = BigInt(0);
 
     return [
       makeAddressWriteStep({
@@ -155,28 +179,53 @@ export function buildDonateSteps(input: {
           args: [wrap.variant, wrap.epochs, amount, account],
         },
       }),
-      makeAddressWriteStep({
+      {
+        type: "write",
         key: "donate-wrap-id20",
         label: `Wrap tranche → ${market.key}`,
         displayLabelBtn: true,
-        abi: ledgerEarnAbi as never,
-        address: ledger,
-        variables: {
-          functionName: "safeTransferFrom",
-          args: [account, market.id20, wrap.trancheId, amount, "0x"],
+        prepare: async (ctx) => {
+          id20BeforeWrap = await readErc20Balance(
+            ctx.publicClient,
+            market.id20,
+            ctx.account,
+          );
+          return {
+            contract: { address: ledger, abi: ledgerEarnAbi as never },
+            request: {
+              functionName: "safeTransferFrom",
+              args: [account, market.id20, wrap.trancheId, amount, "0x"],
+            },
+          };
         },
-      }),
-      makeAddressWriteStep({
+      } satisfies TxPreparedWriteStep,
+      {
+        type: "write",
         key: "donate-transfer-id20",
         label: `Donate ${market.key} to campaign`,
         displayLabelBtn: true,
-        abi: erc20Abi as never,
-        address: market.id20,
-        variables: {
-          functionName: "transfer",
-          args: [input.campaign, amount],
+        prepare: async (ctx) => {
+          const id20AfterWrap = await readErc20Balance(
+            ctx.publicClient,
+            market.id20,
+            ctx.account,
+          );
+          const received =
+            id20AfterWrap > id20BeforeWrap
+              ? id20AfterWrap - id20BeforeWrap
+              : BigInt(0);
+          if (received <= BigInt(0)) {
+            throw new Error(`No ${market.key} received after wrap`);
+          }
+          return {
+            contract: { address: market.id20, abi: erc20Abi as never },
+            request: {
+              functionName: "transfer",
+              args: [input.campaign, received],
+            },
+          };
         },
-      }),
+      } satisfies TxPreparedWriteStep,
     ];
   }
 
@@ -216,7 +265,7 @@ export function buildDonateSteps(input: {
     label: `Swap ${musd.symbol} → ${market.key} into campaign`,
     displayLabelBtn: true,
     prepare: async (ctx) => {
-      const deadline = swapDeadlineSeconds();
+      const deadline = swapDeadlineSeconds(await getBlockchainTimeMs());
       const quote = await quoteMusdToId20(ctx.publicClient, {
         account: ctx.account,
         router,

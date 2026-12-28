@@ -27,8 +27,15 @@ const RPC =
     : "https://rpc.test.mezo.org");
 const MAX_SPAN = 10_000;
 
+const LEGACY_CAMPAIGN_FACTORY = {
+  31611: "0x04aa089A3B1EC7f75EBE1D280224dA21C9B8856A",
+};
+
 const EVENTS = {
   campaign_created: parseAbiItem(
+    "event CampaignCreated(address indexed campaign, address indexed id20, address indexed gauge, address creator, bytes32 salt)",
+  ),
+  campaign_created_legacy: parseAbiItem(
     "event CampaignCreated(address indexed campaign, address indexed id20, address indexed gauge, uint256 maxRecipients, address creator, bytes32 salt)",
   ),
   position_minted: parseAbiItem(
@@ -38,6 +45,18 @@ const EVENTS = {
     "event YieldAllocated(address indexed recipient, uint256 amount)",
   ),
 };
+
+function eventForCursor(cursor) {
+  if (cursor.eventKey !== "campaign_created") return EVENTS[cursor.eventKey];
+  const legacy = LEGACY_CAMPAIGN_FACTORY[CHAIN_ID];
+  if (
+    legacy &&
+    cursor.sourceAddress.toLowerCase() === legacy.toLowerCase()
+  ) {
+    return EVENTS.campaign_created_legacy;
+  }
+  return EVENTS.campaign_created;
+}
 
 function serializeArgValue(value) {
   if (typeof value === "bigint") return value.toString();
@@ -94,7 +113,7 @@ async function postIngest(body) {
 }
 
 async function syncCursor(client, cursor) {
-  const event = EVENTS[cursor.eventKey];
+  const event = eventForCursor(cursor);
   if (!event) {
     console.warn(`skip unknown eventKey ${cursor.eventKey}`);
     return { scanned: 0, inserted: 0 };

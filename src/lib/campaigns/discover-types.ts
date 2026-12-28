@@ -11,6 +11,7 @@ export type DiscoverSeedCampaign = {
   marketLabel: string;
   createBlockNumber: number;
   createdTxHash: string | null;
+  createdAt?: string;
   /** Display-cache funds (uint decimal strings); empty when never snapshotted. */
   totalPrincipal: string;
   allocatedYield: string;

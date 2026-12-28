@@ -3,7 +3,7 @@ export const EPOCH_DURATION_SECONDS = 7 * 24 * 60 * 60;
 
 /** Same formula as RewardsBook `_currentEpoch`: `block.timestamp / 1 weeks`. */
 export function currentEpoch(
-  unixSeconds = Math.floor(Date.now() / 1000),
+  unixSeconds: number,
 ): number {
   return Math.floor(unixSeconds / EPOCH_DURATION_SECONDS);
 }
@@ -16,7 +16,7 @@ export function currentEpoch(
  * Returns `null` when there is no prior week yet (epoch 0).
  */
 export function allocationProofEpoch(
-  unixSeconds = Math.floor(Date.now() / 1000),
+  unixSeconds: number,
 ): number | null {
   const current = currentEpoch(unixSeconds);
   return current > 0 ? current - 1 : null;

@@ -1,5 +1,8 @@
 "use client";
 
+import { getBlockchainISOString, getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
+import { useBlockchainTimeMs } from "@/lib/web3/useBlockchainTime";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useWalletClient } from "wagmi";
@@ -39,9 +42,15 @@ function dashboardAuthStorageKey(
   return `${DASHBOARD_AUTH_STORAGE_PREFIX}${chainId}:${address.toLowerCase()}`;
 }
 
+function isDashboardAuthFresh(at: string, nowMs: number): boolean {
+  const age = nowMs - Date.parse(at);
+  return Number.isFinite(age) && age >= -60_000 && age < DASHBOARD_AUTH_REFRESH_MS;
+}
+
 function readStoredDashboardAuth(
   chainId: number,
   address: string,
+  nowMs: number,
 ): DashboardAuth | null {
   if (typeof window === "undefined") return null;
   try {
@@ -59,7 +68,7 @@ function readStoredDashboardAuth(
       return null;
     }
     if (parsed.address.toLowerCase() !== address.toLowerCase()) return null;
-    if (Date.now() - Date.parse(parsed.at) >= DASHBOARD_AUTH_REFRESH_MS) {
+    if (!isDashboardAuthFresh(parsed.at, nowMs)) {
       return null;
     }
     return parsed;
@@ -177,18 +186,18 @@ export function GrowthDashboard() {
     if (!address) {
       throw new Error("Connect a wallet to load the Growth dashboard");
     }
+    const nowMs = await getBlockchainTimeMs();
     const cached =
       dashboardAuthRef.current &&
       dashboardAuthRef.current.address.toLowerCase() === address.toLowerCase() &&
-      Date.now() - Date.parse(dashboardAuthRef.current.at) <
-        DASHBOARD_AUTH_REFRESH_MS
+      isDashboardAuthFresh(dashboardAuthRef.current.at, nowMs)
         ? dashboardAuthRef.current
-        : readStoredDashboardAuth(chain.id, address);
+        : readStoredDashboardAuth(chain.id, address, nowMs);
     if (cached) {
       dashboardAuthRef.current = cached;
       return cached;
     }
-    const at = new Date().toISOString();
+    const at = new Date(nowMs).toISOString();
     const message = buildGrowthDashboardMessage({
       chainId: chain.id,
       wallet: address,
@@ -251,7 +260,7 @@ export function GrowthDashboard() {
     setBusy(true);
     setActionError(null);
     try {
-      const at = new Date().toISOString();
+      const at = await getBlockchainISOString();
       const message = buildGrowthReferralCodeMessage({
         chainId: chain.id,
         wallet: address,
@@ -300,17 +309,22 @@ export function GrowthDashboard() {
     }
   }, [dashboardQuery.data?.referralCode?.url]);
 
+  const blockchainTime = useBlockchainTimeMs();
   const epochLabel = useMemo(() => {
-    const epoch = dashboardQuery.data?.epoch ?? currentEpoch();
-    return `#${epoch}`;
-  }, [dashboardQuery.data?.epoch]);
+    const epoch =
+      dashboardQuery.data?.epoch ??
+      (blockchainTime == null
+        ? null
+        : currentEpoch(Math.floor(blockchainTime / 1000)));
+    return epoch == null ? "…" : `#${epoch}`;
+  }, [dashboardQuery.data?.epoch, blockchainTime]);
 
   if (!isConnected || !address) {
     return (
       <div className="flex flex-col gap-4">
         <EmptyState
           title="Connect to join the Growth Campaign"
-          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track donation-adjusted avMEZOm allocations to people you bring in."
+          body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track yield allocations to people you bring into Mezucate."
         />
         <button
           type="button"
@@ -518,7 +532,7 @@ export function GrowthDashboard() {
 
       <p className="m-0 text-xs text-mute">
         Special campaign {shortAddress(data.campaign.campaignAddress)} · market{" "}
-        {data.campaign.marketKey} · hidden from Discover and campaign lists
+        {data.campaign.marketKey} · hidden from Explore and campaign lists
       </p>
     </div>
   );

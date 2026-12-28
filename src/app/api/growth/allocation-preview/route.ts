@@ -1,3 +1,4 @@
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { isDatabaseConfigured } from "@/lib/db";
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
     const epochRaw = url.searchParams.get("epoch");
     const epoch =
       epochRaw == null || epochRaw === ""
-        ? currentEpoch()
+        ? currentEpoch(await getBlockchainSeconds())
         : Number(epochRaw);
     if (!Number.isInteger(epoch) || epoch < 0) {
       return NextResponse.json({ error: "Invalid epoch" }, { status: 400 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 
 import { eq, sql } from "drizzle-orm";
 import {
@@ -13,6 +14,7 @@ import {
   evaluateProofDiscordEligibility,
   proofDiscordGateMessage,
 } from "./discord-eligibility";
+import { isMatchboxProofGateEnabled } from "./matchbox-proof-gate";
 
 export type UpsertMatchboxProfileInput = {
   user: MatchboxUser;
@@ -49,7 +51,7 @@ export async function upsertMatchboxProfile(
       discordUsername: input.user.discordUsername,
       discordDisplayName: input.user.discordDisplayName,
       discordAvatarUrl: input.user.discordAvatarUrl,
-      updatedAt: sql`now()`,
+      updatedAt: sql`public.mezucate_blockchain_now()`,
     })
     .onConflictDoUpdate({
       target: matchboxProfiles.walletAddress,
@@ -61,7 +63,7 @@ export async function upsertMatchboxProfile(
         discordUsername: input.user.discordUsername,
         discordDisplayName: input.user.discordDisplayName,
         discordAvatarUrl: input.user.discordAvatarUrl,
-        updatedAt: sql`now()`,
+        updatedAt: sql`public.mezucate_blockchain_now()`,
       },
     })
     .returning();
@@ -83,14 +85,18 @@ export async function getMatchboxProfileByWallet(
 }
 
 /**
- * Contribution proofs require Matchbox-linked Mezo Discord membership of at
- * least 30 days (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`) for the signing wallet.
+ * When server env `MATCHBOX_PROOF_GATE` is on, contribution proofs require
+ * Matchbox-linked Mezo Discord membership of at least 30 days
+ * (`PROOF_DISCORD_MIN_MEMBERSHIP_DAYS`) for the signing wallet.
+ * Default is off: wallet signature alone is enough.
  */
 export async function assertContributorDiscordEligibleForProofs(
   contributorWallet: string,
 ): Promise<void> {
+  if (!isMatchboxProofGateEnabled()) return;
   const profile = await getMatchboxProfileByWallet(contributorWallet);
   const result = evaluateProofDiscordEligibility({
+    nowMs: await getBlockchainTimeMs(),
     discordId: profile?.discordId,
     discordJoinedAt: profile?.discordJoinedAt,
     matchboxWallet: profile?.walletAddress ?? null,

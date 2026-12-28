@@ -24,7 +24,7 @@ const vercelEnv =
   process.env.NEXT_PUBLIC_VERCEL_ENV?.trim() ||
   process.env.VERCEL_ENV?.trim() ||
   "";
-const showBurner = appEnv === "testnet" && vercelEnv !== "production";
+export const showBurner = appEnv === "testnet" && vercelEnv !== "production";
 
 // WalletConnect is registered lazily via ensureWalletConnectConnector when the
 // connect drawer opens — keeps Reown/WC out of the initial app JS (#25).

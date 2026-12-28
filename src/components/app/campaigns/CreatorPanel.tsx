@@ -1,15 +1,23 @@
 "use client";
 
+import { useBlockchainTimeMs } from "@/lib/web3/useBlockchainTime";
+
 import { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { getAddress, type Address } from "viem";
-import { useAccount, useChainId } from "wagmi";
+import { getAddress, type Address, type Hex } from "viem";
+import { useAccount, useChainId, usePublicClient, useWalletClient } from "wagmi";
 import { Panel } from "@/components/app/ui/Panel";
 import { UsdAmount } from "@/components/app/ui/UsdAmount";
 import {
+  CLAIM_MULTICALL_BATCH_SIZE,
   campaignAbi,
+  campaignSupportsMerkle,
+  chunkClaimCampaigns,
+  encodeCampaignSettleMerkleCall,
+  legacyCampaignAbi,
   formatId20Amount,
+  multicall3Abi,
   type CampaignDetail,
 } from "@/lib/campaigns";
 import {
@@ -18,7 +26,13 @@ import {
   formatEpochWindow,
 } from "@/lib/epochs";
 import {
+  MERKLE_MAX_SEATS,
+  buildRewardTree,
+  type BuiltRewardTree,
+} from "@/lib/merkle";
+import {
   fetchContributionProofs,
+  persistMerkleRound,
   type ContributionProofDto,
 } from "@/lib/storage/client";
 import {
@@ -26,6 +40,7 @@ import {
   makeAddressWriteStep,
   type TxStep,
 } from "@/lib/tx-flow";
+import { MULTICALL3_ADDRESS } from "@/lib/web3/chains";
 import { addressesMatch, shortAddress } from "@/lib/web3/format";
 
 type Step = 1 | 2 | 3;
@@ -128,6 +143,27 @@ function amountsFromPercents(
   return amounts;
 }
 
+/** Absolute leaf amounts for Merkle (index 0 gets remainder / dust). */
+function merkleAmountsFromPercents(
+  picks: AllocationPick[],
+  unallocated: bigint,
+): bigint[] {
+  if (picks.length === 0) return [];
+  if (picks.length === 1) return [unallocated];
+
+  const amounts = picks.map(() => BigInt(0));
+  let distributed = BigInt(0);
+  for (let i = 1; i < picks.length; i++) {
+    const pct = BigInt(Math.max(0, Math.min(100, picks[i].pct)));
+    const share = (unallocated * pct) / BigInt(100);
+    amounts[i] = share;
+    distributed += share;
+  }
+  const leftover = unallocated - distributed;
+  amounts[0] = leftover > BigInt(0) ? leftover : BigInt(0);
+  return amounts;
+}
+
 function pctSum(picks: AllocationPick[]): number {
   return picks.reduce((s, p) => s + p.pct, 0);
 }
@@ -143,14 +179,31 @@ export function CreatorPanel({
 }) {
   const { address } = useAccount();
   const chainId = useChainId();
+  const publicClient = usePublicClient({ chainId });
+  const { data: walletClient } = useWalletClient({ chainId });
   const isCreator = addressesMatch(address, detail.creator);
-  const liveEpoch = currentEpoch();
+  const blockchainTime = useBlockchainTimeMs();
+  const liveEpoch =
+    blockchainTime == null
+      ? null
+      : currentEpoch(Math.floor(blockchainTime / 1000));
   /** Proofs from last week — rewarded in the current week. */
-  const rewardEpoch = allocationProofEpoch();
+  const rewardEpoch =
+    blockchainTime == null
+      ? null
+      : allocationProofEpoch(Math.floor(blockchainTime / 1000));
 
   const [step, setStep] = useState<Step>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [picks, setPicks] = useState<AllocationPick[]>([]);
+  const [persistError, setPersistError] = useState<string | null>(null);
+  const [pendingPersist, setPendingPersist] = useState<{
+    roundId: string;
+    epoch: number | null;
+    tree: BuiltRewardTree;
+    txHash: Hex | null;
+  } | null>(null);
+  const [persistRetrying, setPersistRetrying] = useState(false);
 
   const proofsQuery = useQuery({
     queryKey: [
@@ -168,6 +221,57 @@ export function CreatorPanel({
 
   const epochProofs = proofsQuery.data?.proofs ?? [];
 
+  const merkleCapabilityQuery = useQuery({
+    queryKey: ["campaign-merkle-capable", chainId, detail.address],
+    enabled: Boolean(publicClient),
+    queryFn: async () => {
+      if (!publicClient) return false;
+      return campaignSupportsMerkle(publicClient, detail.address);
+    },
+    staleTime: 60_000,
+  });
+  const merkleCapable = merkleCapabilityQuery.data === true;
+  const seatCap = merkleCapable ? MERKLE_MAX_SEATS : detail.maxRecipients;
+
+  const merkleRoundsQuery = useQuery({
+    queryKey: ["campaign-merkle-rounds", chainId, detail.address],
+    enabled: Boolean(publicClient && merkleCapable),
+    queryFn: async () => {
+      if (!publicClient) return [];
+      const count = (await publicClient.readContract({
+        address: detail.address,
+        abi: campaignAbi,
+        functionName: "merkleRoundCount",
+      })) as bigint;
+      const rounds: Array<{
+        roundId: number;
+        total: bigint;
+        claimed: bigint;
+        active: boolean;
+      }> = [];
+      const n = Number(count);
+      for (let roundId = 0; roundId < n; roundId++) {
+        const row = (await publicClient.readContract({
+          address: detail.address,
+          abi: campaignAbi,
+          functionName: "merkleRounds",
+          args: [BigInt(roundId)],
+        })) as readonly [Hex, bigint, bigint, boolean];
+        rounds.push({
+          roundId,
+          total: row[1],
+          claimed: row[2],
+          active: row[3],
+        });
+      }
+      return rounds;
+    },
+    staleTime: 5_000,
+  });
+  const reclaimableRounds = (merkleRoundsQuery.data ?? []).filter(
+    (round) => round.active && round.total > round.claimed,
+  );
+
   const gaugeSteps: TxStep[] = [
     makeAddressWriteStep({
       key: "claim-gauge",
@@ -181,12 +285,12 @@ export function CreatorPanel({
 
   const canContinueSelect =
     selectedIds.length >= 1 &&
-    selectedIds.length <= detail.maxRecipients &&
+    selectedIds.length <= seatCap &&
     detail.unallocatedYield > BigInt(0);
 
   const splitValid =
     picks.length >= 1 &&
-    picks.length <= detail.maxRecipients &&
+    picks.length <= seatCap &&
     pctSum(picks) === 100 &&
     picks.every((p) => p.pct >= 0);
 
@@ -195,15 +299,123 @@ export function CreatorPanel({
     [picks, detail.unallocatedYield],
   );
 
+  const merkleAmounts = useMemo(
+    () => merkleAmountsFromPercents(picks, detail.unallocatedYield),
+    [picks, detail.unallocatedYield],
+  );
+
+  const merkleTree = useMemo(() => {
+    if (!merkleCapable || !splitValid || picks.length === 0) return null;
+    if (detail.unallocatedYield === BigInt(0)) return null;
+    try {
+      return buildRewardTree(
+        picks.map((p, i) => ({
+          account: p.contributor,
+          amount: merkleAmounts[i] ?? BigInt(0),
+        })),
+        { maxSeats: MERKLE_MAX_SEATS },
+      );
+    } catch {
+      return null;
+    }
+  }, [detail.unallocatedYield, merkleAmounts, merkleCapable, picks, splitValid]);
+
   const allocateSteps = useMemo((): TxStep[] => {
     if (!splitValid || picks.length === 0) return [];
+    if (merkleCapable) {
+      if (!merkleTree || !publicClient) return [];
+      const leafChunks = chunkClaimCampaigns(
+        merkleTree.leaves,
+        CLAIM_MULTICALL_BATCH_SIZE,
+      );
+      const settleSteps = leafChunks.map((chunk, i) =>
+        makeAddressWriteStep({
+          key: `settle-merkle-batch-${i}`,
+          label:
+            leafChunks.length > 1
+              ? `Settle rewards batch ${i + 1}/${leafChunks.length}`
+              : `Settle ${chunk.length} recipient${chunk.length === 1 ? "" : "s"}`,
+          displayLabelBtn: true,
+          abi: multicall3Abi as never,
+          address: MULTICALL3_ADDRESS,
+          variables: async () => {
+            const roundCount = (await publicClient.readContract({
+              address: detail.address,
+              abi: campaignAbi,
+              functionName: "merkleRoundCount",
+            })) as bigint;
+            const roundId = roundCount - BigInt(1);
+            return {
+              functionName: "aggregate3",
+              args: [
+                chunk.map((leaf) =>
+                  encodeCampaignSettleMerkleCall({
+                    campaign: detail.address,
+                    roundId,
+                    index: BigInt(leaf.index),
+                    account: getAddress(leaf.account),
+                    amount: BigInt(leaf.amount),
+                    proof: leaf.proof,
+                  }),
+                ),
+              ],
+            };
+          },
+        }),
+      );
+      return [
+        makeAddressWriteStep({
+          key: "publish-merkle",
+          label: "Publish Merkle round",
+          displayLabelBtn: true,
+          abi: campaignAbi as never,
+          address: detail.address,
+          variables: {
+            functionName: "publishMerkleRound",
+            args: [merkleTree.root as Hex, BigInt(merkleTree.total)],
+          },
+        }),
+        {
+          type: "custom",
+          key: "persist-merkle-proofs",
+          label: "Save Merkle proofs",
+          displayLabelBtn: true,
+          run: async (ctx) => {
+            if (!walletClient || !address || !merkleTree) {
+              throw new Error("Connect the creator wallet to save Merkle proofs");
+            }
+            const roundCount = (await ctx.publicClient.readContract({
+              address: detail.address,
+              abi: campaignAbi,
+              functionName: "merkleRoundCount",
+            })) as bigint;
+            const roundId = (roundCount - BigInt(1)).toString();
+            await persistMerkleRound({
+              walletClient,
+              account: address,
+              chainId,
+              campaign: detail.address,
+              roundId,
+              epoch: rewardEpoch,
+              root: merkleTree.root,
+              total: merkleTree.total,
+              txHash: null,
+              treeDump: merkleTree.treeDump,
+              leaves: merkleTree.leaves,
+            });
+            return { skipped: false };
+          },
+        },
+        ...settleSteps,
+      ];
+    }
     const recipients = picks.map((p) => p.contributor);
     return [
       makeAddressWriteStep({
         key: "allocate",
         label: "Allocate rewards",
         displayLabelBtn: true,
-        abi: campaignAbi as never,
+        abi: legacyCampaignAbi as never,
         address: detail.address,
         variables: {
           functionName: "allocateRewards",
@@ -211,13 +423,25 @@ export function CreatorPanel({
         },
       }),
     ];
-  }, [amounts, detail.address, picks, splitValid]);
+  }, [
+    amounts,
+    detail.address,
+    merkleCapable,
+    merkleTree,
+    picks,
+    publicClient,
+    rewardEpoch,
+    splitValid,
+    walletClient,
+    address,
+    chainId,
+  ]);
 
   const toggleProof = (proof: ContributionProofDto) => {
     setSelectedIds((prev) => {
       const on = prev.includes(proof.id);
       if (on) return prev.filter((id) => id !== proof.id);
-      if (prev.length >= detail.maxRecipients) return prev;
+      if (prev.length >= seatCap) return prev;
       return [...prev, proof.id];
     });
   };
@@ -244,6 +468,7 @@ export function CreatorPanel({
 
   const previewShare = (index: number): bigint => {
     if (picks.length === 0) return BigInt(0);
+    if (merkleCapable) return merkleAmounts[index] ?? BigInt(0);
     if (index === 0) {
       let others = BigInt(0);
       for (let i = 1; i < amounts.length; i++) others += amounts[i] ?? BigInt(0);
@@ -256,10 +481,9 @@ export function CreatorPanel({
   const body = (
     <div className="flex flex-col gap-4 px-5 py-4">
       <p className="m-0 text-sm text-mute leading-relaxed">
-        Allocate unallocated yield to last week’s proof submitters (proofs from
-        week N are rewarded in week N+1). Creators allocate when they choose —
-        not on a contract weekly deadline. Index 0 receives any leftover after
-        the other percentage shares.
+        {merkleCapable
+          ? "Publish a Merkle reward round for last week’s verified creators (proofs from week N are rewarded in week N+1), then settle leaves so each recipient’s withdrawable balance accumulates. Winner seats are capped when building the tree. Index 0 receives leftover after the other percentage shares."
+          : "Reward last week’s verified creators from unallocated yield (proofs from week N are rewarded in week N+1). Brands allocate when they choose. Index 0 receives any leftover after the other percentage shares."}
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -281,6 +505,84 @@ export function CreatorPanel({
           />
         </span>
       </div>
+
+      {persistError ? (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-xs font-semibold text-forest" role="alert">
+            {persistError}
+          </p>
+          {pendingPersist && walletClient && address ? (
+            <button
+              type="button"
+              disabled={persistRetrying}
+              onClick={async () => {
+                setPersistRetrying(true);
+                try {
+                  await persistMerkleRound({
+                    walletClient,
+                    account: address,
+                    chainId,
+                    campaign: detail.address,
+                    roundId: pendingPersist.roundId,
+                    epoch: pendingPersist.epoch,
+                    root: pendingPersist.tree.root,
+                    total: pendingPersist.tree.total,
+                    txHash: pendingPersist.txHash,
+                    treeDump: pendingPersist.tree.treeDump,
+                    leaves: pendingPersist.tree.leaves,
+                  });
+                  setPersistError(null);
+                  setPendingPersist(null);
+                  resetFlow();
+                  onDone();
+                } catch (error) {
+                  setPersistError(
+                    error instanceof Error
+                      ? error.message
+                      : "Could not save Merkle proofs. Recipients need this store to claim.",
+                  );
+                } finally {
+                  setPersistRetrying(false);
+                }
+              }}
+              className="self-start inline-flex items-center justify-center min-h-11 px-4 rounded-full border border-forest/15 text-[13px] font-semibold text-forest"
+            >
+              {persistRetrying ? "Saving proofs…" : "Retry saving Merkle proofs"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {merkleCapable && isCreator && reclaimableRounds.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-xs text-mute">
+            Reclaim unsettled Merkle remainder to return reserved yield to
+            unallocated surplus. Remaining proofs for that round stop settling.
+            Amounts already credited to recipients stay withdrawable.
+          </p>
+          {reclaimableRounds.map((round) => (
+            <TransactionFlowButton
+              key={`reclaim-${round.roundId}`}
+              steps={[
+                makeAddressWriteStep({
+                  key: `reclaim-merkle-${round.roundId}`,
+                  label: `Reclaim Merkle round ${round.roundId}`,
+                  displayLabelBtn: true,
+                  abi: campaignAbi as never,
+                  address: detail.address,
+                  variables: {
+                    functionName: "reclaimMerkleRemainder",
+                    args: [BigInt(round.roundId)],
+                  },
+                }),
+              ]}
+              onComplete={onDone}
+            >
+              Reclaim round {round.roundId} remainder
+            </TransactionFlowButton>
+          ))}
+        </div>
+      ) : null}
 
       {!isCreator ? (
         <p className="m-0 text-xs font-semibold text-mute">
@@ -330,15 +632,15 @@ export function CreatorPanel({
                 week {liveEpoch})
               </>
             ) : (
-              <>No prior proof week yet · live week {liveEpoch}</>
+              <>{liveEpoch == null ? "Loading blockchain time…" : `No prior proof week yet · live week ${liveEpoch}`}</>
             )}{" "}
-            · max {detail.maxRecipients} per allocation
+            · max {seatCap} per {merkleCapable ? "Merkle round" : "allocation"}
           </p>
 
           {step === 1 ? (
             <div className="flex flex-col gap-3">
               <p className="m-0 text-sm text-mute">
-                Select who to reward from last week’s proof submissions.
+                Select verified creators to reward from last week’s content proofs.
               </p>
               {rewardEpoch == null ? (
                 <p className="m-0 text-sm text-mute">
@@ -359,7 +661,7 @@ export function CreatorPanel({
                   {epochProofs.map((proof) => {
                     const checked = selectedIds.includes(proof.id);
                     const disabled =
-                      !checked && selectedIds.length >= detail.maxRecipients;
+                      !checked && selectedIds.length >= seatCap;
                     return (
                       <li key={proof.id}>
                         <label
@@ -511,8 +813,9 @@ export function CreatorPanel({
           {step === 3 ? (
             <div className="flex flex-col gap-4">
               <p className="m-0 text-sm text-mute">
-                Confirm allocation of all unallocated yield to the selected
-                submitters.
+                {merkleCapable
+                  ? "Confirm publishing a Merkle round that reserves all unallocated yield for the selected submitters. Recipients claim with a Merkle proof."
+                  : "Confirm allocation of all unallocated yield to the selected submitters."}
               </p>
               <ul className="m-0 p-0 list-none flex flex-col gap-2">
                 {picks.map((pick, i) => (
@@ -560,14 +863,71 @@ export function CreatorPanel({
                 <TransactionFlowButton
                   steps={allocateSteps}
                   disabled={
-                    !splitValid || detail.unallocatedYield === BigInt(0)
+                    !splitValid ||
+                    detail.unallocatedYield === BigInt(0) ||
+                    (merkleCapable && !merkleTree)
                   }
-                  onComplete={() => {
+                  onComplete={async (results) => {
+                    const proofsSaved = results.some(
+                      (result) =>
+                        result.key === "persist-merkle-proofs" && !result.skipped,
+                    );
+                    if (
+                      merkleCapable &&
+                      merkleTree &&
+                      walletClient &&
+                      address &&
+                      publicClient &&
+                      !proofsSaved
+                    ) {
+                      let roundId = "";
+                      let txHash: Hex | null = null;
+                      try {
+                        const roundCount = (await publicClient.readContract({
+                          address: detail.address,
+                          abi: campaignAbi,
+                          functionName: "merkleRoundCount",
+                        })) as bigint;
+                        roundId = (roundCount - BigInt(1)).toString();
+                        txHash = results.find((r) => r.hash)?.hash ?? null;
+                        await persistMerkleRound({
+                          walletClient,
+                          account: address,
+                          chainId,
+                          campaign: detail.address,
+                          roundId,
+                          epoch: rewardEpoch,
+                          root: merkleTree.root,
+                          total: merkleTree.total,
+                          txHash,
+                          treeDump: merkleTree.treeDump,
+                          leaves: merkleTree.leaves,
+                        });
+                        setPersistError(null);
+                        setPendingPersist(null);
+                      } catch (error) {
+                        setPendingPersist({
+                          roundId,
+                          epoch: rewardEpoch,
+                          tree: merkleTree,
+                          txHash,
+                        });
+                        setPersistError(
+                          error instanceof Error
+                            ? error.message
+                            : "Merkle round published, but proofs were not saved. Retry persist so recipients can claim.",
+                        );
+                        onDone();
+                        return;
+                      }
+                    }
                     resetFlow();
                     onDone();
                   }}
                 >
-                  Allocate unallocated yield
+                  {merkleCapable
+                    ? "Publish and settle rewards"
+                    : "Allocate unallocated yield"}
                 </TransactionFlowButton>
               </div>
             </div>
@@ -578,5 +938,5 @@ export function CreatorPanel({
   );
 
   if (embedded) return body;
-  return <Panel title="Creator">{body}</Panel>;
+  return <Panel title="Brand">{body}</Panel>;
 }

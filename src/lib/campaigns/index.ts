@@ -1,6 +1,12 @@
 export {
   campaignAbi,
+  campaignCreatedEvent,
+  campaignFactoryAbi,
   erc20Abi,
+  LEGACY_CAMPAIGN_FACTORY,
+  legacyCampaignAbi,
+  legacyCampaignCreatedEvent,
+  legacyCampaignFactoryAbi,
   positionRegistryAbi,
 } from "./abi";
 export {
@@ -10,6 +16,7 @@ export {
   fetchCampaignsSponsoredBy,
   fetchCampaignSummaries,
   fetchCampaignsWithShareFor,
+  type ClaimableCampaign,
   fetchRecentAllocations,
   fetchSponsorPositions,
   type FetchCampaignSummariesOpts,
@@ -33,9 +40,18 @@ export {
 } from "./meta";
 export { campaignStatusFromFunds } from "./status";
 export {
+  campaignSupportsMerkle,
+  fetchCampaignClaimable,
+  fetchMerkleLeavesForCampaignAccount,
+  fetchUnclaimedMerkleLeaves,
+  type UnclaimedMerkleLeaf,
+} from "./merkleClaims";
+export {
   CLAIM_MULTICALL_BATCH_SIZE,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
+  encodeCampaignClaimRewardsCall,
+  encodeCampaignSettleMerkleCall,
   multicall3Abi,
   type Multicall3Call3,
 } from "./claimBatch";

@@ -1,5 +1,8 @@
 "use client";
 
+import { useBlockchainTimeMs } from "@/lib/web3/useBlockchainTime";
+import { getBlockchainSeconds } from "@/lib/web3/blockchain-time";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -41,9 +44,19 @@ export function ContributionPanel({
   const { address, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { openDrawer } = useUserDrawer();
-  const { user, authenticated, loading: authLoading, loginHref } = useAuth();
+  const {
+    user,
+    authenticated,
+    loading: authLoading,
+    loginHref,
+    matchboxProofGate,
+  } = useAuth();
   const queryClient = useQueryClient();
-  const epoch = currentEpoch();
+  const blockchainTime = useBlockchainTimeMs();
+  const epoch =
+    blockchainTime == null
+      ? null
+      : currentEpoch(Math.floor(blockchainTime / 1000));
 
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -76,15 +89,19 @@ export function ContributionPanel({
         discordJoinedAt: authenticated ? user?.discordJoinedAt : null,
         matchboxWallet: authenticated ? user?.walletAddress : null,
         contributorWallet: address ?? null,
+        nowMs: blockchainTime ?? undefined,
       }),
-    [address, authenticated, user],
+    [address, authenticated, user, blockchainTime],
   );
+
+  const discordGateOk = !matchboxProofGate || discordGate.ok;
 
   const canSubmit =
     isConnected &&
+    epoch != null &&
     Boolean(walletClient && address) &&
     !myProof &&
-    discordGate.ok &&
+    discordGateOk &&
     Boolean(title.trim()) &&
     Boolean(proofUrl.trim() || proofText.trim()) &&
     !submitting;
@@ -97,7 +114,7 @@ export function ContributionPanel({
     if (!walletClient || !address) {
       return "Reconnect your wallet to sign the proof.";
     }
-    if (!discordGate.ok) {
+    if (matchboxProofGate && !discordGate.ok) {
       return proofDiscordGateMessage(discordGate);
     }
     if (!title.trim()) {
@@ -111,6 +128,7 @@ export function ContributionPanel({
     address,
     discordGate,
     isConnected,
+    matchboxProofGate,
     proofText,
     proofUrl,
     proofsQuery.data?.configured,
@@ -122,6 +140,7 @@ export function ContributionPanel({
     if (!walletClient || !address) return;
     setSubmitting(true);
     try {
+      const epoch = currentEpoch(await getBlockchainSeconds());
       await submitContributionProof({
         walletClient,
         account: address,
@@ -157,24 +176,38 @@ export function ContributionPanel({
   const body = (
       <div className="flex flex-col gap-4 px-5 py-4">
         <p className="m-0 text-sm text-mute leading-relaxed">
-          Contributors submit one proof per off-chain proof week (
+          Creators submit one proof per 7-day Proof Week (
           <span className="font-mono">timestamp / 1 week</span>, same cadence as
           Mezo/Aurove RewardsBook). Current proof week{" "}
-          <span className="font-mono text-forest font-semibold">{epoch}</span>
-          {" · "}
-          {formatEpochWindow(epoch)}. Creators reward last week’s submitters in
-          the following week (still creator-timed on-chain). Submitting requires
-          a Matchbox-linked{" "}
-          <a
-            href={links.mezo}
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-forest hover:underline"
-          >
-            Mezo
-          </a>{" "}
-          Discord membership of at least {PROOF_DISCORD_MIN_MEMBERSHIP_DAYS}{" "}
-          days.
+          {epoch == null ? (
+            <span>Loading blockchain time…</span>
+          ) : (
+            <>
+              <span className="font-mono text-forest font-semibold">{epoch}</span>
+              {" · "}
+              {formatEpochWindow(epoch)}.
+            </>
+          )}{" "}
+          Brands reward last week’s verified
+          submissions in the following week.
+          {matchboxProofGate ? (
+            <>
+              {" "}
+              Submitting requires a Matchbox-linked{" "}
+              <a
+                href={links.mezo}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-forest hover:underline"
+              >
+                Mezo
+              </a>{" "}
+              Discord membership of at least {PROOF_DISCORD_MIN_MEMBERSHIP_DAYS}{" "}
+              days.
+            </>
+          ) : (
+            <> Submitting requires a connected wallet signature.</>
+          )}
         </p>
 
         {!proofsQuery.data?.configured ? (
@@ -183,7 +216,7 @@ export function ContributionPanel({
           </p>
         ) : null}
 
-        {!authLoading && isConnected && !discordGate.ok ? (
+        {matchboxProofGate && !authLoading && isConnected && !discordGate.ok ? (
           <div className="rounded-xl border border-tan/50 bg-tan/10 px-4 py-3">
             <p className="m-0 text-sm font-bold text-forest">
               Mezo Discord membership required
@@ -245,7 +278,7 @@ export function ContributionPanel({
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="What did you ship this week?"
+                placeholder="What content did you publish this week?"
                 className={fieldClass()}
               />
             </label>
@@ -255,7 +288,7 @@ export function ContributionPanel({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 rows={3}
-                placeholder="Short note for the creator"
+                placeholder="Short note for the brand"
                 className={`${fieldClass()} min-h-[88px] py-3`}
               />
             </label>
@@ -264,7 +297,7 @@ export function ContributionPanel({
               <input
                 value={proofUrl}
                 onChange={(e) => setProofUrl(e.target.value)}
-                placeholder="https://…"
+                placeholder="TikTok, X, YouTube, Reels, or Substack URL"
                 className={fieldClass()}
               />
             </label>
@@ -274,7 +307,7 @@ export function ContributionPanel({
                 value={proofText}
                 onChange={(e) => setProofText(e.target.value)}
                 rows={2}
-                placeholder="Paste hashes, PR links, or notes"
+                placeholder="Views, engagement notes, or extra links"
                 className={`${fieldClass()} min-h-[72px] py-3`}
               />
             </label>
@@ -297,7 +330,7 @@ export function ContributionPanel({
                   }
                   className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-forest text-cream text-[13px] font-semibold hover:bg-forest-deep disabled:opacity-50 disabled:pointer-events-none"
                 >
-                  {submitting ? "Signing…" : "Submit proof for this week"}
+                  {submitting ? "Signing…" : "Submit this week’s content proof"}
                 </button>
                 {submitDisabledReason ? (
                   <p
@@ -324,5 +357,5 @@ export function ContributionPanel({
   );
 
   if (embedded) return body;
-  return <Panel title="Weekly contribution proofs">{body}</Panel>;
+  return <Panel title="Weekly content proofs">{body}</Panel>;
 }

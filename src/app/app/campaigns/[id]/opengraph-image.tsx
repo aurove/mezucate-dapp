@@ -41,8 +41,8 @@ export default async function Image({
   const long = title.length > 70;
   const seats =
     preview.maxRecipients != null && preview.maxRecipients > 0
-      ? `Up to ${preview.maxRecipients} contributors per allocation`
-      : "Yield-funded community campaign";
+      ? `Up to ${preview.maxRecipients} creator seats per allocation`
+      : "Yield-funded UGC campaign";
 
   return new ImageResponse(
     (
@@ -113,7 +113,7 @@ export default async function Image({
                 letterSpacing: 0.5,
               }}
             >
-              Keep principal · grow attention
+              Keep principal · fund verified UGC
             </div>
           </div>
           <div

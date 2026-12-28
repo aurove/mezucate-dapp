@@ -63,7 +63,7 @@ function detailShellFromMeta(
   campaignAddress: Address,
   dto: CampaignMetaDto,
 ): CampaignDetail | null {
-  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+  if (!dto.creator || !dto.id20 || !dto.gauge) {
     return null;
   }
   const id20 = getAddress(dto.id20);
@@ -75,7 +75,7 @@ function detailShellFromMeta(
     id20,
     gauge: getAddress(dto.gauge),
     registry,
-    maxRecipients: dto.maxRecipients,
+    maxRecipients: dto.maxRecipients ?? 0,
     blockNumber: BigInt(dto.createBlockNumber ?? 0),
     transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
     totalPrincipal: bigintOrZero(dto.totalPrincipal),
@@ -89,7 +89,7 @@ function detailShellFromMeta(
           name: dto.name,
           description: dto.description,
           market: dto.marketKey ?? market.key ?? "",
-          createdAt: Date.now(),
+          createdAt: Date.parse(dto.createdAt) || 0,
           txHash: dto.createdTxHash,
         }
       : null,
@@ -337,7 +337,7 @@ export function CampaignView({
   const description =
     storedMeta?.description?.trim() ||
     detail.meta?.description?.trim() ||
-    `Sponsors deposit ${detail.id20Symbol} or donate BTC/MEZO (Earn-wrap) / MUSD (swap) as Id20 into the campaign; creator allocates unallocated yield; contributors claim Id20 (optional MUSD cash-out) and submit weekly proofs.`;
+    `Sponsors deposit ${detail.id20Symbol} or donate BTC/MEZO (Earn-wrap) / MUSD (swap) as Id20 into the campaign. Principal stays withdrawable. The campaign owner rewards verified creator content from unallocated yield; creators claim Id20 and can cash out to MUSD.`;
   const status = campaignStatusFromFunds(detail.totalPrincipal);
   const explorer = getExplorerAddressUrl(chainId, detail.address);
   const isCreator = addressesMatch(viewer, detail.creator);
@@ -348,9 +348,9 @@ export function CampaignView({
     drawer === "sponsor"
       ? "Sponsor"
       : drawer === "creator"
-        ? "Creator"
+        ? "Brand"
         : drawer === "proofs"
-          ? "Weekly proofs"
+          ? "Weekly content proofs"
           : "";
 
   return (
@@ -361,11 +361,11 @@ export function CampaignView({
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <StatusPill status={status} />
               <UnverifiedBadge />
-              {isCreator ? <RoleBadge label="You · creator" /> : null}
+              {isCreator ? <RoleBadge label="You · brand" /> : null}
               {isSponsor ? <RoleBadge label="You · sponsor" /> : null}
               {isContributor ? <RoleBadge label="You · claimable" /> : null}
               <span className="font-mono text-xs text-mute">
-                {detail.maxRecipients} seats · {detail.marketLabel}
+                {detail.maxRecipients} winner seats · {detail.marketLabel}
               </span>
             </div>
             <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest break-words">
@@ -395,12 +395,12 @@ export function CampaignView({
                 </dd>
               </div>
               <div>
-                <dt className="inline text-tan">Creator </dt>
+                <dt className="inline text-tan">Brand </dt>
                 <dd className="inline m-0">
                   {shortAddress(detail.creator)}
                   <span className="text-mute">
                     {" "}
-                    · campaign creator ≠ endorsed project identity
+                    · campaign owner ≠ endorsed project identity
                   </span>
                 </dd>
               </div>
@@ -449,8 +449,8 @@ export function CampaignView({
               onClick={() => toggleDrawer("sponsor")}
             />
             <HeroActionButton
-              label="Creator"
-              hint="Allocate yield"
+              label="Brand"
+              hint="Reward creators"
               active={drawer === "creator"}
               onClick={() => toggleDrawer("creator")}
             />
@@ -461,7 +461,7 @@ export function CampaignView({
             />
             <HeroActionButton
               label="Proofs"
-              hint="Weekly contributions"
+              hint="Submit content proof"
               active={drawer === "proofs"}
               onClick={() => toggleDrawer("proofs")}
             />
@@ -535,7 +535,7 @@ export function CampaignView({
         onClose={() => setDrawer(null)}
         tabs={[
           { id: "sponsor", label: "Sponsor" },
-          { id: "creator", label: "Creator" },
+          { id: "creator", label: "Brand" },
           { id: "proofs", label: "Proofs" },
         ]}
         activeTabId={drawer ?? undefined}

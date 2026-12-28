@@ -5,10 +5,11 @@ import { links } from "@/lib/links";
 import { Button } from "./Button";
 
 const navLinks = [
-  { href: "#ideas", label: "Ideas" },
+  { href: "#ideas", label: "Why" },
   { href: "#how", label: "How" },
   { href: "#for", label: "Who it's for" },
   { href: "#proofs", label: "Proofs" },
+  { href: "#faq", label: "FAQ" },
 ];
 
 export function SiteHeader() {
@@ -27,7 +28,7 @@ export function SiteHeader() {
 
       <nav
         aria-label="Primary"
-        className="hidden lg:flex items-center gap-7 text-sm font-medium text-mute"
+        className="hidden lg:flex items-center gap-5 xl:gap-7 text-sm font-medium text-mute"
       >
         {navLinks.map((link) => (
           <Link
@@ -50,9 +51,9 @@ export function SiteHeader() {
           className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 px-3 sm:px-4 rounded-full border border-forest/15 bg-white text-[13px] font-semibold text-forest shadow-sm transition-colors hover:border-forest/30"
         >
           <XIcon />
-          <span className="hidden sm:inline">Follow {links.xHandle}</span>
+          <span className="hidden xl:inline">Follow {links.xHandle}</span>
         </a>
-        <Button href="/app/discover">Open app</Button>
+        <Button href="/app/discover">Get started</Button>
       </div>
     </header>
   );

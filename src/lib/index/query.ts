@@ -7,6 +7,8 @@ import {
   idxCampaignCreated,
   idxCampaignInboundTransfer,
   idxGaugeRewardsClaimed,
+  idxMerkleClaimed,
+  idxMerkleRoundPublished,
   idxPositionMinted,
   idxYieldAllocated,
   idxYieldClaimed,
@@ -248,6 +250,46 @@ export async function queryIndexedEvents(
   if (eventKey === "position_minted") {
     return queryPositionMinted(input);
   }
+  if (eventKey === "merkle_round_published") {
+    requireIndexDatabase();
+    const limit = Math.min(input.limit ?? 100, 500);
+    const filters = [eq(idxMerkleRoundPublished.chainId, input.chainId)];
+    if (input.campaign) {
+      filters.push(
+        eq(
+          idxMerkleRoundPublished.campaign,
+          storageAddressKey(input.campaign as Address),
+        ),
+      );
+    }
+    return db
+      .select()
+      .from(idxMerkleRoundPublished)
+      .where(and(...filters))
+      .orderBy(desc(idxMerkleRoundPublished.blockNumber))
+      .limit(limit);
+  }
+  if (eventKey === "merkle_claimed") {
+    requireIndexDatabase();
+    const limit = Math.min(input.limit ?? 100, 500);
+    const filters = [eq(idxMerkleClaimed.chainId, input.chainId)];
+    if (input.campaign) {
+      filters.push(
+        eq(idxMerkleClaimed.campaign, storageAddressKey(input.campaign as Address)),
+      );
+    }
+    if (input.recipient) {
+      filters.push(
+        eq(idxMerkleClaimed.account, storageAddressKey(input.recipient as Address)),
+      );
+    }
+    return db
+      .select()
+      .from(idxMerkleClaimed)
+      .where(and(...filters))
+      .orderBy(desc(idxMerkleClaimed.blockNumber))
+      .limit(limit);
+  }
   throw new Error(`Unknown eventKey: ${eventKey}`);
 }
 
@@ -278,6 +320,8 @@ export async function indexRowCounts(chainId: number) {
     [gaugeClaimed],
     [inbound],
     [minted],
+    [merklePublished],
+    [merkleClaimed],
   ] = await Promise.all([
     db
       .select({ count: sql<number>`count(*)::int` })
@@ -303,6 +347,14 @@ export async function indexRowCounts(chainId: number) {
       .select({ count: sql<number>`count(*)::int` })
       .from(idxPositionMinted)
       .where(eq(idxPositionMinted.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxMerkleRoundPublished)
+      .where(eq(idxMerkleRoundPublished.chainId, chainId)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(idxMerkleClaimed)
+      .where(eq(idxMerkleClaimed.chainId, chainId)),
   ]);
   return {
     campaign_created: created?.count ?? 0,
@@ -311,5 +363,7 @@ export async function indexRowCounts(chainId: number) {
     gauge_rewards_claimed: gaugeClaimed?.count ?? 0,
     campaign_inbound_transfer: inbound?.count ?? 0,
     position_minted: minted?.count ?? 0,
+    merkle_round_published: merklePublished?.count ?? 0,
+    merkle_claimed: merkleClaimed?.count ?? 0,
   };
 }

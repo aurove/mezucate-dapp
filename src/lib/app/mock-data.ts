@@ -23,7 +23,7 @@ export const MOCK_CAMPAIGNS: Campaign[] = [
   {
     id: "matsnet-builders",
     title: "Matsnet Builders Week",
-    body: "Ship on Mezo testnet. Creators pick quality builders each proof week.",
+    body: "Ship verified product demos. Brands pick high-impact creators each proof week.",
     status: "Live",
     seats: "8 seats",
     yieldLabel: "42.0 avBTCm pool",
@@ -32,8 +32,8 @@ export const MOCK_CAMPAIGNS: Campaign[] = [
   },
   {
     id: "mezo-voices",
-    title: "Mezo Voices",
-    body: "Content and community that moves the needle for Mezo dApps.",
+    title: "Brand Voices",
+    body: "Video demos, threads, and reviews that move the needle for Web3 and fintech brands.",
     status: "Live",
     seats: "5 seats",
     yieldLabel: "19.2 avMEZOm pool",
@@ -43,7 +43,7 @@ export const MOCK_CAMPAIGNS: Campaign[] = [
   {
     id: "bridge-stories",
     title: "Bridge Stories",
-    body: "Explain bridging to newcomers. Limited seats keep the bar high.",
+    body: "Explain bridging in short videos and threads. Capped seats keep quality high.",
     status: "Ending",
     seats: "12 seats",
     yieldLabel: "8.5 avBTCm pool",
@@ -53,7 +53,7 @@ export const MOCK_CAMPAIGNS: Campaign[] = [
   {
     id: "earn-explained",
     title: "Earn Explained",
-    body: "Help people understand liquid locked Earn positions via Aurove.",
+    body: "Tutorials that show how liquid Earn positions fund creator rewards via Aurove.",
     status: "New",
     seats: "6 seats",
     yieldLabel: "27.0 avBTCm pool",
@@ -78,7 +78,7 @@ export const MOCK_CLAIMS_READY: ClaimItem[] = [
   },
   {
     id: "claim-voices",
-    title: "Mezo Voices",
+    title: "Brand Voices",
     sub: "Allocated · ready to claim Id20",
     amount: "4.50 avMEZOm",
     status: "ready",

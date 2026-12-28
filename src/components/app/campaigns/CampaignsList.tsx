@@ -242,7 +242,7 @@ export function CampaignsList() {
           <EmptyState
             eyebrow="Wallet"
             title="Connect to see your campaigns"
-            body="Created campaigns and sponsored mPOS positions load from your connected wallet."
+            body="Brand campaigns you launched and yield positions you sponsored load from your connected wallet."
           />
           <button
             type="button"
@@ -257,7 +257,7 @@ export function CampaignsList() {
           <EmptyState
             eyebrow="Network"
             title={`Switch to ${appChain.name}`}
-            body="Your campaigns are read from the configured Mezo network."
+            body="Your campaigns are read from the configured yield network."
           />
           <button
             type="button"
@@ -299,17 +299,17 @@ export function CampaignsList() {
             </Panel>
           ) : campaigns.length === 0 ? (
             <EmptyState
-              eyebrow="Creator"
+              eyebrow="Brand"
               title="No campaigns yet"
-              body="Deploy a Campaign clone for an Id20 Earn market. You stay the creator and can allocate yield later."
+              body="Launch a UGC brief on an Earn market. You stay the campaign owner and reward verified creators from yield."
               actionHref="/app/campaigns/new"
-              actionLabel="New campaign"
+              actionLabel="Launch a campaign"
             />
           ) : (
             <Panel
               title="Your campaigns"
               href="/app/campaigns/new"
-              linkLabel="New"
+              linkLabel="Launch"
             >
               <div className="hidden sm:grid grid-cols-[1.4fr_0.8fr_0.7fr_0.6fr] gap-4 px-5 py-2.5 mono-label text-tan border-b border-forest/10">
                 <span>Campaign</span>
@@ -366,9 +366,9 @@ export function CampaignsList() {
             <EmptyState
               eyebrow="Sponsor"
               title="No sponsored positions"
-              body="Deposit Id20 into a campaign to mint an mPOS NFT. Sponsored campaigns will show up here with a link to withdraw or add more."
+              body="Deposit principal into a campaign to back a brand you believe in. Your deposit stays withdrawable; surplus yield funds creator rewards."
               actionHref="/app/discover"
-              actionLabel="Discover campaigns"
+              actionLabel="Explore live briefs"
             />
           ) : (
             <Panel title="Sponsored campaigns">

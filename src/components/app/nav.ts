@@ -35,10 +35,10 @@ export const APP_NAV: AppNavItem[] = [
   {
     key: "discover",
     href: "/app/discover",
-    label: "Discover",
+    label: "Explore",
     icon: Compass,
-    eyebrow: "App · Browse",
-    title: "Discover",
+    eyebrow: "App · Live briefs",
+    title: "Explore",
   },
   {
     key: "growth",

@@ -71,7 +71,7 @@ if (!pkRaw) {
 }
 const privateKey = pkRaw.startsWith("0x") ? pkRaw : `0x${pkRaw}`;
 
-const FACTORY = "0x04aa089A3B1EC7f75EBE1D280224dA21C9B8856A";
+const FACTORY = "0x82Af833Ac143F3D3A3Bb9c55426a53a8416589C7";
 const MARKETS = {
   testnet: {
     chainId: 31611,
@@ -118,7 +118,6 @@ if (mainnet) {
   }
 }
 
-const MAX_RECIPIENTS = 8n;
 const NAME = "Mezucate Growth Campaign";
 
 const chain = {
@@ -147,7 +146,6 @@ const createAbi = [
     inputs: [
       { name: "id20_", type: "address" },
       { name: "gauge_", type: "address" },
-      { name: "maxRecipients_", type: "uint256" },
     ],
     outputs: [{ name: "campaign", type: "address" }],
   },
@@ -158,7 +156,6 @@ const createAbi = [
       { name: "campaign", type: "address", indexed: true },
       { name: "id20", type: "address", indexed: true },
       { name: "gauge", type: "address", indexed: true },
-      { name: "maxRecipients", type: "uint256", indexed: false },
       { name: "creator", type: "address", indexed: false },
       { name: "salt", type: "bytes32", indexed: false },
     ],
@@ -182,7 +179,7 @@ const { request, result } = await publicClient.simulateContract({
   address: getAddress(market.factory),
   abi: createAbi,
   functionName: "create",
-  args: [getAddress(market.id20), getAddress(market.gauge), MAX_RECIPIENTS],
+  args: [getAddress(market.id20), getAddress(market.gauge)],
   account,
 });
 console.log("Simulate OK, predicted campaign", result);
@@ -250,12 +247,21 @@ if (!databaseUrl) {
 
 const sql = postgres(databaseUrl, { max: 1 });
 try {
+  const block = await publicClient.getBlock({ blockTag: "latest" });
+  await sql`
+    INSERT INTO public.mezucate_blockchain_clock (id, chain_id, block_number, block_timestamp)
+    VALUES (1, ${market.chainId}, ${Number(block.number)}, to_timestamp(${Number(block.timestamp)}))
+    ON CONFLICT (id) DO UPDATE SET
+      chain_id = EXCLUDED.chain_id,
+      block_number = EXCLUDED.block_number,
+      block_timestamp = EXCLUDED.block_timestamp
+  `;
   const campaignKey = campaign.toLowerCase();
   const creatorKey = creator.toLowerCase();
 
   await sql`
     UPDATE growth_campaigns
-    SET status = 'ended', updated_at = now()
+    SET status = 'ended', updated_at = public.mezucate_blockchain_now()
     WHERE chain_id = ${market.chainId}
       AND status = 'active'
       AND campaign_address <> ${campaignKey}
@@ -278,7 +284,7 @@ try {
       market_key = EXCLUDED.market_key,
       name = EXCLUDED.name,
       status = 'active',
-      updated_at = now()
+      updated_at = public.mezucate_blockchain_now()
   `;
 
   // Off-chain meta stub so the address is labeled if opened directly.
@@ -295,7 +301,7 @@ try {
       name = EXCLUDED.name,
       description = EXCLUDED.description,
       market_key = EXCLUDED.market_key,
-      updated_at = now()
+      updated_at = public.mezucate_blockchain_now()
   `;
 
   console.log("Registered growth_campaigns row (creator = on-chain creator)");

@@ -48,7 +48,7 @@ export async function ensureWalletConnectConnector(): Promise<void> {
       showQrModal: true,
       metadata: {
         name: "Mezucate",
-        description: "Turn yield into attention",
+        description: "Turn yield into verified creator content",
         url:
           process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://mezucate.me",
         icons: ["https://mezucate.me/brand/logo.png"],

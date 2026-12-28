@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      assertSignedAtFresh(at);
+      await assertSignedAtFresh(at);
     } catch (error) {
       return NextResponse.json(
         {

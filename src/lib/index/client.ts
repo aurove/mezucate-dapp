@@ -240,7 +240,7 @@ export async function syncCursorGap(input: {
       }
     }
 
-    const def = getIndexedEvent(cursor.eventKey);
+    const def = getIndexedEvent(cursor.eventKey, input.chainId);
     if (!def) throw new Error(`Unknown eventKey: ${cursor.eventKey}`);
 
     const latestNum =
@@ -312,7 +312,7 @@ async function syncCursorList(input: {
 }): Promise<number> {
   let insertedTotal = 0;
   for (const cursor of input.cursors) {
-    const def = getIndexedEvent(cursor.eventKey);
+    const def = getIndexedEvent(cursor.eventKey, input.chainId);
     if (!def) continue;
     if (cursor.cursorBlock + 1 > input.latestBlock) {
       input.synced.push({
@@ -368,7 +368,7 @@ export async function syncRegisteredEvents(input: {
 
     // Pass 1: singleton / contract sources (creates + registry mints)
     const first = cursorsRes.cursors.filter((c) => {
-      const def = getIndexedEvent(c.eventKey);
+      const def = getIndexedEvent(c.eventKey, input.chainId);
       return def?.sourceKind === "contract";
     });
     const createdInserted = await syncCursorList({
@@ -388,7 +388,7 @@ export async function syncRegisteredEvents(input: {
         .cursors;
     }
     const second = campaignCursors.filter((c) => {
-      const def = getIndexedEvent(c.eventKey);
+      const def = getIndexedEvent(c.eventKey, input.chainId);
       return def?.sourceKind === "indexed_campaigns";
     });
     await syncCursorList({
@@ -401,7 +401,7 @@ export async function syncRegisteredEvents(input: {
 
     // Pass 3: avMEZOm inbound transfers (same tip; refresh only after creates).
     const third = campaignCursors.filter((c) => {
-      const def = getIndexedEvent(c.eventKey);
+      const def = getIndexedEvent(c.eventKey, input.chainId);
       return def?.sourceKind === "id20_avmezom";
     });
     await syncCursorList({
@@ -435,7 +435,7 @@ export async function ensureContractEventsIndexed(input: {
   );
   for (const cursor of cursorsRes.cursors) {
     if (!wanted.has(cursor.eventKey)) continue;
-    const def = getIndexedEvent(cursor.eventKey);
+    const def = getIndexedEvent(cursor.eventKey, input.chainId);
     if (def?.sourceKind !== "contract") continue;
     await syncCursorGap({
       publicClient: input.publicClient,

@@ -13,10 +13,20 @@ import {
   campaignAbi,
   campaignCreatedEvent,
   erc20Abi,
+  LEGACY_CAMPAIGN_FACTORY,
+  legacyCampaignAbi,
+  legacyCampaignCreatedEvent,
   positionMintedEvent,
   positionRegistryAbi,
   yieldAllocatedEvent,
 } from "./abi";
+import { MERKLE_MAX_SEATS } from "@/lib/merkle/config";
+import {
+  campaignSupportsMerkle,
+  fetchCampaignClaimable,
+  fetchMerkleLeavesForCampaignAccount,
+  fetchUnclaimedMerkleLeaves,
+} from "./merkleClaims";
 import {
   ensureContractEventsIndexed,
   ensureYieldAllocatedIndexed,
@@ -68,7 +78,13 @@ export type FetchCampaignSummariesOpts = {
   funds?: boolean;
 };
 
-const createdEvent = parseAbiItem(campaignCreatedEvent);
+function createdEventForFactory(chainId: number, factory: Address) {
+  const legacy = LEGACY_CAMPAIGN_FACTORY[chainId as keyof typeof LEGACY_CAMPAIGN_FACTORY];
+  if (legacy && factory.toLowerCase() === legacy.address.toLowerCase()) {
+    return parseAbiItem(legacyCampaignCreatedEvent);
+  }
+  return parseAbiItem(campaignCreatedEvent);
+}
 const mintedEvent = parseAbiItem(positionMintedEvent);
 const allocatedEvent = parseAbiItem(yieldAllocatedEvent);
 
@@ -103,6 +119,12 @@ function kickYieldAllocatedSync(publicClient: PublicClient, chainId: number) {
   void ensureYieldAllocatedIndexed({ publicClient, chainId }).catch(() => {});
 }
 
+function recordedTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
 function metaFromDto(
   campaign: CampaignMetaDto,
   fallbackMarketKey: string | null,
@@ -115,7 +137,7 @@ function metaFromDto(
     name,
     description: campaign.description?.trim() ?? "",
     market: campaign.marketKey ?? fallbackMarketKey ?? local?.market ?? "",
-    createdAt: local?.createdAt ?? Date.now(),
+    createdAt: recordedTime(campaign.createdAt) ?? local?.createdAt ?? 0,
     txHash: campaign.createdTxHash ?? local?.txHash ?? null,
   };
   writeCampaignLocalMeta(campaign.address, meta);
@@ -147,7 +169,7 @@ function bigintFromDecimalString(value: string | null | undefined): bigint {
 }
 
 function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
-  if (!dto.creator || !dto.id20 || !dto.gauge || dto.maxRecipients == null) {
+  if (!dto.creator || !dto.id20 || !dto.gauge) {
     return null;
   }
   const address = getAddress(dto.address);
@@ -160,7 +182,7 @@ function summaryFromDto(dto: CampaignMetaDto): CampaignSummary | null {
     creator: getAddress(dto.creator),
     id20,
     gauge: getAddress(dto.gauge),
-    maxRecipients: dto.maxRecipients,
+    maxRecipients: dto.maxRecipients ?? MERKLE_MAX_SEATS,
     blockNumber: BigInt(dto.createBlockNumber ?? 0),
     transactionHash: (dto.createdTxHash as `0x${string}` | null) ?? null,
     totalPrincipal: bigintFromDecimalString(dto.totalPrincipal),
@@ -314,7 +336,6 @@ function parseCreatedLogs(logs: readonly CreatedLog[], creatorFilter?: Address) 
         !args.campaign ||
         !args.id20 ||
         !args.gauge ||
-        args.maxRecipients == null ||
         !args.creator
       ) {
         return null;
@@ -325,7 +346,10 @@ function parseCreatedLogs(logs: readonly CreatedLog[], creatorFilter?: Address) 
         creator: getAddress(args.creator),
         id20: getAddress(args.id20),
         gauge: getAddress(args.gauge),
-        maxRecipients: Number(args.maxRecipients),
+        maxRecipients:
+          args.maxRecipients == null
+            ? MERKLE_MAX_SEATS
+            : Number(args.maxRecipients),
         blockNumber: log.blockNumber ?? BigInt(0),
         transactionHash: log.transactionHash ?? null,
       };
@@ -362,7 +386,7 @@ async function fetchCreatedRowsFromIndex(
       creator: getAddress(row.creator),
       id20: getAddress(row.id20),
       gauge: getAddress(row.gauge),
-      maxRecipients: row.maxRecipients,
+      maxRecipients: row.maxRecipients || MERKLE_MAX_SEATS,
       blockNumber: BigInt(row.blockNumber),
       transactionHash: row.txHash,
     }));
@@ -440,7 +464,7 @@ export async function fetchCampaignSummaries(
 
   const logs = await getLogsChunked(publicClient, {
     address: factory,
-    event: createdEvent,
+    event: createdEventForFactory(chainId, factory),
     fromBlock: BigInt(fromBlock),
     toBlock: "latest",
   });
@@ -650,6 +674,7 @@ export async function fetchCampaignDetail(
   const address = getAddress(campaign);
   const factoryFrom = getContractDeploymentBlock(chainId, "CampaignFactory");
 
+  const merkleCapable = await campaignSupportsMerkle(publicClient, address);
   const [
     creator,
     id20,
@@ -681,11 +706,13 @@ export async function fetchCampaignDetail(
       abi: campaignAbi,
       functionName: "registry",
     }),
-    publicClient.readContract({
-      address,
-      abi: campaignAbi,
-      functionName: "maxRecipients",
-    }),
+    merkleCapable
+      ? Promise.resolve(BigInt(MERKLE_MAX_SEATS))
+      : publicClient.readContract({
+          address,
+          abi: legacyCampaignAbi,
+          functionName: "maxRecipients",
+        }),
     publicClient.readContract({
       address,
       abi: campaignAbi,
@@ -734,30 +761,48 @@ export async function fetchCampaignDetail(
   if (viewer) {
     // Index-only positions on the detail path: RPC getLogs fallback was the
     // main signed-in delay (Sponsor button ~16s in wallet evidence for #23).
-    const [share, balance, allowance, positions] = await Promise.all([
-      publicClient.readContract({
-        address,
-        abi: campaignAbi,
-        functionName: "shareOf",
-        args: [viewer],
-      }),
-      publicClient.readContract({
-        address: id20Addr,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [viewer],
-      }),
-      publicClient.readContract({
-        address: id20Addr,
-        abi: erc20Abi,
-        functionName: "allowance",
-        args: [viewer, address],
-      }),
-      fetchSponsorPositions(publicClient, chainId, address, viewer, {
-        allowRpcFallback: false,
-      }),
-    ]);
-    viewerShareOf = share as bigint;
+    const [share, merkleClaimable, unsettledLeaves, balance, allowance, positions] =
+      await Promise.all([
+        merkleCapable
+          ? Promise.resolve(BigInt(0))
+          : publicClient.readContract({
+              address,
+              abi: legacyCampaignAbi,
+              functionName: "shareOf",
+              args: [viewer],
+            }),
+        merkleCapable
+          ? fetchCampaignClaimable(publicClient, address, viewer)
+          : Promise.resolve(BigInt(0)),
+        merkleCapable
+          ? fetchUnclaimedMerkleLeaves(
+              publicClient,
+              chainId,
+              viewer,
+              address,
+            ).catch(() => [])
+          : Promise.resolve([]),
+        publicClient.readContract({
+          address: id20Addr,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [viewer],
+        }),
+        publicClient.readContract({
+          address: id20Addr,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [viewer, address],
+        }),
+        fetchSponsorPositions(publicClient, chainId, address, viewer, {
+          allowRpcFallback: false,
+        }),
+      ]);
+    const unsettledTotal = unsettledLeaves.reduce(
+      (sum, leaf) => sum + BigInt(leaf.amount),
+      BigInt(0),
+    );
+    viewerShareOf = (share as bigint) + merkleClaimable + unsettledTotal;
     viewerId20Balance = balance as bigint;
     viewerId20Allowance = allowance as bigint;
     viewerPositions = positions;
@@ -869,12 +914,26 @@ async function resolveShareCandidatesFromIndex(
   }
 }
 
-/** Campaigns where `recipient` has a positive shareOf (via YieldAllocated discovery). */
+export type ClaimableCampaign = CampaignSummary & {
+  /** Ballot `shareOf` plus settled claimable and unsettled Merkle leaves. */
+  shareOf: bigint;
+  ballotShare: bigint;
+  merkleClaimable: bigint;
+  merkleLeaves: Array<{
+    roundId: string;
+    index: number;
+    account: string;
+    amount: string;
+    proof: `0x${string}`[];
+  }>;
+};
+
+/** Campaigns where `recipient` has a positive shareOf, claimable, or unsettled Merkle leaf. */
 export async function fetchCampaignsWithShareFor(
   publicClient: PublicClient,
   chainId: number,
   recipient: Address,
-): Promise<Array<CampaignSummary & { shareOf: bigint }>> {
+): Promise<ClaimableCampaign[]> {
   const fromIndex = await resolveShareCandidatesFromIndex(
     publicClient,
     chainId,
@@ -883,16 +942,54 @@ export async function fetchCampaignsWithShareFor(
   let candidates =
     fromIndex ??
     (await fetchCampaignSummaries(publicClient, chainId, { funds: false }));
+
+  const [merkleLeaves, storedLeaves] = await Promise.all([
+    fetchUnclaimedMerkleLeaves(publicClient, chainId, recipient).catch(
+      () => [],
+    ),
+    fetchMerkleLeavesForCampaignAccount(chainId, recipient).catch(() => []),
+  ]);
+
+  const byAddr = new Map(
+    candidates.map((c) => [c.address.toLowerCase(), c] as const),
+  );
+  const missing = [
+    ...new Set(
+      [...merkleLeaves, ...storedLeaves]
+        .map((leaf) => leaf.campaign.toLowerCase())
+        .filter((addr) => !byAddr.has(addr)),
+    ),
+  ];
+  if (missing.length > 0) {
+    const all =
+      (await fetchCampaignSummaries(publicClient, chainId, { funds: false })) ??
+      [];
+    for (const summary of all) {
+      if (missing.includes(summary.address.toLowerCase())) {
+        byAddr.set(summary.address.toLowerCase(), summary);
+      }
+    }
+  }
+  candidates = [...byAddr.values()];
   if (candidates.length === 0) return [];
 
-  // Claims UI shows pool + share; enrich funds in parallel with shareOf.
-  const [withFunds, shares] = await Promise.all([
+  // Claims UI shows pool + share; enrich funds in parallel with shareOf/claimable.
+  const [withFunds, shares, claimables] = await Promise.all([
     enrichCampaignFunds(publicClient, candidates),
     publicClient.multicall({
       contracts: candidates.map((c) => ({
         address: c.address,
-        abi: campaignAbi,
+        abi: legacyCampaignAbi,
         functionName: "shareOf" as const,
+        args: [recipient] as const,
+      })),
+      allowFailure: true,
+    }),
+    publicClient.multicall({
+      contracts: candidates.map((c) => ({
+        address: c.address,
+        abi: campaignAbi,
+        functionName: "claimable" as const,
         args: [recipient] as const,
       })),
       allowFailure: true,
@@ -900,13 +997,43 @@ export async function fetchCampaignsWithShareFor(
   ]);
   candidates = withFunds;
 
+  const leavesByCampaign = new Map<string, typeof merkleLeaves>();
+  for (const leaf of merkleLeaves) {
+    const key = leaf.campaign.toLowerCase();
+    const list = leavesByCampaign.get(key) ?? [];
+    list.push(leaf);
+    leavesByCampaign.set(key, list);
+  }
+
   return candidates
     .map((c, i) => {
       const share =
         shares[i]?.status === "success"
           ? (shares[i].result as bigint)
           : BigInt(0);
-      return { ...c, shareOf: share };
+      const settledClaimable =
+        claimables[i]?.status === "success"
+          ? (claimables[i].result as bigint)
+          : BigInt(0);
+      const leaves = leavesByCampaign.get(c.address.toLowerCase()) ?? [];
+      const unsettled = leaves.reduce(
+        (sum, leaf) => sum + BigInt(leaf.amount),
+        BigInt(0),
+      );
+      const merkleClaimable = settledClaimable + unsettled;
+      return {
+        ...c,
+        shareOf: share + merkleClaimable,
+        ballotShare: share,
+        merkleClaimable,
+        merkleLeaves: leaves.map((leaf) => ({
+          roundId: leaf.roundId,
+          index: leaf.index,
+          account: leaf.account,
+          amount: leaf.amount,
+          proof: leaf.proof,
+        })),
+      };
     })
     .filter((c) => c.shareOf > BigInt(0));
 }
@@ -1069,7 +1196,7 @@ export async function fetchCampaignsSponsoredBy(
         },
         {
           address: vault,
-          abi: campaignAbi,
+          abi: legacyCampaignAbi,
           functionName: "maxRecipients" as const,
         },
       ]),
@@ -1084,8 +1211,7 @@ export async function fetchCampaignsSponsoredBy(
       if (
         creatorRes?.status !== "success" ||
         id20Res?.status !== "success" ||
-        gaugeRes?.status !== "success" ||
-        maxRes?.status !== "success"
+        gaugeRes?.status !== "success"
       ) {
         continue;
       }
@@ -1094,7 +1220,10 @@ export async function fetchCampaignsSponsoredBy(
         creator: getAddress(creatorRes.result as Address),
         id20: getAddress(id20Res.result as Address),
         gauge: getAddress(gaugeRes.result as Address),
-        maxRecipients: Number(maxRes.result),
+        maxRecipients:
+          maxRes?.status === "success"
+            ? Number(maxRes.result)
+            : MERKLE_MAX_SEATS,
         blockNumber: BigInt(0),
         transactionHash: null,
       };

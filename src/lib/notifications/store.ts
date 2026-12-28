@@ -1,6 +1,10 @@
 "use client";
 
 import { create } from "zustand";
+import {
+  getBlockchainTimeMs,
+  getBrowserBlockchainTime,
+} from "@/lib/web3/blockchain-time";
 
 export type NotifyType = "info" | "pending" | "success" | "error";
 
@@ -50,10 +54,23 @@ export const useNotifyStore = create<NotifyState>((set) => ({
   items: [],
   push: (item) => {
     const id = item.id ?? makeNotifyId();
-    const createdAt = Date.now();
+    const createdAt = getBrowserBlockchainTime()?.timestampMs ?? 0;
     set((state) => ({
       items: [{ id, createdAt, ...item }, ...state.items],
     }));
+    if (typeof window !== "undefined") {
+      void getBlockchainTimeMs()
+        .then((time) =>
+          set((state) => ({
+            items: state.items.map((entry) =>
+              entry.id === id ? { ...entry, createdAt: time } : entry,
+            ),
+          })),
+        )
+        .catch(() => {
+          // Keep the notification visible when blockchain time is unavailable.
+        });
+    }
     return id;
   },
   update: (id, patch) =>

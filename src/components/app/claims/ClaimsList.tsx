@@ -22,6 +22,8 @@ import {
   cashOutMarketSummary,
   chunkClaimCampaigns,
   encodeCampaignClaimCall,
+  encodeCampaignClaimRewardsCall,
+  encodeCampaignSettleMerkleCall,
   fetchCampaignsWithShareFor,
   multicall3Abi,
 } from "@/lib/campaigns";
@@ -88,7 +90,8 @@ export function ClaimsList() {
 
   const cashOutSteps = useMemo((): TxStep[] => {
     if (!address || rows.length === 0) return [];
-    const chunks = chunkClaimCampaigns(rows, CLAIM_MULTICALL_BATCH_SIZE);
+    const ballotRows = rows.filter((row) => row.ballotShare > BigInt(0));
+    const chunks = chunkClaimCampaigns(ballotRows, CLAIM_MULTICALL_BATCH_SIZE);
     const multiBatch = chunks.length > 1;
     const claimSteps = chunks.map((chunk, i) => {
       const calls = chunk.map((row) =>
@@ -141,13 +144,78 @@ export function ClaimsList() {
       },
     };
 
+    const settleCalls = rows.flatMap((row) =>
+      row.merkleLeaves.map((leaf) =>
+        encodeCampaignSettleMerkleCall({
+          campaign: row.address,
+          roundId: BigInt(leaf.roundId),
+          index: BigInt(leaf.index),
+          account: address,
+          amount: BigInt(leaf.amount),
+          proof: leaf.proof,
+        }),
+      ),
+    );
+    const settleChunks = chunkClaimCampaigns(
+      settleCalls,
+      CLAIM_MULTICALL_BATCH_SIZE,
+    );
+    const settleSteps = settleChunks.map((chunk, i) =>
+      makeAddressWriteStep({
+        key: `settle-merkle-batch-${i}`,
+        label:
+          settleChunks.length > 1
+            ? `Settle Merkle batch ${i + 1}/${settleChunks.length}`
+            : `Settle ${chunk.length} Merkle leaf${chunk.length === 1 ? "" : "s"}`,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [chunk],
+        },
+      }),
+    );
+
+    const merkleClaimRows = rows.filter((row) => row.merkleClaimable > BigInt(0));
+    const merkleClaimChunks = chunkClaimCampaigns(
+      merkleClaimRows,
+      CLAIM_MULTICALL_BATCH_SIZE,
+    );
+    const merkleClaimSteps = merkleClaimChunks.map((chunk, i) => {
+      const calls = chunk.map((row) =>
+        encodeCampaignClaimRewardsCall(row.address, address),
+      );
+      return makeAddressWriteStep({
+        key: `claim-rewards-batch-${i}`,
+        label:
+          merkleClaimChunks.length > 1
+            ? `Claim rewards batch ${i + 1}/${merkleClaimChunks.length}`
+            : `Claim ${chunk.length} campaign${chunk.length === 1 ? "" : "s"}`,
+        displayLabelBtn: true,
+        abi: multicall3Abi as never,
+        address: MULTICALL3_ADDRESS,
+        variables: {
+          functionName: "aggregate3",
+          args: [calls],
+        },
+      });
+    });
+
     const swapSteps = buildCashOutToMusdSteps({
       rows,
       prices: pricesQuery.data,
       slippageBps: CASH_OUT_SLIPPAGE_BPS,
     });
 
-    return [beginCashOut, ...claimSteps, syncAfterClaim, ...swapSteps];
+    return [
+      beginCashOut,
+      ...claimSteps,
+      ...settleSteps,
+      ...merkleClaimSteps,
+      syncAfterClaim,
+      ...swapSteps,
+    ];
   }, [address, rows, pricesQuery.data]);
 
   const showCashOutPanel = rows.length > 0 || cashOutRunning;
@@ -162,7 +230,7 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Connect to cash out claimable yield"
-          body="We list every campaign where you hold a positive shareOf. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
+          body="We list every campaign where you earned a creator reward. Claims pay Id20; cash-out then swaps that Id20 to MUSD on Mezo CL."
         />
         <button
           type="button"
@@ -192,7 +260,7 @@ export function ClaimsList() {
         <AppStat
           label="Campaigns"
           value={String(rows.length)}
-          meta="With shareOf > 0"
+          meta="With claimable yield"
         />
         <AppStat
           label="Cash-out to"
@@ -215,19 +283,20 @@ export function ClaimsList() {
         <EmptyState
           eyebrow="Claims"
           title="Nothing to cash out"
-          body="When a creator allocates yield to your address, claim Id20 here, then optionally cash out to MUSD."
+          body="When a brand rewards your verified content, claim Id20 here, then cash out to MUSD."
           actionHref="/app/discover"
-          actionLabel="Discover campaigns"
+          actionLabel="Explore live briefs"
         />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="m-0 text-sm text-mute max-w-xl">
-              Cash-out claims Id20 in Multicall3 batches of{" "}
-              {CLAIM_MULTICALL_BATCH_SIZE}, then swaps received tokens to MUSD
-              on Mezo CL ({CASH_OUT_SLIPPAGE_BPS / 100}% slippage). Each claim
-              in a batch must succeed or the whole batch reverts (so wallets
-              estimate enough gas for the transfers).
+              Cash-out settles any remaining Merkle leaves, claims accumulated
+              Id20 in Multicall3 batches of {CLAIM_MULTICALL_BATCH_SIZE}, then
+              swaps received tokens to MUSD on Mezo CL (
+              {CASH_OUT_SLIPPAGE_BPS / 100}% slippage). Each call in a batch
+              must succeed or the whole batch reverts (so wallets estimate
+              enough gas for the transfers).
             </p>
             <TransactionFlowButton
               steps={cashOutSteps}

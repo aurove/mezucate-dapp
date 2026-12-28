@@ -22,7 +22,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
   const status = campaignStatusFromFunds(campaign.totalPrincipal);
   const descriptionPlain = campaign.meta?.description?.trim()
     ? truncatePlainText(markdownToPlainText(campaign.meta.description), 140)
-    : `${campaign.marketLabel} · creator ${shortAddress(campaign.creator)}`;
+    : `${campaign.marketLabel} · brand ${shortAddress(campaign.creator)}`;
 
   return (
     <article className="flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-2xl border border-forest/10 bg-white p-5">
@@ -32,7 +32,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
           <UnverifiedBadge />
         </div>
         <span className="shrink-0 font-mono text-[11px] text-mute">
-          {campaign.maxRecipients} seats
+          {campaign.maxRecipients} winner seats
         </span>
       </div>
       <h3 className="m-0 text-lg font-bold tracking-tight text-forest break-words">
@@ -42,7 +42,7 @@ export function CampaignCard({ campaign }: { campaign: CampaignSummary }) {
         {descriptionPlain}
       </p>
       <p className="m-0 font-mono text-[11px] text-mute">
-        Creator {shortAddress(campaign.creator)} · not an endorsed project identity
+        Brand wallet {shortAddress(campaign.creator)} · not an endorsed project identity
       </p>
       <div className="flex min-w-0 flex-col gap-2 border-t border-forest/10 pt-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="grid min-w-0 grid-cols-2 gap-3">

@@ -14,7 +14,7 @@ type AppTopbarProps = {
 
 export function AppTopbar({
   actionHref = "/app/campaigns/new",
-  actionLabel = "New campaign",
+  actionLabel = "Launch",
 }: AppTopbarProps) {
   const pathname = usePathname();
   const item = navItemForPath(pathname);
@@ -30,7 +30,7 @@ export function AppTopbar({
       ? "Campaigns · Detail"
       : item.eyebrow;
   const title = isNewCampaign
-    ? "New campaign"
+    ? "Launch a campaign"
     : isCampaignDetail && detailId
       ? shortAddress(detailId)
       : item.title;

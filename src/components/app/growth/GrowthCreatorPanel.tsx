@@ -6,7 +6,7 @@ import { formatUnits, type Address } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
 import { CampaignSideDrawer } from "@/components/app/campaigns/CampaignSideDrawer";
 import { AppStat } from "@/components/app/ui/AppStat";
-import { campaignAbi } from "@/lib/campaigns/abi";
+import { campaignAbi, legacyCampaignAbi } from "@/lib/campaigns/abi";
 import { formatId20Amount } from "@/lib/campaigns/format";
 import {
   TransactionFlowButton,
@@ -78,7 +78,7 @@ export function GrowthCreatorPanel({
         }),
         publicClient.readContract({
           address: campaignAddress,
-          abi: campaignAbi,
+          abi: legacyCampaignAbi,
           functionName: "maxRecipients",
         }),
       ]);
@@ -143,7 +143,7 @@ export function GrowthCreatorPanel({
         key: "growth-allocate",
         label: "Allocate referral rewards",
         displayLabelBtn: true,
-        abi: campaignAbi as never,
+        abi: legacyCampaignAbi as never,
         address: campaignAddress,
         variables: {
           functionName: "allocateRewards",
@@ -173,8 +173,8 @@ export function GrowthCreatorPanel({
           Creator tools
         </h2>
         <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-          You are the on-chain creator of this Growth Campaign. Pull gauge
-          avMEZOm into the vault, then allocate the precomputed referral ballot.
+          You own this Growth Campaign. Pull gauge avMEZOm into the vault, then
+          allocate the precomputed referral ballot.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <AppStat

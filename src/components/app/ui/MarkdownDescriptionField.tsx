@@ -22,7 +22,7 @@ export function MarkdownDescriptionField({
   onChange,
   label = "Description",
   rows = 6,
-  placeholder = "Supports Markdown: **bold**, lists, links, headings…",
+  placeholder = "Describe the brief, platforms, and proof requirements. Markdown supported.",
 }: Props) {
   const [mode, setMode] = useState<Mode>("write");
   const fieldId = useId();

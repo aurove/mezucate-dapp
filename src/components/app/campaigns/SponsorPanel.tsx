@@ -215,11 +215,11 @@ export function SponsorPanel({
         {mode === "deposit" ? (
           <>
             <p className="m-0 text-sm text-mute leading-relaxed">
-              Deposit principal into this campaign and receive mPOS. Use wallet{" "}
-              {detail.id20Symbol}, or fund with{" "}
+              Back this campaign with withdrawable principal and receive mPOS.
+              Use wallet {detail.id20Symbol}, or fund with{" "}
               {nativeDonateAsset ?? "underlying"} (Aurove Earn wrap) or MUSD
-              (swap). Principal stays withdrawable; yield can be allocated by
-              the creator.
+              (swap). You keep 100% of principal; generated yield funds creator
+              rewards.
             </p>
             {!depositMarketKey ? (
               <p className="m-0 text-sm text-tan">
@@ -378,11 +378,11 @@ export function SponsorPanel({
         ) : (
           <>
             <p className="m-0 text-sm text-mute leading-relaxed">
-              Donate into this campaign as unsolicited Id20 — it raises
-              unallocated yield for the creator to allocate. Transfer wallet{" "}
-              {detail.id20Symbol} directly, or fund with{" "}
-              {nativeDonateAsset ?? "underlying"} (Aurove Earn wrap) or MUSD
-              (swap). Donations are not withdrawable.
+              Boost this campaign’s creator pool with a direct Id20 donation.
+              It raises unallocated yield for the brand to reward verified
+              content. Transfer wallet {detail.id20Symbol} directly, or fund
+              with {nativeDonateAsset ?? "underlying"} (Aurove Earn wrap) or
+              MUSD (swap). Donations are not withdrawable.
             </p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Donate asset">
               <button

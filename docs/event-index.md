@@ -49,6 +49,8 @@ This is cheaper than storing every scanned range.
 | `idx_gauge_rewards_claimed` | `GaugeRewardsClaimed` | `campaign`, `epoch` |
 | `idx_campaign_inbound_transfer` | Id20 `Transfer` → campaign | `campaign`, `epoch` (donate classified at score time) |
 | `idx_position_minted` | `PositionMinted` | `vault`+`to`, `to` |
+| `idx_merkle_round_published` | `MerkleRoundPublished` | `campaign` |
+| `idx_merkle_claimed` | `MerkleSettled` | `account`, `campaign` |
 
 No raw `topics` / calldata blobs. Amounts are `numeric` (wei). Addresses are
 lowercase text with CHECK constraints.
@@ -64,9 +66,9 @@ lowercase text with CHECK constraints.
    meta) or `GET /api/index/events/[eventKey]`, then enrich funds via multicall.
 5. Live vault state (`totalPrincipal`, `shareOf`, …) stays on-chain multicalls.
 
-`yield_allocated`, `yield_claimed`, and `gauge_rewards_claimed` are **per
-campaign clone**: after `campaign_created` is indexed, cursors appear for each
-campaign address. `campaign_inbound_transfer` scans the avMEZOm Id20 token and
+`yield_allocated`, `yield_claimed`, `gauge_rewards_claimed`,
+`merkle_round_published`, and `merkle_claimed` are **per campaign clone**:
+after `campaign_created` is indexed, cursors appear for each campaign address. `campaign_inbound_transfer` scans the avMEZOm Id20 token and
 stores Transfer rows whose `to` is an indexed campaign. Growth scoring treats a
 transfer as a **donation** when its tx is not also a `PositionMinted`
 (vault=campaign) or `GaugeRewardsClaimed` for that campaign. Claim / gauge /

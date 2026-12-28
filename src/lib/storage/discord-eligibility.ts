@@ -26,7 +26,7 @@ export type ProofDiscordGateResult = {
 /** Whole calendar days since `joinedAt` (floor). Null when date is missing/invalid. */
 export function mezoDiscordMembershipDays(
   joinedAt: Date | string | null | undefined,
-  nowMs: number = Date.now(),
+  nowMs: number,
 ): number | null {
   if (joinedAt == null || joinedAt === "") return null;
   const t =
@@ -52,7 +52,7 @@ export function evaluateProofDiscordEligibility(input: {
   minDays?: number;
 }): ProofDiscordGateResult {
   const requiredDays = input.minDays ?? PROOF_DISCORD_MIN_MEMBERSHIP_DAYS;
-  const nowMs = input.nowMs ?? Date.now();
+  const nowMs = input.nowMs ?? null;
 
   if (input.contributorWallet) {
     const mb = input.matchboxWallet?.trim();
@@ -91,10 +91,10 @@ export function evaluateProofDiscordEligibility(input: {
     };
   }
 
-  const membershipDays = mezoDiscordMembershipDays(
-    input.discordJoinedAt,
-    nowMs,
-  );
+  const membershipDays =
+    nowMs == null
+      ? null
+      : mezoDiscordMembershipDays(input.discordJoinedAt, nowMs);
   if (membershipDays == null) {
     return {
       ok: false,

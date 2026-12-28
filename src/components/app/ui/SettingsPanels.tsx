@@ -25,8 +25,15 @@ function formatJoinedAt(value: string | null | undefined) {
 }
 
 export function SettingsPanels() {
-  const { user, authenticated, configured, loading, loginHref, logoutHref } =
-    useAuth();
+  const {
+    user,
+    authenticated,
+    configured,
+    matchboxProofGate,
+    loading,
+    loginHref,
+    logoutHref,
+  } = useAuth();
   const { address, isConnected } = useAccount();
   const chainId = useChainId();
   const { openDrawer } = useUserDrawer();
@@ -52,7 +59,7 @@ export function SettingsPanels() {
         <section className="rounded-2xl border border-forest/10 bg-white p-6">
           <h2 className="m-0 mb-1 text-lg font-bold text-forest">Wallet</h2>
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
-            Connect a wallet to create campaigns, sponsor, allocate, and claim.
+            Connect a wallet to launch campaigns, sponsor yield, reward creators, and claim.
             You can optionally link{" "}
             <ExternalLink href={links.matchbox}>Matchbox</ExternalLink> below.
           </p>
@@ -95,9 +102,10 @@ export function SettingsPanels() {
           <p className="m-0 mb-4 text-sm text-mute leading-relaxed">
             Link Matchbox to store your Discord ID, wallet address, and{" "}
             <ExternalLink href={links.mezo}>Mezo</ExternalLink> Discord join
-            date. Contribution proof submission requires that link with Mezo
-            Discord membership of at least 30 days, using the same connected
-            wallet.
+            date.
+            {matchboxProofGate
+              ? " Contribution proof submission requires that link with Mezo Discord membership of at least 30 days, using the same connected wallet."
+              : " Linking is optional; proofs only need a connected wallet signature."}
           </p>
 
           {loading ? (

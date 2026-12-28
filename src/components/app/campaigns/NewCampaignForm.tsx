@@ -1,5 +1,7 @@
 "use client";
 
+import { getBlockchainTimeMs, getBlockTime } from "@/lib/web3/blockchain-time";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -21,6 +23,16 @@ import { getAppChain } from "@/lib/web3/chains";
 import { MarkdownDescriptionField } from "@/components/app/ui/MarkdownDescriptionField";
 
 const MAX_RECIPIENTS_CAP = 64;
+
+function factoryCreateTakesMaxRecipients(chainId: number): boolean {
+  const abi = getContractAbi(chainId, "CampaignFactory");
+  if (!abi) return true;
+  const create = abi.find(
+    (item) => item.type === "function" && item.name === "create",
+  );
+  if (!create || create.type !== "function") return true;
+  return create.inputs.some((input) => input.name === "maxRecipients_");
+}
 
 function parseCampaignCreated(
   logs: Log[],
@@ -54,9 +66,9 @@ export function NewCampaignForm() {
   const appChain = getAppChain();
   const markets = useMemo(() => getId20Markets(), []);
 
-  const [name, setName] = useState("Matsnet Builders Week");
+  const [name, setName] = useState("Product demo week");
   const [description, setDescription] = useState(
-    "Reward quality builders shipping on Mezo this week.\n\n- Ship something public\n- Share a proof link\n- Earn a cut of yield",
+    "Reward verified creator content that moves the needle this week.\n\n- Publish a demo, tutorial, thread, or review\n- Share a trackable proof link\n- Compete for weekly Merkle reward seats",
   );
   const [maxRecipients, setMaxRecipients] = useState("8");
   const [marketKey, setMarketKey] = useState<Id20Market["key"]>(markets[0].key);
@@ -64,12 +76,14 @@ export function NewCampaignForm() {
 
   const market = markets.find((m) => m.key === marketKey) ?? markets[0];
   const factoryAddress = getContractAddress(appChain.id, "CampaignFactory");
+  const legacyBallotFactory = factoryCreateTakesMaxRecipients(appChain.id);
 
   const maxRecipientsNum = Number.parseInt(maxRecipients, 10);
   const maxRecipientsValid =
-    Number.isInteger(maxRecipientsNum) &&
-    maxRecipientsNum >= 1 &&
-    maxRecipientsNum <= MAX_RECIPIENTS_CAP;
+    !legacyBallotFactory ||
+    (Number.isInteger(maxRecipientsNum) &&
+      maxRecipientsNum >= 1 &&
+      maxRecipientsNum <= MAX_RECIPIENTS_CAP);
 
   const formValid = Boolean(name.trim()) && maxRecipientsValid && Boolean(factoryAddress);
 
@@ -77,16 +91,18 @@ export function NewCampaignForm() {
     () => [
       makeContractWriteStep({
         key: "create-campaign",
-        label: "Deploy campaign",
+        label: "Launch campaign",
         displayLabelBtn: true,
         contractName: "CampaignFactory",
         variables: {
           functionName: "create",
-          args: [market.id20, market.gauge, BigInt(maxRecipientsNum || 1)],
+          args: legacyBallotFactory
+            ? [market.id20, market.gauge, BigInt(maxRecipientsNum || 1)]
+            : [market.id20, market.gauge],
         },
       }),
     ],
-    [market.gauge, market.id20, maxRecipientsNum],
+    [legacyBallotFactory, market.gauge, market.id20, maxRecipientsNum],
   );
 
   const onComplete = (results: TxStepResult[]) => {
@@ -101,7 +117,7 @@ export function NewCampaignForm() {
       if (campaign) {
         setCreatedAddress(campaign);
         const explorer = getExplorerAddressUrl(chainId, campaign);
-        notify.success("Campaign deployed", shortAddress(campaign));
+        notify.success("Campaign launched", shortAddress(campaign));
         notify.push({
           type: "success",
           title: "Campaign ready",
@@ -113,11 +129,20 @@ export function NewCampaignForm() {
         });
 
         // Always keep a local cache; persist to Postgres when DATABASE_URL is set.
+        let createdAt = 0;
+        try {
+          createdAt = create?.receipt
+            ? (await getBlockTime(Number(create.receipt.blockNumber), chainId)).timestampMs
+            : await getBlockchainTimeMs();
+        } catch {
+          // Preserve local metadata even if the timestamp cannot be read.
+          // The server records the blockchain time when persisting to Postgres.
+        }
         writeCampaignLocalMeta(campaign, {
           name: name.trim(),
           description: description.trim(),
           market: market.key,
-          createdAt: Date.now(),
+          createdAt,
           txHash: create?.hash ?? null,
         });
 
@@ -159,12 +184,15 @@ export function NewCampaignForm() {
     <div className="flex min-h-[min(70vh,40rem)] flex-col gap-5">
       <section className="rounded-2xl border border-forest/10 bg-white p-6">
         <h2 className="m-0 text-[28px] font-bold tracking-tight text-forest">
-          Launch a campaign
+          Launch a UGC campaign
         </h2>
         <p className="m-0 mt-2 max-w-prose text-sm leading-relaxed text-mute">
-          Create a Campaign clone for a Mezo dApp. Fund it with yield from
-          Aurove liquid locked Earn positions. Set a recipient cap (1–
-          {MAX_RECIPIENTS_CAP}).
+          Open a perpetual creator brief for your brand or project. Fund rewards
+          with yield from Aurove liquid Earn positions—principal stays
+          withdrawable.
+          {legacyBallotFactory
+            ? ` Set a winner-seat cap (1–${MAX_RECIPIENTS_CAP}).`
+            : " Weekly seats are enforced off-chain when the Merkle round is built."}
         </p>
       </section>
 
@@ -178,17 +206,19 @@ export function NewCampaignForm() {
               className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
             />
           </label>
-          <label className="flex flex-col gap-2">
-            <span className="mono-label text-tan">
-              Max recipients (per allocation)
-            </span>
-            <input
-              inputMode="numeric"
-              value={maxRecipients}
-              onChange={(e) => setMaxRecipients(e.target.value)}
-              className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
-            />
-          </label>
+          {legacyBallotFactory ? (
+            <label className="flex flex-col gap-2">
+              <span className="mono-label text-tan">
+                Max winner seats (per allocation)
+              </span>
+              <input
+                inputMode="numeric"
+                value={maxRecipients}
+                onChange={(e) => setMaxRecipients(e.target.value)}
+                className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream text-sm text-forest outline-none focus:border-forest/30"
+              />
+            </label>
+          ) : null}
           <MarkdownDescriptionField
             value={description}
             onChange={setDescription}
@@ -210,20 +240,22 @@ export function NewCampaignForm() {
             </select>
           </label>
           <label className="flex flex-col gap-2">
-            <span className="mono-label text-tan">Creator wallet</span>
+            <span className="mono-label text-tan">Brand wallet</span>
             <input
               readOnly
               disabled
-              value={address ? address : "Connect wallet to set creator"}
+              value={address ? address : "Connect wallet to set brand owner"}
               className="min-h-12 px-3.5 rounded-xl border border-forest/12 bg-cream/70 font-mono text-xs text-mute"
             />
           </label>
         </div>
 
         <p className="m-0 mt-5 rounded-xl bg-sage/20 px-3.5 py-3 text-sm text-forest-deep">
-          You remain the creator (only you can{" "}
-          <span className="font-mono">allocateRewards</span>). Sponsors can
-          deposit principal later. Deploy uses{" "}
+          You remain the campaign owner (only you can{" "}
+          <span className="font-mono">
+            {legacyBallotFactory ? "allocateRewards" : "publishMerkleRound"}
+          </span>
+          ). Sponsors can deposit principal later. Launch uses{" "}
           <span className="font-mono">CampaignFactory.create</span>
           {factoryAddress ? (
             <>
@@ -248,16 +280,16 @@ export function NewCampaignForm() {
           </p>
         ) : null}
 
-        {!maxRecipientsValid ? (
+        {legacyBallotFactory && !maxRecipientsValid ? (
           <p className="m-0 mt-3 text-xs font-semibold text-sage-deep">
-            Max recipients must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
-            (limits one allocateRewards ballot, not a weekly on-chain cap).
+            Max winner seats must be an integer from 1 to {MAX_RECIPIENTS_CAP}{" "}
+            (limits one reward allocation, not a weekly on-chain cap).
           </p>
         ) : null}
 
         {createdAddress ? (
           <p className="m-0 mt-3 text-sm font-semibold text-forest">
-            Deployed · {shortAddress(createdAddress)}
+            Launched · {shortAddress(createdAddress)}
           </p>
         ) : null}
 
@@ -267,7 +299,7 @@ export function NewCampaignForm() {
             disabled={!formValid}
             onComplete={onComplete}
           >
-            Deploy campaign
+            Launch campaign
           </TransactionFlowButton>
           <Link
             href="/app/campaigns"

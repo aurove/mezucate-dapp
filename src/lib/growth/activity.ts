@@ -1,3 +1,4 @@
+import { getBlockchainDate, getBlockchainISOString, getBlockchainTimeMs } from "@/lib/web3/blockchain-time";
 import "server-only";
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -296,7 +297,7 @@ export async function computeLifetimeRanks(
   chainId = getAppChain().id,
 ): Promise<{ scored: number; computedAt: string }> {
   if (!isDatabaseConfigured()) {
-    return { scored: 0, computedAt: new Date().toISOString() };
+    return { scored: 0, computedAt: await getBlockchainISOString() };
   }
   clearGrowthHaircutCache();
 
@@ -305,7 +306,7 @@ export async function computeLifetimeRanks(
     await db
       .delete(growthActivityRanks)
       .where(eq(growthActivityRanks.chainId, chainId));
-    return { scored: 0, computedAt: new Date().toISOString() };
+    return { scored: 0, computedAt: await getBlockchainISOString() };
   }
 
   const allocRows = await db
@@ -350,7 +351,7 @@ export async function computeLifetimeRanks(
     .sort((a, b) => (a[1] > b[1] ? -1 : a[1] < b[1] ? 1 : 0));
 
   const n = ranked.length;
-  const computedAt = new Date();
+  const computedAt = await getBlockchainDate(chainId);
 
   await db
     .delete(growthActivityRanks)
@@ -400,7 +401,8 @@ async function ranksAreFresh(
     .limit(1);
   if (!row) return null;
   const maxAgeMs = growthLevelConfig().rankMaxAgeSec * 1000;
-  if (Date.now() - row.computedAt.getTime() > maxAgeMs) return null;
+  const age = (await getBlockchainTimeMs(chainId)) - row.computedAt.getTime();
+  if (age < 0 || age > maxAgeMs) return null;
   return row;
 }
 
@@ -409,7 +411,7 @@ export async function ensureLifetimeRanks(
   options?: { force?: boolean },
 ): Promise<{ scored: number; computedAt: string; refreshed: boolean }> {
   if (!isDatabaseConfigured()) {
-    return { scored: 0, computedAt: new Date().toISOString(), refreshed: false };
+    return { scored: 0, computedAt: await getBlockchainISOString(), refreshed: false };
   }
   if (!options?.force) {
     const fresh = await ranksAreFresh(chainId);
