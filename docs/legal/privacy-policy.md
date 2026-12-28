@@ -41,7 +41,7 @@ We aim to collect as little as possible. We do not ask for your name, phone numb
 | Contribution proofs: title, summary, proof link or text, contributor address, campaign, week | When you submit a weekly proof | Our database (visible to other users of the campaign) |
 | Referral data: referral code, referrer address, referred address, status, timestamp | When you open an invite link or confirm a referral | Our database; the code is also kept in your browser (see our Cookie Policy) |
 | Optional Matchbox link: wallet address and network, a Matchbox-specific user identifier, Discord ID, Discord username, display name, avatar link and the date you joined the Mezo Discord (as permitted by the scopes you approve) | Only if you choose "Link Matchbox" in Settings | Our database (keyed by wallet address) and an encrypted session cookie |
-| Gmail Google account: email address, Google/Supabase user identifier, and the wallet you link to it | When you sign in with Google and link a wallet in Settings. A linked Gmail wallet is required to post proofs, create a campaign, and use the optional testnet faucet | Our database and Supabase Auth session cookies |
+| Gmail Google account: email address, Google/Supabase user identifier, and the wallet you link to it | When you sign in with Google and link a wallet in Settings. A linked Gmail wallet is required to use the optional testnet faucet | Our database and Supabase Auth session cookies |
 | Messages you send us | When you contact us by email, X or Telegram | Our email system and those platforms |
 
 ### 4.2 Data from the blockchain
@@ -65,7 +65,7 @@ We do not knowingly collect special categories of personal data, government iden
 | --- | --- | --- |
 | Run the application: show campaigns, record proofs, calculate points and rewards, process referrals | Wallet address, proofs, referral data, indexed blockchain data | Providing the features you ask for when you connect a wallet and use the Service, and legitimate interests in operating it |
 | Optionally link your Matchbox / Discord identity (Settings) | Matchbox and Discord data | Your consent, which you can withdraw by unlinking |
-| Require a Gmail-linked wallet before proofs, campaign creation, and the optional testnet faucet | Gmail address, Google user identifier, linked wallet, faucet claim times | Providing the features you ask for, and legitimate interests in limiting abuse of proofs, campaign creation, and the faucet |
+| Require a Gmail-linked wallet before the optional testnet faucet | Gmail address, Google user identifier, linked wallet, faucet claim times | Providing the features you ask for, and legitimate interests in limiting abuse of the faucet |
 | Keep the Service secure, prevent abuse and fraudulent referrals | Wallet address, IP address, logs | Legitimate interests |
 | Measure and improve how the Service is used (reach, pages, device types) | Analytics data | Your consent (cookie banner) |
 | Respond to your messages and requests | Contact details and message content | Legitimate interests |

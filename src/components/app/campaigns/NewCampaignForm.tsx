@@ -25,8 +25,6 @@ import {
 import { shortAddress } from "@/lib/web3/format";
 import { getAppChain } from "@/lib/web3/chains";
 import { MarkdownDescriptionField } from "@/components/app/ui/MarkdownDescriptionField";
-import { GmailLinkNotice } from "@/components/app/ui/GmailLinkNotice";
-import { useGmailWalletLink } from "@/lib/auth/use-gmail-link";
 
 const MAX_RECIPIENTS_CAP = 64;
 
@@ -35,7 +33,6 @@ export function NewCampaignForm() {
   const { address } = useAccount();
   const chainId = useChainId();
   const { data: walletClient } = useWalletClient();
-  const gmailLink = useGmailWalletLink();
   const appChain = getAppChain();
   const markets = useMemo(() => getId20Markets(), []);
 
@@ -61,8 +58,7 @@ export function NewCampaignForm() {
   const formValid =
     Boolean(name.trim()) &&
     maxRecipientsValid &&
-    Boolean(factoryAddress) &&
-    gmailLink.linked;
+    Boolean(factoryAddress);
 
   const steps = useMemo(
     () => [
@@ -268,12 +264,6 @@ export function NewCampaignForm() {
           <p className="m-0 mt-3 text-sm font-semibold text-forest">
             Launched · {shortAddress(createdAddress)}
           </p>
-        ) : null}
-
-        {!gmailLink.loading && !gmailLink.linked ? (
-          <div className="mt-4">
-            <GmailLinkNotice message={gmailLink.message} />
-          </div>
         ) : null}
 
         <div className="mt-5 flex flex-wrap gap-2.5">
