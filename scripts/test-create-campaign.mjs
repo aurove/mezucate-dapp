@@ -42,10 +42,9 @@ if (!pkRaw) {
 }
 const privateKey = (pkRaw.startsWith("0x") ? pkRaw : `0x${pkRaw}`);
 
-const FACTORY = "0x04aa089A3B1EC7f75EBE1D280224dA21C9B8856A";
+const FACTORY = "0x82Af833Ac143F3D3A3Bb9c55426a53a8416589C7";
 const ID20 = "0xf2aeB53d71CD541EFeaA37788F0841D7d21612F9";
 const GAUGE = "0xA283116a40ea16389EDe116Ea6E7B45965eAd00B";
-const MAX_RECIPIENTS = 8n;
 
 const mezoTestnet = {
   id: 31611,
@@ -73,7 +72,6 @@ const createAbi = [
     inputs: [
       { name: "id20_", type: "address" },
       { name: "gauge_", type: "address" },
-      { name: "maxRecipients_", type: "uint256" },
     ],
     outputs: [{ name: "campaign", type: "address" }],
   },
@@ -84,7 +82,6 @@ const createAbi = [
       { name: "campaign", type: "address", indexed: true },
       { name: "id20", type: "address", indexed: true },
       { name: "gauge", type: "address", indexed: true },
-      { name: "maxRecipients", type: "uint256", indexed: false },
       { name: "creator", type: "address", indexed: false },
       { name: "salt", type: "bytes32", indexed: false },
     ],
@@ -126,7 +123,7 @@ const { request, result } = await publicClient.simulateContract({
   address: FACTORY,
   abi: createAbi,
   functionName: "create",
-  args: [ID20, GAUGE, MAX_RECIPIENTS],
+  args: [ID20, GAUGE],
   account,
 });
 console.log("Simulate OK, predicted campaign", result);
