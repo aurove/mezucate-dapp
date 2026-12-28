@@ -25,7 +25,7 @@ Optional Matchbox link data. Primary key `wallet_address` (lowercase). Written o
 
 ### `campaigns`
 
-Primary key `(chain_id, address)`. Stores **off-chain** name/description (and optional `market_key`), plus a **display-cache funds snapshot** (`total_principal`, `allocated_yield`, `unallocated_yield`, `accrued_yield`, `registry`, `id20_symbol`, `id20_decimals`, `funds_updated_at`).
+Primary key `(chain_id, address)`. Stores **off-chain** name/description (and optional `market_key`), plus a **display-cache funds snapshot** (`total_principal`, `allocated_yield`, `unallocated_yield`, `accrued_yield`, `registry`, `id20_symbol`, `id20_decimals`, `funds_updated_at`). Legacy campaigns that deploy a Merkle replacement also store `migrated_to`, `migrated_from`, and `migration_notice`. The old campaign points at the successor and shows the notice; the new campaign records its origin. Ordinary metadata edits leave those pointer fields unchanged.
 
 On-chain create facts (`creator`, `id20`, `gauge`, create tx) live in `idx_campaign_created` only. This table links via nullable FK `(create_tx_hash, create_log_index)` → `idx_campaign_created`; the link is **immutable once set** (DB trigger). Reads join meta ∪ create event. When a create event is ingested, a **stub** `campaigns` row is upserted (empty name/description, FK linked) so fresh databases list every indexed campaign before anyone edits meta.
 
