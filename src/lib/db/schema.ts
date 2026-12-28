@@ -48,6 +48,12 @@ export const campaigns = pgTable(
     id20Symbol: text("id20_symbol"),
     id20Decimals: integer("id20_decimals"),
     fundsUpdatedAt: timestamp("funds_updated_at", { withTimezone: true }),
+    /** Successor campaign after a legacy → Merkle migration. */
+    migratedTo: text("migrated_to"),
+    /** Origin campaign when this row is the Merkle replacement. */
+    migratedFrom: text("migrated_from"),
+    /** Public notice shown on a migrated campaign. */
+    migrationNotice: text("migration_notice"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .default(sql`public.mezucate_blockchain_now()`),
@@ -60,6 +66,22 @@ export const campaigns = pgTable(
     check(
       "campaigns_address_lowercase",
       sql`${table.address} = lower(${table.address})`,
+    ),
+    check(
+      "campaigns_migrated_to_lowercase",
+      sql`${table.migratedTo} is null or ${table.migratedTo} = lower(${table.migratedTo})`,
+    ),
+    check(
+      "campaigns_migrated_from_lowercase",
+      sql`${table.migratedFrom} is null or ${table.migratedFrom} = lower(${table.migratedFrom})`,
+    ),
+    check(
+      "campaigns_migrated_to_not_self",
+      sql`${table.migratedTo} is null or ${table.migratedTo} <> ${table.address}`,
+    ),
+    check(
+      "campaigns_migrated_from_not_self",
+      sql`${table.migratedFrom} is null or ${table.migratedFrom} <> ${table.address}`,
     ),
     check(
       "campaigns_create_link_null_pair",

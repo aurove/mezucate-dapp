@@ -103,6 +103,9 @@ export async function PUT(request: Request, ctx: Ctx) {
       name?: string;
       description?: string;
       marketKey?: string | null;
+      migratedTo?: string | null;
+      migratedFrom?: string | null;
+      migrationNotice?: string | null;
       at?: string;
       address?: string;
       signature?: `0x${string}`;
@@ -117,12 +120,34 @@ export async function PUT(request: Request, ctx: Ctx) {
       return jsonError("Wallet signature is required", 400);
     }
 
+    const hasMigration =
+      body.migratedTo !== undefined ||
+      body.migratedFrom !== undefined ||
+      body.migrationNotice !== undefined;
+    if (body.migratedTo && !isAddress(body.migratedTo)) {
+      return jsonError("Invalid migratedTo address", 400);
+    }
+    if (body.migratedFrom && !isAddress(body.migratedFrom)) {
+      return jsonError("Invalid migratedFrom address", 400);
+    }
+    const migrationNotice = body.migrationNotice?.trim() ?? "";
+    if (migrationNotice.length > 500) {
+      return jsonError("migrationNotice is too long", 400);
+    }
+
     const expectedMessage = buildCampaignMetaMessage({
       chainId,
       campaign: address,
       name,
       description,
       at: body.at,
+      ...(hasMigration
+        ? {
+            migratedTo: body.migratedTo ?? null,
+            migratedFrom: body.migratedFrom ?? null,
+            migrationNotice: migrationNotice || null,
+          }
+        : {}),
     });
     if (body.message !== expectedMessage) {
       return jsonError("Signed message does not match payload", 400);
@@ -156,6 +181,13 @@ export async function PUT(request: Request, ctx: Ctx) {
       name,
       description,
       marketKey: body.marketKey ?? null,
+      ...(hasMigration
+        ? {
+            migratedTo: body.migratedTo ?? null,
+            migratedFrom: body.migratedFrom ?? null,
+            migrationNotice: migrationNotice || null,
+          }
+        : {}),
     });
 
     return NextResponse.json({ campaign: serializeCampaign(campaign) });

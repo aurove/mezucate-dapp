@@ -83,15 +83,30 @@ export function buildCampaignMetaMessage(input: {
   name: string;
   description: string;
   at: string;
+  migratedTo?: string | null;
+  migratedFrom?: string | null;
+  migrationNotice?: string | null;
 }): string {
-  return [
+  const lines = [
     "Mezucate campaign metadata",
     `Chain: ${input.chainId}`,
     `Campaign: ${normalizeAddress(input.campaign)}`,
     `Name: ${input.name.trim()}`,
     `Description: ${input.description.trim()}`,
-    `At: ${input.at}`,
-  ].join("\n");
+  ];
+  const hasMigration =
+    input.migratedTo !== undefined ||
+    input.migratedFrom !== undefined ||
+    input.migrationNotice !== undefined;
+  if (hasMigration) {
+    lines.push(
+      `Migrated to: ${input.migratedTo ? normalizeAddress(input.migratedTo) : ""}`,
+      `Migrated from: ${input.migratedFrom ? normalizeAddress(input.migratedFrom) : ""}`,
+      `Migration notice: ${(input.migrationNotice ?? "").trim()}`,
+    );
+  }
+  lines.push(`At: ${input.at}`);
+  return lines.join("\n");
 }
 
 export function buildContributionProofMessage(input: {
