@@ -14,6 +14,11 @@ import contracts from "@/contracts/registry";
 import { notify } from "@/lib/notifications";
 import { useUserDrawer } from "@/components/app/UserDrawerContext";
 import { getAppChain } from "@/lib/web3/chains";
+import {
+  defaultId20ActivationTargets,
+  makeId20ActivationSteps,
+  type Id20ActivationTarget,
+} from "@/lib/id20";
 import { bindStepResultsStore, executePreparedWriteStep } from "./execute";
 import { getParsedError } from "./getParsedError";
 import type { TxFlowBuilder, TxStep, TxStepResult } from "./types";
@@ -25,6 +30,7 @@ type Props = Omit<
   steps: TxStep[] | TxFlowBuilder;
   children: ReactNode;
   disabled?: boolean;
+  activationTargets?: Id20ActivationTarget[];
   onComplete?: (results: TxStepResult[]) => void;
   onError?: (err: string, resultsSoFar: TxStepResult[]) => void;
 };
@@ -43,6 +49,7 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
       children,
       className = "",
       disabled,
+      activationTargets,
       onComplete,
       onError,
       type = "button",
@@ -96,12 +103,18 @@ const TransactionFlowButton = forwardRef<TransactionFlowButtonHandle, Props>(
           typeof steps === "function"
             ? steps({ account: ctx.account, chainId: ctx.chainId })
             : steps;
+        const flowSteps = [
+          ...makeId20ActivationSteps(
+            activationTargets ?? defaultId20ActivationTargets(),
+          ),
+          ...builtSteps,
+        ];
 
         bindStepResultsStore(ctx, results);
         setRunning(true);
         setActiveLabel(null);
 
-        for (const step of builtSteps) {
+        for (const step of flowSteps) {
           if (step.displayLabelBtn) setActiveLabel(step.label);
 
           const res =

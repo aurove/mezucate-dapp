@@ -17,6 +17,7 @@ const FRIENDLY: Record<string, string> = {
   NoGaugeRewards: "No gauge rewards are available yet.",
   GaugeMismatch: "Gauge does not match the selected Id20.",
   InvalidGauge: "Gauge address is invalid.",
+  AlreadyActive: "This wallet is already activated on Id20.",
   UserRejectedRequestError: "You rejected the request in your wallet.",
 };
 

@@ -15,6 +15,11 @@ import {
 } from "./abi";
 import { getLogsChunked } from "./getLogsChunked";
 import { getAppChain } from "@/lib/web3/chains";
+import {
+  activationTargetForId20,
+  defaultId20ActivationTargets,
+  ensureId20Activated,
+} from "@/lib/id20";
 
 const mintedEvent = parseAbiItem(positionMintedEvent);
 
@@ -190,6 +195,17 @@ export async function migrateLegacyCampaignFunds(input: {
   const legacy = getAddress(input.legacyCampaign);
   const successor = getAddress(input.successor);
   const id20 = getAddress(input.id20);
+
+  const activationTarget = activationTargetForId20(id20);
+  await ensureId20Activated({
+    publicClient: input.publicClient,
+    walletClient: input.walletClient,
+    chainId: input.chainId,
+    account,
+    targets: activationTarget
+      ? [activationTarget]
+      : defaultId20ActivationTargets(),
+  });
 
   try {
     await writeAndWait({
