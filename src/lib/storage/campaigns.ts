@@ -152,6 +152,14 @@ async function findCreateEvent(chainId: number, campaign: string) {
   return rows[0] ?? null;
 }
 
+export async function isIndexedCampaign(
+  chainId: number,
+  campaign: string,
+): Promise<boolean> {
+  requireDatabase();
+  return (await findCreateEvent(chainId, campaign)) != null;
+}
+
 export async function getCampaignMeta(
   chainId: number,
   campaign: string,

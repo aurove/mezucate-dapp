@@ -7,6 +7,7 @@ import { getAppChain } from "@/lib/web3/chains";
 import {
   getContributorProofForEpoch,
   insertContributionProof,
+  isIndexedCampaign,
   listContributionProofs,
 } from "@/lib/storage/campaigns";
 import { assertContributorDiscordEligibleForProofs } from "@/lib/storage/matchbox-profiles";
@@ -94,7 +95,14 @@ export async function POST(request: Request, ctx: Ctx) {
       message?: string;
     };
 
-    const chainId = body.chainId ?? getAppChain().id;
+    const appChainId = getAppChain().id;
+    if (body.chainId != null && body.chainId !== appChainId) {
+      return jsonError("chainId must match the app chain", 400);
+    }
+    const chainId = appChainId;
+    if (!(await isIndexedCampaign(chainId, address))) {
+      return jsonError("Campaign not found", 404);
+    }
     const activeEpoch = currentEpoch(await getBlockchainSeconds());
     const epoch = body.epoch ?? activeEpoch;
     const title = body.title?.trim() ?? "";

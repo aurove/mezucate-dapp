@@ -60,19 +60,27 @@ Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:
 
 Register with `pnpm deploy:growth:testnet` (also runs after `deploy:testnet:sync`). Creator whitelist = the linked campaign’s on-chain creator. Optional bootstrap from `MEZUCATE_GROWTH_CAMPAIGN` when no active row exists. APIs under `/api/growth/*`. UI: `/app/growth`, invite links `/r/[code]`. **Hidden from Discover and campaign lists.**
 
-**Activity score:** donation-haircut-weighted `YieldAllocated` on avMEZOm campaigns (unclaimed share still counts).
-`weighted = claim × Y / (Y + D)` for the claim’s RewardsBook epoch, where **Y** =
+**Activity score:** donation-haircut-weighted Merkle allocation leaves on avMEZOm
+campaigns, plus leftover ballot `YieldAllocated` while those campaigns remain
+claimable. Unclaimed allocations still count. Claimed Merkle rows fill in when a
+leaf was not persisted. Haircut uses the RewardsBook epoch of the publish
+transaction, not the proof week stored on `allocation_rounds`.
+`weighted = amount × Y / (Y + D)` for that allocation epoch, where **Y** =
 sum of `GaugeRewardsClaimed` and **D** = classified Id20 donations (inbound
 Transfer → campaign excluding same-tx deposit or gauge harvest) in that same epoch.
 
 **Levels (2go-style):** Novice → Amateur → Senior → Professional → Master by
 lifetime percentile among wallets with score &gt; 0. Env knobs:
 `MEZUCATE_GROWTH_REFLINK_PERCENTILE` (default 20), `MEZUCATE_GROWTH_REWARD_PERCENTILE`
-(default 60). Matchbox/Discord is **not** a Growth gate. Hourly Vercel
+(default 60), `MEZUCATE_GROWTH_GATE_MIN_USERS` (default 100). While scored wallets
+are at or below that minimum, every scored wallet can generate a reflink and earn
+referral rewards; percentile gates switch on at the next scored wallet. Existing
+reflinks and attributions stay valid after gates turn on. Matchbox/Discord is
+**not** a Growth gate. Hourly Vercel
 Schedule `growth-ranks` → `GET /api/cron/growth-ranks` (Bearer `CRON_SECRET`)
 plus on-demand refresh. Creator allocates via
 `/api/growth/allocation-preview` using **per-epoch weighted** activity of referrals
-of Professional/Master referrers only.
+of reward-eligible referrers.
 
 ## Donate (on-chain)
 

@@ -4,10 +4,13 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { getAddress, type Address } from "viem";
 import {
+  allocationLeaves,
+  allocationRounds,
   contributionProofs,
   db,
   growthCampaigns,
   idxCampaignCreated,
+  idxMerkleClaimed,
   idxPositionMinted,
   idxYieldAllocated,
   idxYieldClaimed,
@@ -22,6 +25,7 @@ import { currentEpoch } from "@/lib/epochs";
 import { storageAddressKey } from "@/lib/storage/addresses";
 import { getAppChain } from "@/lib/web3/chains";
 import {
+  countScoredGrowthWallets,
   getWalletRank,
   listRewardEligibleWallets,
   weightedClaimedForWallet,
@@ -30,6 +34,7 @@ import {
   canEarnReferralRewards,
   canGenerateReflink,
   growthEnvConfig,
+  growthGatesEnforced,
   growthLevelConfig,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
@@ -61,6 +66,9 @@ export type ReferrerEligibility = {
   canEarnRewards: boolean;
   reflinkPercentile: number;
   rewardPercentile: number;
+  gatesEnforced: boolean;
+  gateMinUsers: number;
+  scoredUsers: number;
 };
 
 export type ReferralActivityRow = {
@@ -292,6 +300,9 @@ export async function evaluateReferrerEligibility(
     canEarnRewards: false,
     reflinkPercentile: levels.reflinkPercentile,
     rewardPercentile: levels.rewardPercentile,
+    gatesEnforced: true,
+    gateMinUsers: levels.gateMinUsers,
+    scoredUsers: 0,
   };
 
   const campaign = await ensureGrowthCampaign(chainId);
@@ -302,12 +313,20 @@ export async function evaluateReferrerEligibility(
     return { eligible: false, reason: "campaign_inactive", ...base };
   }
 
+  const scoredUsers = await countScoredGrowthWallets(chainId);
+  const gatesEnforced = growthGatesEnforced(scoredUsers);
+  const withCounts = {
+    ...base,
+    gatesEnforced,
+    scoredUsers,
+  };
+
   const rank = await getWalletRank(wallet, chainId);
   if (!rank) {
-    return { eligible: false, reason: "no_activity", ...base };
+    return { eligible: false, reason: "no_activity", ...withCounts };
   }
 
-  const eligible = canGenerateReflink(rank.percentile);
+  const eligible = !gatesEnforced || canGenerateReflink(rank.percentile);
   return {
     eligible,
     reason: eligible ? "ok" : "below_reflink_level",
@@ -315,15 +334,20 @@ export async function evaluateReferrerEligibility(
     levelName: rank.levelName,
     percentile: rank.percentile,
     lifetimeScore: rank.lifetimeScore,
-    canEarnRewards: canEarnReferralRewards(rank.percentile),
+    canEarnRewards:
+      !gatesEnforced || canEarnReferralRewards(rank.percentile),
     reflinkPercentile: levels.reflinkPercentile,
     rewardPercentile: levels.rewardPercentile,
+    gatesEnforced,
+    gateMinUsers: levels.gateMinUsers,
+    scoredUsers,
   };
 }
 
 /**
  * A wallet is "new" when it has no prior Mezucate footprint on this chain:
- * proofs, positions, allocations, claims, or an existing referral attribution.
+ * proofs, positions, allocations, claims, Merkle leaves/settlements, or an
+ * existing referral attribution.
  */
 export async function isNewMezucateUser(
   wallet: string,
@@ -332,7 +356,15 @@ export async function isNewMezucateUser(
   if (!isDatabaseConfigured()) return false;
   const key = storageAddressKey(wallet);
 
-  const [[proof], [mint], [alloc], [claim], [priorReferral]] = await Promise.all([
+  const [
+    [proof],
+    [mint],
+    [alloc],
+    [claim],
+    [merkleLeaf],
+    [merkleClaim],
+    [priorReferral],
+  ] = await Promise.all([
     db
       .select({ id: contributionProofs.id })
       .from(contributionProofs)
@@ -374,13 +406,45 @@ export async function isNewMezucateUser(
       )
       .limit(1),
     db
+      .select({ id: allocationLeaves.id })
+      .from(allocationLeaves)
+      .innerJoin(
+        allocationRounds,
+        eq(allocationLeaves.roundId, allocationRounds.id),
+      )
+      .where(
+        and(
+          eq(allocationRounds.chainId, chainId),
+          eq(allocationLeaves.account, key),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ txHash: idxMerkleClaimed.txHash })
+      .from(idxMerkleClaimed)
+      .where(
+        and(
+          eq(idxMerkleClaimed.chainId, chainId),
+          eq(idxMerkleClaimed.account, key),
+        ),
+      )
+      .limit(1),
+    db
       .select({ id: referrals.id })
       .from(referrals)
       .where(eq(referrals.referred, key))
       .limit(1),
   ]);
 
-  return !proof && !mint && !alloc && !claim && !priorReferral;
+  return (
+    !proof &&
+    !mint &&
+    !alloc &&
+    !claim &&
+    !merkleLeaf &&
+    !merkleClaim &&
+    !priorReferral
+  );
 }
 
 export async function getOrCreateReferralCode(
@@ -531,7 +595,7 @@ export async function attributeReferral(input: {
   return inserted;
 }
 
-/** Sum donation-haircut-weighted avMEZOm YieldAllocated for a wallet in an epoch. */
+/** Sum donation-haircut-weighted avMEZOm allocations for a wallet in an epoch. */
 export async function claimedAvMezomForWallet(input: {
   chainId: number;
   wallet: string;

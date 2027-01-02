@@ -121,6 +121,9 @@ type DashboardResponse = {
     canEarnRewards: boolean;
     reflinkPercentile: number;
     rewardPercentile: number;
+    gatesEnforced?: boolean;
+    gateMinUsers?: number;
+    scoredUsers?: number;
   };
   referralCode?: { code: string; url: string } | null;
   successfulReferrals?: number;
@@ -146,10 +149,14 @@ function eligibilityCopy(
       const earn = eligibility.canEarnRewards
         ? "Your referrals count toward the reward pool."
         : `Reach the ${eligibility.rewardPercentile}th percentile (Professional+) for reward attribution.`;
-      return `You are ${level} (${pct} percentile). You can share a referral link. ${earn}`;
+      const early =
+        eligibility.gatesEnforced === false
+          ? ` Level gates stay off until more than ${eligibility.gateMinUsers ?? 100} wallets are scored.`
+          : "";
+      return `You are ${level} (${pct} percentile). You can share a referral link. ${earn}${early}`;
     }
     case "no_activity":
-      return "Receive an avMEZOm campaign allocation (creator rewards) to build an activity score and unlock a referral link (Amateur+, 20th percentile).";
+      return "Receive an avMEZOm campaign allocation (creator rewards) to build an activity score and unlock a referral link.";
     case "below_reflink_level": {
       const level = eligibility.levelName ?? "Novice";
       const pct =

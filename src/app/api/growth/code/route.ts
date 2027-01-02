@@ -7,6 +7,7 @@ import {
 } from "@/lib/growth";
 import { siteConfig } from "@/lib/site";
 import {
+  assertSignedAtFresh,
   buildGrowthReferralCodeMessage,
   verifyWalletSignature,
 } from "@/lib/storage/wallet-auth";
@@ -84,6 +85,18 @@ export async function POST(request: Request) {
       );
     }
 
+    try {
+      await assertSignedAtFresh(at);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Signature expired",
+        },
+        { status: 401 },
+      );
+    }
+
     const signer = await verifyWalletSignature({
       address,
       signature,
@@ -109,7 +122,11 @@ export async function POST(request: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to create referral code";
-    const status = message.includes("not eligible") ? 403 : 500;
+    const status = /signature|expired|timestamp/i.test(message)
+      ? 401
+      : message.includes("not eligible")
+        ? 403
+        : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

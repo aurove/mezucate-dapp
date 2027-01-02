@@ -4,11 +4,15 @@ import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { createPublicClient, getAddress, http, type Address } from "viem";
 import {
+  allocationLeaves,
+  allocationRounds,
   db,
   growthActivityRanks,
   idxCampaignCreated,
   idxCampaignInboundTransfer,
   idxGaugeRewardsClaimed,
+  idxMerkleClaimed,
+  idxMerkleRoundPublished,
   idxPositionMinted,
   idxYieldAllocated,
   isDatabaseConfigured,
@@ -26,6 +30,7 @@ import {
 import {
   canEarnReferralRewards,
   canGenerateReflink,
+  growthGatesEnforced,
   growthLevelConfig,
   levelFromPercentile,
 } from "./config";
@@ -213,10 +218,207 @@ export function clearGrowthHaircutCache() {
   haircutCache.clear();
 }
 
+type AllocationScoreRow = {
+  recipient: string;
+  campaign: string;
+  amount: string;
+  epoch: number;
+};
+
+async function yieldAllocationRows(input: {
+  chainId: number;
+  campaigns: string[];
+  wallet?: string;
+}): Promise<AllocationScoreRow[]> {
+  const filters = [
+    eq(idxYieldAllocated.chainId, input.chainId),
+    inArray(idxYieldAllocated.campaign, input.campaigns),
+  ];
+  if (input.wallet) {
+    filters.push(
+      eq(idxYieldAllocated.recipient, storageAddressKey(input.wallet)),
+    );
+  }
+  const rows = await db
+    .select({
+      recipient: idxYieldAllocated.recipient,
+      campaign: idxYieldAllocated.campaign,
+      blockNumber: idxYieldAllocated.blockNumber,
+      amount: idxYieldAllocated.amount,
+    })
+    .from(idxYieldAllocated)
+    .where(and(...filters));
+  if (rows.length === 0) return [];
+
+  const epochs = await epochsForBlocks(
+    input.chainId,
+    rows.map((r) => r.blockNumber),
+  );
+  const out: AllocationScoreRow[] = [];
+  for (const row of rows) {
+    const epoch = epochs.get(row.blockNumber);
+    if (epoch == null) continue;
+    out.push({
+      recipient: row.recipient,
+      campaign: row.campaign,
+      amount: String(row.amount),
+      epoch,
+    });
+  }
+  return out;
+}
+
+function merkleRoundKey(campaign: string, roundId: string | number): string {
+  return `${storageAddressKey(campaign)}:${String(roundId)}`;
+}
+
+/**
+ * Haircut epoch is the RewardsBook week of the publish tx, matching
+ * YieldAllocated. `allocation_rounds.epoch` stores the proof week being
+ * rewarded, which is usually the previous epoch and can have Y = 0.
+ */
+async function merklePublishEpochs(input: {
+  chainId: number;
+  campaigns: string[];
+}): Promise<Map<string, number>> {
+  const published = await db
+    .select({
+      campaign: idxMerkleRoundPublished.campaign,
+      roundId: idxMerkleRoundPublished.roundId,
+      blockNumber: idxMerkleRoundPublished.blockNumber,
+    })
+    .from(idxMerkleRoundPublished)
+    .where(
+      and(
+        eq(idxMerkleRoundPublished.chainId, input.chainId),
+        inArray(idxMerkleRoundPublished.campaign, input.campaigns),
+      ),
+    );
+  const epochs = await epochsForBlocks(
+    input.chainId,
+    published.map((row) => row.blockNumber),
+  );
+  const publishedEpochs = new Map<string, number>();
+  for (const row of published) {
+    const epoch = epochs.get(row.blockNumber);
+    if (epoch == null) continue;
+    publishedEpochs.set(merkleRoundKey(row.campaign, row.roundId), epoch);
+  }
+  return publishedEpochs;
+}
+
+async function merkleAllocationRows(input: {
+  chainId: number;
+  campaigns: string[];
+  wallet?: string;
+}): Promise<AllocationScoreRow[]> {
+  const filters = [
+    eq(allocationRounds.chainId, input.chainId),
+    inArray(allocationRounds.campaign, input.campaigns),
+  ];
+  if (input.wallet) {
+    filters.push(eq(allocationLeaves.account, storageAddressKey(input.wallet)));
+  }
+  const rows = await db
+    .select({
+      recipient: allocationLeaves.account,
+      campaign: allocationRounds.campaign,
+      amount: allocationLeaves.amount,
+      createdAt: allocationRounds.createdAt,
+      roundId: allocationRounds.roundId,
+    })
+    .from(allocationLeaves)
+    .innerJoin(
+      allocationRounds,
+      eq(allocationLeaves.roundId, allocationRounds.id),
+    )
+    .where(and(...filters));
+
+  const publishedEpochs = await merklePublishEpochs(input);
+  const seen = new Set<string>();
+  const out: AllocationScoreRow[] = [];
+  for (const row of rows) {
+    const epoch =
+      publishedEpochs.get(merkleRoundKey(row.campaign, row.roundId)) ??
+      currentEpoch(Math.floor(row.createdAt.getTime() / 1000));
+    if (!Number.isInteger(epoch) || epoch < 0) continue;
+    const key = `${storageAddressKey(row.recipient)}:${merkleRoundKey(row.campaign, row.roundId)}`;
+    seen.add(key);
+    out.push({
+      recipient: row.recipient,
+      campaign: row.campaign,
+      amount: String(row.amount),
+      epoch,
+    });
+  }
+
+  const claimFilters = [
+    eq(idxMerkleClaimed.chainId, input.chainId),
+    inArray(idxMerkleClaimed.campaign, input.campaigns),
+  ];
+  if (input.wallet) {
+    claimFilters.push(
+      eq(idxMerkleClaimed.account, storageAddressKey(input.wallet)),
+    );
+  }
+  const claims = await db
+    .select({
+      recipient: idxMerkleClaimed.account,
+      campaign: idxMerkleClaimed.campaign,
+      amount: idxMerkleClaimed.amount,
+      roundId: idxMerkleClaimed.roundId,
+      blockNumber: idxMerkleClaimed.blockNumber,
+    })
+    .from(idxMerkleClaimed)
+    .where(and(...claimFilters));
+  if (claims.length === 0) return out;
+
+  const claimEpochs = await epochsForBlocks(
+    input.chainId,
+    claims.map((row) => row.blockNumber),
+  );
+  for (const row of claims) {
+    const key = `${storageAddressKey(row.recipient)}:${merkleRoundKey(row.campaign, row.roundId)}`;
+    if (seen.has(key)) continue;
+    const epoch =
+      publishedEpochs.get(merkleRoundKey(row.campaign, row.roundId)) ??
+      claimEpochs.get(row.blockNumber);
+    if (epoch == null) continue;
+    seen.add(key);
+    out.push({
+      recipient: row.recipient,
+      campaign: row.campaign,
+      amount: String(row.amount),
+      epoch,
+    });
+  }
+  return out;
+}
+
+async function allocationScoreRows(input: {
+  chainId: number;
+  campaigns: string[];
+  wallet?: string;
+}): Promise<AllocationScoreRow[]> {
+  const [legacy, merkle] = await Promise.all([
+    yieldAllocationRows(input),
+    merkleAllocationRows(input),
+  ]);
+  return [...legacy, ...merkle];
+}
+
+async function scoredWalletCount(chainId: number): Promise<number> {
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(growthActivityRanks)
+    .where(eq(growthActivityRanks.chainId, chainId));
+  return Number(count) || 0;
+}
+
 /**
  * Donation-haircut-weighted avMEZOm activity for a wallet.
- * Scores `YieldAllocated` (creator reward receipt), so unclaimed share still
- * counts toward levels / reflink eligibility.
+ * Scores Merkle allocation leaves and leftover ballot `YieldAllocated`
+ * receipts, so unclaimed rewards still count toward levels / reflink eligibility.
  */
 export async function weightedClaimedForWallet(input: {
   chainId: number;
@@ -228,36 +430,20 @@ export async function weightedClaimedForWallet(input: {
   const campaigns = await avMezomCampaignAddresses(input.chainId);
   if (campaigns.length === 0) return BigInt(0);
 
-  const rows = await db
-    .select({
-      campaign: idxYieldAllocated.campaign,
-      blockNumber: idxYieldAllocated.blockNumber,
-      amount: idxYieldAllocated.amount,
-    })
-    .from(idxYieldAllocated)
-    .where(
-      and(
-        eq(idxYieldAllocated.chainId, input.chainId),
-        eq(idxYieldAllocated.recipient, storageAddressKey(input.wallet)),
-        inArray(idxYieldAllocated.campaign, campaigns),
-      ),
-    );
+  const rows = await allocationScoreRows({
+    chainId: input.chainId,
+    campaigns,
+    wallet: input.wallet,
+  });
   if (rows.length === 0) return BigInt(0);
-
-  const epochs = await epochsForBlocks(
-    input.chainId,
-    rows.map((r) => r.blockNumber),
-  );
 
   let total = BigInt(0);
   for (const row of rows) {
-    const epoch = epochs.get(row.blockNumber);
-    if (epoch == null) continue;
-    if (input.epoch != null && epoch !== input.epoch) continue;
+    if (input.epoch != null && row.epoch !== input.epoch) continue;
     const { y, d } = await haircutParts({
       chainId: input.chainId,
       campaign: row.campaign,
-      epoch,
+      epoch: row.epoch,
     });
     total += applyHaircut(toBigInt(row.amount), y, d);
   }
@@ -275,7 +461,10 @@ export type WalletRank = {
   computedAt: string;
 };
 
-function mapRank(row: GrowthActivityRankRow): WalletRank {
+function mapRank(
+  row: GrowthActivityRankRow,
+  gatesEnforced: boolean,
+): WalletRank {
   const level = Math.min(5, Math.max(1, row.level)) as 1 | 2 | 3 | 4 | 5;
   return {
     wallet: getAddress(row.wallet),
@@ -283,15 +472,16 @@ function mapRank(row: GrowthActivityRankRow): WalletRank {
     percentile: row.percentile,
     level,
     levelName: row.levelName,
-    canGenerateReflink: canGenerateReflink(row.percentile),
-    canEarnRewards: canEarnReferralRewards(row.percentile),
+    canGenerateReflink: !gatesEnforced || canGenerateReflink(row.percentile),
+    canEarnRewards: !gatesEnforced || canEarnReferralRewards(row.percentile),
     computedAt: row.computedAt.toISOString(),
   };
 }
 
 /**
  * Recompute lifetime weighted scores → percentiles → levels for all active
- * avMEZOm allocatees with score > 0 (YieldAllocated, donation-haircut).
+ * avMEZOm allocatees with score > 0 (Merkle leaves/claims + leftover
+ * YieldAllocated, donation-haircut on the publish epoch).
  */
 export async function computeLifetimeRanks(
   chainId = getAppChain().id,
@@ -309,34 +499,14 @@ export async function computeLifetimeRanks(
     return { scored: 0, computedAt: await getBlockchainISOString() };
   }
 
-  const allocRows = await db
-    .select({
-      recipient: idxYieldAllocated.recipient,
-      campaign: idxYieldAllocated.campaign,
-      blockNumber: idxYieldAllocated.blockNumber,
-      amount: idxYieldAllocated.amount,
-    })
-    .from(idxYieldAllocated)
-    .where(
-      and(
-        eq(idxYieldAllocated.chainId, chainId),
-        inArray(idxYieldAllocated.campaign, campaigns),
-      ),
-    );
-
-  const epochs = await epochsForBlocks(
-    chainId,
-    allocRows.map((r) => r.blockNumber),
-  );
+  const allocRows = await allocationScoreRows({ chainId, campaigns });
 
   const scores = new Map<string, bigint>();
   for (const row of allocRows) {
-    const epoch = epochs.get(row.blockNumber);
-    if (epoch == null) continue;
     const { y, d } = await haircutParts({
       chainId,
       campaign: row.campaign,
-      epoch,
+      epoch: row.epoch,
     });
     const weighted = applyHaircut(toBigInt(row.amount), y, d);
     if (weighted === BigInt(0)) continue;
@@ -403,7 +573,29 @@ async function ranksAreFresh(
   const maxAgeMs = growthLevelConfig().rankMaxAgeSec * 1000;
   const age = (await getBlockchainTimeMs(chainId)) - row.computedAt.getTime();
   if (age < 0 || age > maxAgeMs) return null;
+  if (await merkleAllocationsNewerThan(chainId, row.computedAt)) return null;
   return row;
+}
+
+async function merkleAllocationsNewerThan(
+  chainId: number,
+  computedAt: Date,
+): Promise<boolean> {
+  const [latestRound] = await db
+    .select({ createdAt: allocationRounds.createdAt })
+    .from(allocationRounds)
+    .where(eq(allocationRounds.chainId, chainId))
+    .orderBy(desc(allocationRounds.createdAt))
+    .limit(1);
+  if (latestRound && latestRound.createdAt > computedAt) return true;
+
+  const [latestClaim] = await db
+    .select({ indexedAt: idxMerkleClaimed.indexedAt })
+    .from(idxMerkleClaimed)
+    .where(eq(idxMerkleClaimed.chainId, chainId))
+    .orderBy(desc(idxMerkleClaimed.indexedAt))
+    .limit(1);
+  return Boolean(latestClaim && latestClaim.indexedAt > computedAt);
 }
 
 export async function ensureLifetimeRanks(
@@ -447,7 +639,9 @@ export async function getWalletRank(
       ),
     )
     .limit(1);
-  return row ? mapRank(row) : null;
+  if (!row) return null;
+  const scored = await scoredWalletCount(chainId);
+  return mapRank(row, growthGatesEnforced(scored));
 }
 
 export async function listRewardEligibleWallets(
@@ -455,15 +649,27 @@ export async function listRewardEligibleWallets(
 ): Promise<Set<string>> {
   if (!isDatabaseConfigured()) return new Set();
   await ensureLifetimeRanks(chainId);
+  const scored = await scoredWalletCount(chainId);
+  const gatesEnforced = growthGatesEnforced(scored);
   const minPct = growthLevelConfig().rewardPercentile;
   const rows = await db
     .select({ wallet: growthActivityRanks.wallet })
     .from(growthActivityRanks)
     .where(
-      and(
-        eq(growthActivityRanks.chainId, chainId),
-        sql`${growthActivityRanks.percentile} >= ${minPct}`,
-      ),
+      gatesEnforced
+        ? and(
+            eq(growthActivityRanks.chainId, chainId),
+            sql`${growthActivityRanks.percentile} >= ${minPct}`,
+          )
+        : eq(growthActivityRanks.chainId, chainId),
     );
   return new Set(rows.map((r) => r.wallet));
+}
+
+export async function countScoredGrowthWallets(
+  chainId = getAppChain().id,
+): Promise<number> {
+  if (!isDatabaseConfigured()) return 0;
+  await ensureLifetimeRanks(chainId);
+  return scoredWalletCount(chainId);
 }

@@ -11,6 +11,7 @@ export {
   canEarnReferralRewards,
   canGenerateReflink,
   growthEnvConfig,
+  growthGatesEnforced,
   growthLevelConfig,
   levelFromPercentile,
   REFERRAL_COOKIE,

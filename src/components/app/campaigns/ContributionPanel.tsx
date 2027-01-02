@@ -96,6 +96,9 @@ export function ContributionPanel({
 
   const discordGateOk = !matchboxProofGate || discordGate.ok;
 
+  const storageOffline =
+    proofsQuery.isSuccess && proofsQuery.data?.configured === false;
+
   const canSubmit =
     isConnected &&
     epoch != null &&
@@ -104,12 +107,13 @@ export function ContributionPanel({
     discordGateOk &&
     Boolean(title.trim()) &&
     Boolean(proofUrl.trim() || proofText.trim()) &&
-    !submitting;
+    !submitting &&
+    !storageOffline;
 
   const submitDisabledReason = useMemo(() => {
     if (!isConnected) return null;
-    if (!proofsQuery.data?.configured) {
-      return "Storage offline — set DATABASE_URL to enable proofs.";
+    if (storageOffline) {
+      return "Proof storage is offline.";
     }
     if (!walletClient || !address) {
       return "Reconnect your wallet to sign the proof.";
@@ -131,7 +135,7 @@ export function ContributionPanel({
     matchboxProofGate,
     proofText,
     proofUrl,
-    proofsQuery.data?.configured,
+    storageOffline,
     title,
     walletClient,
   ]);
@@ -210,9 +214,26 @@ export function ContributionPanel({
           )}
         </p>
 
-        {!proofsQuery.data?.configured ? (
+        {proofsQuery.isPending ? (
+          <p className="m-0 text-xs font-semibold text-mute">Loading proofs…</p>
+        ) : null}
+        {proofsQuery.isError ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="m-0 text-xs font-semibold text-tan">
+              Couldn't load proofs.
+            </p>
+            <button
+              type="button"
+              onClick={() => void proofsQuery.refetch()}
+              className="inline-flex items-center justify-center min-h-8 px-3 rounded-full border border-forest/15 bg-white text-[12px] font-semibold text-forest hover:border-forest/30"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {storageOffline ? (
           <p className="m-0 text-xs font-semibold text-tan">
-            Storage offline — set DATABASE_URL to enable proofs.
+            Proof storage is offline.
           </p>
         ) : null}
 
@@ -323,7 +344,7 @@ export function ContributionPanel({
               <div className="flex flex-col gap-1.5 self-start">
                 <button
                   type="button"
-                  disabled={!canSubmit || !proofsQuery.data?.configured}
+                  disabled={!canSubmit}
                   onClick={() => void onSubmit()}
                   aria-describedby={
                     submitDisabledReason ? "submit-proof-disabled-reason" : undefined

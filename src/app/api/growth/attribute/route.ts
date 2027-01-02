@@ -3,6 +3,7 @@ import { getAddress, isAddress, type Hex } from "viem";
 import { isDatabaseConfigured } from "@/lib/db";
 import { attributeReferral, getReferralByReferred } from "@/lib/growth";
 import {
+  assertSignedAtFresh,
   buildGrowthAttributeMessage,
   verifyWalletSignature,
 } from "@/lib/storage/wallet-auth";
@@ -36,7 +37,6 @@ export async function GET(request: Request) {
       referral: {
         referrer: getAddress(row.referrer),
         referred: getAddress(row.referred),
-        code: row.referralCode,
         status: row.status,
         attributedAt: row.attributedAt.toISOString(),
       },
@@ -105,6 +105,18 @@ export async function POST(request: Request) {
       );
     }
 
+    try {
+      await assertSignedAtFresh(at);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Signature expired",
+        },
+        { status: 401 },
+      );
+    }
+
     const signer = await verifyWalletSignature({
       address,
       signature,
@@ -123,7 +135,6 @@ export async function POST(request: Request) {
       referral: {
         referrer: getAddress(row.referrer),
         referred: getAddress(row.referred),
-        code: row.referralCode,
         status: row.status,
         attributedAt: row.attributedAt.toISOString(),
       },
@@ -131,11 +142,12 @@ export async function POST(request: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to attribute referral";
-    const status =
-      message.includes("Only new") ||
-      message.includes("already attributed") ||
-      message.includes("yourself") ||
-      message.includes("Invalid")
+    const status = /signature|expired|timestamp/i.test(message)
+      ? 401
+      : message.includes("Only new") ||
+          message.includes("already attributed") ||
+          message.includes("yourself") ||
+          message.includes("Invalid")
         ? 400
         : 500;
     return NextResponse.json({ error: message }, { status });

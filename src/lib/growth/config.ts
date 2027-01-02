@@ -64,6 +64,10 @@ export function growthLevelConfig() {
     process.env.MEZUCATE_GROWTH_RANK_MAX_AGE_SEC,
     86_400,
   );
+  const gateMinUsers = parsePositiveIntEnv(
+    process.env.MEZUCATE_GROWTH_GATE_MIN_USERS,
+    100,
+  );
 
   const namesRaw = process.env.MEZUCATE_GROWTH_LEVEL_NAMES?.trim() ?? "";
   const names = namesRaw
@@ -87,8 +91,18 @@ export function growthLevelConfig() {
     rewardPercentile,
     /** Skip on-demand full recompute when cache newer than this. */
     rankMaxAgeSec,
+    /**
+     * Percentile gates stay off while scored wallets are at or below this
+     * count. Gates switch on at gateMinUsers + 1 (default: the 101st user).
+     */
+    gateMinUsers,
     levelNames,
   };
+}
+
+/** True when percentile reflink/reward gates should apply. */
+export function growthGatesEnforced(scoredUsers: number): boolean {
+  return scoredUsers > growthLevelConfig().gateMinUsers;
 }
 
 /** Map percentile [0,100] to level 1–5 using fixed 20-point bands. */
