@@ -60,6 +60,8 @@ Special referral promotion backed by an on-chain **avMEZOm** Campaign. Tables:
 
 Register with `pnpm deploy:growth:testnet` (also runs after `deploy:testnet:sync`). Creator whitelist = the linked campaign’s on-chain creator. Optional bootstrap from `MEZUCATE_GROWTH_CAMPAIGN` when no active row exists. APIs under `/api/growth/*`. UI: `/app/growth`, invite links `/r/[code]`. **Hidden from Discover and campaign lists.**
 
+**Leaderboard:** `GET /api/growth/leaderboard` lists every wallet stored for the chain (proofs, positions, allocations, claims, referrals, Google/Matchbox/faucet links, and scored ranks), ranked by lifetime score. Wallets with no score show as Unranked and sort after scored wallets. Results are paginated. Pass `wallet` to include that connected wallet’s rank.
+
 **Activity score:** donation-haircut-weighted Merkle allocation leaves on avMEZOm
 campaigns, plus leftover ballot `YieldAllocated` while those campaigns remain
 claimable. Unclaimed allocations still count. Claimed Merkle rows fill in when a

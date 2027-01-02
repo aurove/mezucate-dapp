@@ -17,6 +17,13 @@ export {
   REFERRAL_COOKIE,
 } from "./config";
 export {
+  GROWTH_LEADERBOARD_MAX_PAGE_SIZE,
+  GROWTH_LEADERBOARD_PAGE_SIZE,
+  listGrowthLeaderboard,
+  type GrowthLeaderboardPage,
+  type GrowthLeaderboardRow,
+} from "./leaderboard";
+export {
   attributeReferral,
   buildProportionalAllocation,
   evaluateReferrerEligibility,

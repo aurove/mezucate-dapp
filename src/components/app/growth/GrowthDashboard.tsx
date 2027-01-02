@@ -22,6 +22,7 @@ import { shortAddress } from "@/lib/web3/format";
 import { useUserDrawer } from "../UserDrawerContext";
 import { GrowthCreatorPanel } from "./GrowthCreatorPanel";
 import { GrowthFundPanel } from "./GrowthFundPanel";
+import { GrowthLeaderboard } from "./GrowthLeaderboard";
 
 type DashboardAuth = {
   address: `0x${string}`;
@@ -328,7 +329,7 @@ export function GrowthDashboard() {
 
   if (!isConnected || !address) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         <EmptyState
           title="Connect to join the Growth Campaign"
           body="Activity levels unlock referral links (Amateur+) and reward attribution (Professional+). Rewards track yield allocations to people you bring into Mezucate."
@@ -340,47 +341,60 @@ export function GrowthDashboard() {
         >
           Connect wallet
         </button>
+        <GrowthLeaderboard />
       </div>
     );
   }
 
   if (dashboardQuery.isLoading && !dashboardQuery.data) {
     return (
-      <div className="rounded-2xl border border-dashed border-forest/15 bg-white/60 p-8 text-sm text-mute">
-        Loading Growth Campaign…
+      <div className="flex flex-col gap-5">
+        <div className="rounded-2xl border border-dashed border-forest/15 bg-white/60 p-8 text-sm text-mute">
+          Loading Growth Campaign…
+        </div>
+        <GrowthLeaderboard />
       </div>
     );
   }
 
   if (dashboardQuery.isError) {
     return (
-      <EmptyState
-        title="Could not load Growth Campaign"
-        body={
-          dashboardQuery.error instanceof Error
-            ? dashboardQuery.error.message
-            : "Try again in a moment."
-        }
-      />
+      <div className="flex flex-col gap-5">
+        <EmptyState
+          title="Could not load Growth Campaign"
+          body={
+            dashboardQuery.error instanceof Error
+              ? dashboardQuery.error.message
+              : "Try again in a moment."
+          }
+        />
+        <GrowthLeaderboard />
+      </div>
     );
   }
 
   const data = dashboardQuery.data;
   if (!data?.configured) {
     return (
-      <EmptyState
-        title="Campaign storage offline"
-        body="Set DATABASE_URL to enable the Growth Campaign referral registry."
-      />
+      <div className="flex flex-col gap-5">
+        <EmptyState
+          title="Campaign storage offline"
+          body="Set DATABASE_URL to enable the Growth Campaign referral registry."
+        />
+        <GrowthLeaderboard />
+      </div>
     );
   }
 
   if (!data.campaign) {
     return (
-      <EmptyState
-        title="Growth Campaign not configured"
-        body="Deploy with `node scripts/deploy-growth-campaign.mjs --exec`, or set MEZUCATE_GROWTH_CAMPAIGN to an avMEZOm campaign address (creator is taken from the campaign)."
-      />
+      <div className="flex flex-col gap-5">
+        <EmptyState
+          title="Growth Campaign not configured"
+          body="Deploy with `node scripts/deploy-growth-campaign.mjs --exec`, or set MEZUCATE_GROWTH_CAMPAIGN to an avMEZOm campaign address (creator is taken from the campaign)."
+        />
+        <GrowthLeaderboard />
+      </div>
     );
   }
 
@@ -536,6 +550,8 @@ export function GrowthDashboard() {
           </table>
         )}
       </section>
+
+      <GrowthLeaderboard />
 
       <p className="m-0 text-xs text-mute">
         Special campaign {shortAddress(data.campaign.campaignAddress)} · market{" "}
